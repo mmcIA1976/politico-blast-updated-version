@@ -5,6 +5,7 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { OctopusBody } from "./OctopusBody";
 import { PhotoHead } from "./PhotoHead";
+import { CentipedeBody, CrabBody } from "./CreatureBodies";
 import { ScooterRider } from "./ScooterRider";
 import { cityTheme } from "./cityThemes";
 
@@ -26,7 +27,12 @@ function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, 
   
   return (
     <>
-      <OctopusBody color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
+      {/* El primer político es pulpo; el segundo (niveles 4 a 6), cangrejo */}
+      {level >= 4 && level <= 6 ? (
+        <CrabBody color={isSpecial ? "#ffd700" : "#ff5a2a"} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
+      ) : (
+        <OctopusBody color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
+      )}
       <PhotoHead texture={level >= 4 && level <= 6 ? faceTexture2 : faceTexture} radius={0.85} position={[0, 1.75, -0.15]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} health={health} />
     </>
   );
@@ -56,19 +62,9 @@ function BossEnemy({ bossFaceTexture, enraged, enragedProgress, enrageMode }: { 
   
   return (
     <group position={[offsetX, offsetY, 0]} rotation={[0, 0, shakeRotation]}>
-      <mesh position={[0, 0.7, 0]} castShadow>
-        <boxGeometry args={[1.2, 1.5, 1.2]} />
-        <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
-      </mesh>
-      <PhotoHead texture={bossFaceTexture} radius={1.35} position={[0, 2.5, -0.4]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
-      <mesh position={[-0.8, 3.0, -0.5]}>
-        <coneGeometry args={[0.25, 0.6, 8]} />
-        <meshStandardMaterial color="#ffd700" emissive="#ffd700" emissiveIntensity={enraged ? 1.5 : 0.5} />
-      </mesh>
-      <mesh position={[0.8, 3.0, -0.5]}>
-        <coneGeometry args={[0.25, 0.6, 8]} />
-        <meshStandardMaterial color="#ffd700" emissive="#ffd700" emissiveIntensity={enraged ? 1.5 : 0.5} />
-      </mesh>
+      {/* La jefa final: cuerpo de ciempiés */}
+      <CentipedeBody color={enraged ? "#ff2a2a" : "#7a2fb8"} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} scale={1.35} />
+      <PhotoHead texture={bossFaceTexture} radius={1.35} position={[0, 2.5, -0.9]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
     </group>
   );
 }
