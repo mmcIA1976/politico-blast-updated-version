@@ -114,9 +114,12 @@ function makeSegment(seed: number) {
       if (rnd() < 0.6) b.box([2, 0.9, 1.6], [x - s * 2, h + 0.8, zc], "#8c8c99", 0.1);
       z += len;
     }
-    // Árboles en alcorque, a media acera: lejos de toldos (x≈19) y farolas (x=15)
-    for (let tz = 4 + rnd() * 3; tz < SEG - 1; tz += 9 + rnd() * 3) {
-      const tx = s * 16.9;
+    // Árboles en alcorque junto al bordillo (x≈13), dejando libre la acera para los peatones.
+    // Van en z = 5, 15 y 25 de cada tramo: las farolas caen siempre en múltiplos de 10,
+    // así que los árboles quedan intercalados entre ellas.
+    for (const base of [5, 15, 25]) {
+      const tz = base + (rnd() - 0.5) * 1.2;
+      const tx = s * 14.1;
       const size = 0.85 + rnd() * 0.3;
       const greens = ["#4f9a4a", "#5aa84f", "#478f45"];
       b.box([1.3, 0.03, 1.3], [tx, 0.01, tz], "#7a5f4a");
