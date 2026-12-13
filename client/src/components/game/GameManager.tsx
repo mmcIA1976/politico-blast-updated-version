@@ -6,6 +6,7 @@ import { monumentZone } from "./cityThemes";
 import { useArcadeGame, type Vec3, type Enemy, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { getNextLevel } from "./systems/progressionSystem";
+import { levelLength as levelLengthOf } from "./rideConfig";
 
 enum Controls {
   forward = "forward",
@@ -140,7 +141,7 @@ const DEBRIS_SHARDS_PER_ENEMY = 2; // Reducido de 4 a 2 para mejor rendimiento
 
 // Max enemies per level (not boss levels)
 const BASE_MAX_ENEMIES: Record<number, number> = {
-  1: 10,
+  1: 13,
   2: 15,
   3: 18,
   4: 20,
@@ -677,16 +678,16 @@ export function GameManager() {
     
     // Límite de 4 enemigos en pantalla - spawn más frecuente para mejor distribución
     const spawnInterval = level === 1 ? 1.6 : 2.0; // Nivel 1 ligeramente más rápido
-    const levelLength = 59;
+    const levelLength = levelLengthOf(level);
     const levelStart = getLevelRangeStart(level);
     const levelProgress = Math.max(0, newScrollPosition - levelStart);
     const segmentSize = levelLength / 4;
     const segmentIndex = Math.min(3, Math.floor(levelProgress / segmentSize));
 
-    // Nivel 1: total 10 enemigos distribuidos 2 / 3 / 2 / 3
-    const level1SegmentCaps = [2, 5, 7, 10];
+    // Nivel 1 (un 30 % más largo): total 13 enemigos distribuidos 3 / 3 / 3 / 4
+    const level1SegmentCaps = [3, 6, 9, 13];
     const level1SegmentMaxSimultaneous = [2, 3, 2, 3];
-    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 10;
+    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 13;
     const level1MaxOnScreen = level1SegmentMaxSimultaneous[segmentIndex] ?? 3;
     
     // En niveles con booth (3, 6, 9, 12...), limitar enemigos al principio

@@ -24,9 +24,16 @@ export const RIDES: Record<number, { vehicle: Vehicle; seed: number }> = {
 
 export const hasRide = (level: number) => !!RIDES[level];
 
+// Largo de cada ciudad a pie. Santiago es un 30 % más largo; como al terminar la moto
+// te deja en la ciudad siguiente, el resto de niveles conserva su sitio de siempre.
+const LONGER: Record<number, number> = { 1: Math.round(LEVEL_LENGTH * 1.3) };
+export const levelLength = (level: number) => LONGER[level] ?? LEVEL_LENGTH;
+export const levelStart = (level: number) => LEVEL_LENGTH * (level - 1);
+export const levelEnd = (level: number) => levelStart(level) + levelLength(level);
+
 // Dónde está el bloqueo al final de la ciudad y dónde se aparca el vehículo
-export const blockadeZ = (level: number) => LEVEL_LENGTH * level - 3;
-export const parkedBike = (level: number) => ({ x: 6, z: LEVEL_LENGTH * level - 10 });
+export const blockadeZ = (level: number) => levelEnd(level) - 3;
+export const parkedBike = (level: number) => ({ x: 6, z: levelEnd(level) - 10 });
 
 export function rideNames(from: number) {
   const a = cityTheme(from);

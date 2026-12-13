@@ -1,3 +1,4 @@
+import { blockadeZ, hasRide } from "./rideConfig";
 import React, { useMemo, useEffect } from "react";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
 import * as THREE from "three";
@@ -408,7 +409,7 @@ export function StreetProps() {
   const setObstacles = useArcadeGame(s => s.setObstacles);
   
   const props = useMemo(() => {
-    const items: Array<{ 
+    let items: Array<{ 
       type: 'lamp' | 'bench' | 'car' | 'planter' | 'fountain' | 'parkbench' | 'bigfountain' | 'zoocage' | 'zoorock' | 'zoopond' | 'tropicalplant' | 'zooanimal' | 'bossarenatree' | 'redflag'; 
       position: [number, number, number]; 
       color?: string;
@@ -559,6 +560,11 @@ export function StreetProps() {
     
     // La plaza de toros no lleva farolas, bancos ni fuentes en el ruedo
     if (cityTheme(level)?.bullring) return [];
+    // Nada de coches ni mobiliario encima de la barricada del final ni de la moto aparcada
+    if (hasRide(level)) {
+      const bz = blockadeZ(level);
+      items = items.filter((it) => !(it.position[2] > bz - 13 && it.position[2] < bz + 5 && (it.type === 'car' || Math.abs(it.position[2] - bz) < 3)));
+    }
     // En la plaza del monumento no hay farolas, bancos ni fuentes encima
     const zone = monumentZone(level);
     if (zone && zone.x !== 0) {
