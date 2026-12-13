@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Builder } from "./monuments";
 import type { CityTheme } from "./cityThemes";
+import { andaluzFacade } from "./sevilla";
 
 // Edificios de cómic con detalles según la ciudad.
 // s: lado de la calle (-1 izquierda, 1 derecha). La fachada queda en x = s * front.
@@ -30,6 +31,17 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
     for (let pz = z0 + 0.6; pz <= z0 + len - 0.5; pz += 2.1) b.box([0.55, groundH, 0.55], [out(-0.3), groundH / 2, pz], trim, 0.06);
     b.box([0.7, 0.35, L], [out(-0.3), groundH - 0.17, zc], trim, 0.06);
     for (let pz = z0 + 1.65; pz < z0 + len - 1; pz += 2.1) b.box([0.08, 1.2, 1.1], [fx + s * 1.5, 1.2, pz], rnd() < 0.7 ? "#ffd98a" : "#3a4a6b", 0);
+  } else if (style === "andalucia") {
+    // Casa sevillana: zócalo de azulejo, portón de madera con cancela, ventana con reja y macetas
+    andaluzFacade(b, rnd, fx, z0, len);
+    b.box([0.16, 2.3, 1.2], [out(0.08), 1.15, z0 + len / 2], "#6b4430", 0.04);
+    b.box([0.1, 0.7, 1.4], [out(0.1), 2.6, z0 + len / 2], wall, 0.03);
+    for (const d of [-1, 1]) {
+      const wz = z0 + len / 2 + d * Math.min(2.2, len / 2 - 0.9);
+      b.box([0.1, 1.2, 0.8], [out(0.05), 1.6, wz], "#3a4a6b", 0);
+      for (const k of [-0.25, 0, 0.25]) b.box([0.05, 1.3, 0.05], [out(0.16), 1.6, wz + k], IRON, 0);
+    }
+    if (rnd() < 0.5) b.box([1.2, 0.22, Math.min(4, L - 1)], [out(0.6), 2.95, zc], pick(rnd, t.awnings), 0.08);
   } else {
     // Escaparate iluminado, puerta, rótulo y toldo
     b.box([0.12, 2.1, L - 1.2], [out(0.04), 1.05, zc], DARK, 0.06);

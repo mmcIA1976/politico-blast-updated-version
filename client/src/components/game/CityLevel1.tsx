@@ -9,6 +9,7 @@ import { TILE, asphaltTexture, panotTexture, slabTexture } from "./parkTextures"
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
 import { building } from "./buildings";
 import { casaBatllo, flowerStall, laPedrera, palm } from "./gaudi";
+import { castanera, farolillos, plazaEspana, torreDelOro } from "./sevilla";
 import { levelStart } from "./rideConfig";
 import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -35,7 +36,7 @@ const arrowGeo = (() => {
 })();
 
 
-type Landmark = { kind: "batllo" | "pedrera" | "falla" | "artes"; side: -1 | 1 };
+type Landmark = { kind: "batllo" | "pedrera" | "falla" | "artes" | "torreoro" | "plazaespana"; side: -1 | 1 };
 
 function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landmark) {
   const rnd = seeded(seed);
@@ -61,6 +62,12 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       for (const zz of [1.6, SEG - 1.6]) b.box([0.18, 0.02, 3.2], [x, -0.01, zz], "#ffc93c");
   // Paso de cebra y alcantarilla
   if (seed % 2 === 0 && !plaza) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
+
+  // Feria: farolillos de lado a lado de la calle y algún puesto de castañas
+  if (t.feria && !plaza) {
+    farolillos(b, rnd, 12);
+    if (seed % 4 === 1) castanera(b, -17.4, 22);
+  }
 
   // Eixample: cruces con calles laterales, carril bici y quioscos de flores
   const eixample = t.style === "eixample";
@@ -183,14 +190,20 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       z += len;
     }
   };
-  const LM = landmark ? { z0: landmark.kind === "batllo" ? 8 : 6, len: landmark.kind === "batllo" ? 12 : 16 } : null;
+  // Torre del Oro y Plaza de España ocupan todo el lado del tramo
+  const wide = landmark?.kind === "torreoro" || landmark?.kind === "plazaespana";
+  const LM = landmark ? (wide ? { z0: 0, len: SEG } : { z0: landmark.kind === "batllo" ? 8 : 6, len: landmark.kind === "batllo" ? 12 : 16 }) : null;
   for (const s of [-1, 1]) {
     const isPlaza = layout === "roundabout" || (layout === "side" && s === t.monument?.side);
     if (landmark && LM && s === landmark.side) {
-      fill(s, 0, LM.z0);
-      if (landmark.kind === "batllo") casaBatllo(b, rnd, s, LM.z0, LM.len);
-      else laPedrera(b, rnd, s, LM.z0, LM.len);
-      fill(s, LM.z0 + LM.len, SEG);
+      if (landmark.kind === "torreoro") torreDelOro(b, rnd, s, mid);
+      else if (landmark.kind === "plazaespana") plazaEspana(b, rnd, s, mid);
+      else {
+        fill(s, 0, LM.z0);
+        if (landmark.kind === "batllo") casaBatllo(b, rnd, s, LM.z0, LM.len);
+        else laPedrera(b, rnd, s, LM.z0, LM.len);
+        fill(s, LM.z0 + LM.len, SEG);
+      }
     } else if (crossing) {
       // Cruce: la calle lateral deja un hueco entre manzanas
       fill(s, 0, 3.4);

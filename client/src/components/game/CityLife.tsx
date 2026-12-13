@@ -78,6 +78,7 @@ export function CityLife() {
   const level = useArcadeGame((s) => s.level);
   const theme = cityTheme(level);
   if (theme?.life === "barcelona") return <BarcelonaLife />;
+  if (theme?.life === "sevilla") return <SevillaLife />;
   if (!theme?.camino) return null;
   return <SantiagoLife />;
 }
@@ -396,6 +397,127 @@ function SantiagoLife() {
         <boxGeometry args={[0.025, 0.55, 0.025]} />
         <meshBasicMaterial color="#d8e6f2" transparent opacity={0.45} depthWrite={false} />
       </instancedMesh>
+    </>
+  );
+}
+
+
+// ---------- Sevilla: paseantes, una vendedora de claveles y un guitarrista flamenco ----------
+const SG = {
+  dress: new THREE.ConeGeometry(0.42, 1.1, 14),
+  basket: new THREE.CylinderGeometry(0.3, 0.22, 0.25, 12),
+  guitarBody: new THREE.SphereGeometry(1, 14, 10),
+  neck: new THREE.BoxGeometry(0.07, 0.06, 0.75),
+  chair: new THREE.BoxGeometry(0.5, 0.08, 0.5),
+  fan: new THREE.CircleGeometry(0.22, 12, 0, Math.PI),
+};
+
+function SevillaLife() {
+  const walkers = useMemo<Tourist[]>(() => {
+    const out: Tourist[] = [];
+    for (let i = 0; i < 9; i++) {
+      const side = i % 2 ? 1 : -1;
+      out.push({
+        x: side * (15.4 + (i % 3) * 0.9),
+        z: i * 7.5,
+        dir: i % 3 === 0 ? -1 : 1,
+        speed: 0.8 + (i % 4) * 0.2,
+        jacket: ["#ffffff", "#f2c14e", "#e8392f", "#3a8a5a", "#ff7ad9", "#2d5c9e"][i % 6],
+        skin: SKINS[i % SKINS.length],
+        hat: false,
+        phase: i * 1.3,
+        gear: i % 2 ? "camera" : "map",
+        cap: ["#f4f1e6", "#e9b949", "#ffffff"][i % 3],
+      });
+    }
+    return out;
+  }, []);
+  const parts = useRef<(THREE.Group | null)[][]>([]);
+  const holders = useRef<(THREE.Group | null)[]>([]);
+  const seller = useRef({ x: 17.0, z: 30 });
+  const sellerRef = useRef<THREE.Group>(null);
+  const sellerArm = useRef<THREE.Group>(null);
+  const guitar = useRef({ x: -17.0, z: 60 });
+  const guitarRef = useRef<THREE.Group>(null);
+  const strum = useRef<THREE.Group>(null);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const pz = playerWorldPosition.z;
+    const t = state.clock.elapsedTime;
+    walkers.forEach((w, i) => {
+      w.z += w.dir * w.speed * dt;
+      if (w.z < pz - 16) w.z += 70;
+      if (w.z > pz + 54) w.z -= 70;
+      const g = holders.current[i];
+      if (g) g.position.set(w.x, 0, w.z);
+      const p = parts.current[i];
+      if (p) {
+        const sw = Math.sin(t * w.speed * 5 + w.phase) * 0.5;
+        if (p[1]) p[1].rotation.x = sw;
+        if (p[2]) p[2].rotation.x = -sw;
+      }
+    });
+    for (const [st, ref] of [[seller.current, sellerRef], [guitar.current, guitarRef]] as const) {
+      if (st.z < pz - 16) st.z += 80;
+      ref.current?.position.set(st.x, 0, st.z);
+    }
+    // La vendedora ofrece un clavel cuando pasas cerca; el guitarrista rasguea sin parar
+    if (sellerArm.current) {
+      const near = Math.hypot(playerWorldPosition.x - seller.current.x, pz - seller.current.z) < 7;
+      sellerArm.current.rotation.x += ((near ? -1.4 : -0.3) - sellerArm.current.rotation.x) * Math.min(1, dt * 5);
+    }
+    if (strum.current) strum.current.rotation.x = -0.6 + Math.sin(t * 14) * 0.25;
+  });
+
+  return (
+    <>
+      {walkers.map((w, i) => (
+        <group key={i} ref={(el) => (holders.current[i] = el)}>
+          <TouristFig w={w} refs={parts} i={i} />
+        </group>
+      ))}
+      {/* Vendedora de claveles, mirando a la calle */}
+      <group ref={sellerRef}>
+        <group rotation={[0, -Math.PI / 2, 0]}>
+          <Part geo={SG.dress} color="#2d5c9e" at={[0, 0.55, 0]} />
+          <Part geo={G.body} color="#2d5c9e" at={[0, 1.15, 0]} scale={[0.85, 0.7, 0.85]} />
+          <Part geo={G.head} color={SKINS[1]} at={[0, 1.6, 0.02]} />
+          <Part geo={G.head} color="#1e1b22" at={[0, 1.68, -0.05]} scale={[1.05, 0.8, 1.05]} />
+          <Part geo={G.pigeon} color="#e8392f" at={[0.12, 1.82, 0.05]} scale={0.07} line={0} />
+          <group position={[-0.3, 1.0, 0.15]}>
+            <Part geo={SG.basket} color="#c8955a" at={[0, 0, 0]} />
+            {[0, 1, 2, 3, 4, 5].map((k) => (
+              <Part key={k} geo={G.pigeon} color={k % 2 ? "#e8392f" : "#ffffff"} at={[Math.cos(k) * 0.18, 0.16, Math.sin(k) * 0.18]} scale={0.08} line={0} />
+            ))}
+          </group>
+          <group ref={sellerArm} position={[0.28, 1.3, 0]}>
+            <Part geo={G.leg} color="#2d5c9e" at={[0, 0, 0]} scale={0.8} />
+            <Part geo={G.pigeon} color="#e8392f" at={[0, -0.55, 0.05]} scale={0.09} line={0} />
+          </group>
+        </group>
+      </group>
+      {/* Guitarrista flamenco sentado en su silla, junto a la fachada */}
+      <group ref={guitarRef}>
+        <group rotation={[0, Math.PI / 2, 0]}>
+          <Part geo={SG.chair} color="#c8955a" at={[0, 0.5, 0]} />
+          {[-0.2, 0.2].map((x) => [-0.2, 0.2].map((z) => <Part key={`${x}${z}`} geo={G.staff} color="#8f6538" at={[x, 0.25, z]} scale={[1, 0.3, 1]} line={0} />))}
+          <Part geo={G.leg} color="#1e1b22" at={[-0.11, 0.62, 0.22]} rot={[Math.PI / 2, 0, 0]} />
+          <Part geo={G.leg} color="#1e1b22" at={[0.11, 0.62, 0.22]} rot={[Math.PI / 2, 0, 0]} />
+          <Part geo={G.body} color="#ffffff" at={[0, 1.02, -0.05]} />
+          <Part geo={G.head} color={SKINS[2]} at={[0, 1.52, -0.03]} />
+          <Part geo={G.head} color="#1e1b22" at={[0, 1.6, -0.08]} scale={[1.02, 0.7, 1.02]} />
+          {/* Guitarra */}
+          <group position={[0.05, 1.0, 0.3]} rotation={[0, 0, -0.5]}>
+            <Part geo={SG.guitarBody} color="#c8752a" at={[0, 0, 0]} scale={[0.26, 0.34, 0.1]} />
+            <mesh geometry={SG.guitarBody} material={m("#1e1b22")} position={[0, 0.05, 0.08]} scale={0.07} />
+            <Part geo={SG.neck} color="#5a3a22" at={[0.42, 0, 0]} rot={[0, Math.PI / 2, 0]} />
+          </group>
+          <group ref={strum} position={[0.25, 1.25, 0.15]}>
+            <Part geo={G.leg} color="#ffffff" at={[0, 0, 0]} scale={0.75} />
+          </group>
+        </group>
+      </group>
     </>
   );
 }

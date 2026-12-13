@@ -26,6 +26,7 @@ import { PerfOverlay } from "./PerfOverlay";
 import { SpeechManager } from "./SpeechManager";
 import { Blockade } from "./Blockade";
 import { Traffic } from "./Traffic";
+import { CityToldos } from "./CityToldos";
 import { RideStage } from "./RideStage";
 import { RideHUD } from "./RideHUD";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -117,6 +118,7 @@ export function Game() {
                 <BoothIndicator />
                 <Blockade />
                 <Traffic />
+                <CityToldos />
                 <PowerUps />
                 <GameManager />
                 <Camera />

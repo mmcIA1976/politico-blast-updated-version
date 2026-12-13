@@ -23,7 +23,7 @@ const WARN_TIME = 1.3;
 const HIT_COOLDOWN = 1.6;
 const COLORS = ["#e8392f", "#2f6fe8", "#ffc83a", "#f2f2ee", "#3cc46a", "#7a2fb8"];
 const MODELS = ["sedan", "taxi", "van"] as const;
-type Kind = "sedan" | "taxi" | "van" | "moto";
+type Kind = "sedan" | "taxi" | "van" | "moto" | "carriage";
 
 type Car = {
   on: boolean; kind: Kind; color: string; lane: number; x: number; z: number; dir: 1 | -1; speed: number;
@@ -35,7 +35,52 @@ const SIZE: Record<Kind, { w: number; l: number }> = {
   taxi: { w: 1.25, l: 2.2 },
   van: { w: 1.35, l: 2.3 },
   moto: { w: 0.5, l: 1.15 },
+  carriage: { w: 0.9, l: 2.6 },
 };
+
+// Coche de caballos sevillano: caballo, calesa negra con ruedas amarillas y cochero
+const CG = {
+  ball: new THREE.SphereGeometry(1, 12, 10),
+  leg: new THREE.CylinderGeometry(0.07, 0.06, 0.9, 6),
+  wheel: new THREE.TorusGeometry(0.55, 0.06, 6, 18).rotateY(Math.PI / 2),
+  spoke: new THREE.BoxGeometry(0.04, 1.05, 0.04),
+  box: new THREE.BoxGeometry(1, 1, 1),
+};
+function Carriage({ legs }: { legs: React.MutableRefObject<(THREE.Group | null)[]> }) {
+  return (
+    <group>
+      {/* Caballo */}
+      <Part geo={CG.ball} color="#8a5a32" at={[0, 1.25, 1.5]} scale={[0.35, 0.38, 0.8]} />
+      <Part geo={CG.ball} color="#8a5a32" at={[0, 1.75, 2.25]} rot={[-0.6, 0, 0]} scale={[0.17, 0.4, 0.17]} />
+      <Part geo={CG.ball} color="#8a5a32" at={[0, 2.05, 2.5]} scale={[0.15, 0.17, 0.32]} />
+      <Part geo={CG.ball} color="#2a1d14" at={[0, 1.9, 2.2]} scale={[0.06, 0.3, 0.12]} line={0} />
+      <Part geo={CG.ball} color="#e8392f" at={[0, 2.25, 2.4]} scale={[0.09, 0.09, 0.09]} line={0} />
+      {[[-0.2, 1.9], [0.2, 1.9], [-0.2, 1.1], [0.2, 1.1]].map(([x, z], i) => (
+        <group key={i} ref={(el) => (legs.current[i] = el)} position={[x, 1.0, z]}>
+          <mesh geometry={CG.leg} material={m("#6b4430")} position={[0, -0.45, 0]} />
+        </group>
+      ))}
+      {/* Varas y calesa */}
+      {[-0.4, 0.4].map((x) => <mesh key={x} geometry={CG.box} material={m("#3a3a48")} position={[x, 0.95, 0.6]} scale={[0.05, 0.05, 1.6]} />)}
+      <Part geo={CG.box} color="#1e1b22" at={[0, 1.05, -0.9]} scale={[1.2, 0.5, 1.4]} line={1.05} />
+      <Part geo={CG.box} color="#c4362f" at={[0, 1.4, -1.1]} scale={[1.05, 0.25, 0.9]} line={1.05} />
+      <Part geo={CG.box} color="#1e1b22" at={[0, 1.85, -1.5]} rot={[-0.3, 0, 0]} scale={[1.2, 0.8, 0.1]} line={1.05} />
+      {[-0.65, 0.65].map((x) => (
+        <group key={x} position={[x, 0.6, -1.0]}>
+          <mesh geometry={CG.wheel} material={m("#f2c14e")} />
+          <mesh geometry={CG.wheel} material={inkMat} scale={1.08} />
+          <mesh geometry={CG.spoke} material={m("#f2c14e")} />
+          <mesh geometry={CG.spoke} material={m("#f2c14e")} rotation={[Math.PI / 2, 0, 0]} />
+        </group>
+      ))}
+      {/* Cochero con sombrero cordobés */}
+      <Part geo={G.body} color="#2a2a30" at={[0, 1.75, -0.45]} scale={0.85} />
+      <Part geo={G.head} color="#e0a77a" at={[0, 2.25, -0.45]} />
+      <Part geo={G.brim} color="#1e1b22" at={[0, 2.38, -0.45]} line={1.06} />
+      <Part geo={G.crown} color="#1e1b22" at={[0, 2.48, -0.45]} />
+    </group>
+  );
+}
 
 const warnMat = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false });
 const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
@@ -66,6 +111,8 @@ export function Traffic() {
   const yaws = useRef<(THREE.Group | null)[]>([]);
   const bonks = useRef<(THREE.Group | null)[]>([]);
   const wheels = useRef<THREE.Group[][]>(Array.from({ length: SLOTS }, () => []));
+  const horseLegs = useRef<(THREE.Group | null)[][]>(Array.from({ length: SLOTS }, () => []));
+  const carriages = theme?.style === "andalucia";
   const warn = useRef<THREE.Group>(null);
   const timer = useRef(4);
   const pending = useRef<{ t: number; lane: number; kind: Kind; color: string } | null>(null);
@@ -104,17 +151,20 @@ export function Traffic() {
       if (pending.current.t <= 0) {
         const p = pending.current;
         pending.current = null;
-        if (free >= 0) spawn(free, { kind: p.kind, color: p.color, lane: p.lane, z: pz - 17, dir: 1, speed: p.kind === "moto" ? 14 : 12.5 });
+        if (free >= 0) spawn(free, { kind: p.kind === "carriage" ? "sedan" : p.kind, color: p.color, lane: p.lane, z: pz - 17, dir: 1, speed: p.kind === "moto" ? 14 : 12.5 });
       }
     } else if (timer.current <= 0 && free >= 0 && !nearEnd) {
       timer.current = (level === 1 ? 6.5 : 5) + Math.random() * 3;
-      const kind: Kind = Math.random() < 0.3 ? "moto" : MODELS[Math.floor(Math.random() * MODELS.length)];
+      // En Sevilla también pasan coches de caballos, despacio y por el carril de fuera
+      const roll = Math.random();
+      const pickModel = () => MODELS[Math.floor(Math.random() * MODELS.length)];
+      const kind: Kind = carriages ? (roll < 0.35 ? "carriage" : roll < 0.5 ? "moto" : pickModel()) : roll < 0.3 ? "moto" : pickModel();
       const color = COLORS[Math.floor(Math.random() * COLORS.length)];
       if (Math.random() < 0.25) {
         pending.current = { t: WARN_TIME, lane: SAME_WAY[Math.floor(Math.random() * 2)], kind, color };
       } else {
         const lane = ONCOMING[Math.floor(Math.random() * 2)];
-        spawn(free, { kind, color, lane, z: pz + 46, dir: -1, speed: kind === "moto" ? 12 + Math.random() * 2 : 8 + Math.random() * 3 });
+        spawn(free, { kind, color, lane: kind === "carriage" ? 8 : lane, z: pz + 46, dir: -1, speed: kind === "carriage" ? 4.2 : kind === "moto" ? 12 + Math.random() * 2 : 8 + Math.random() * 3 });
       }
     }
 
@@ -186,6 +236,7 @@ export function Traffic() {
       const y = yaws.current[i];
       if (y) y.rotation.z = c.kind === "moto" ? -c.vx * 0.04 : Math.sin(t * 40) * c.bonk * 0.05;
       wheels.current[i].forEach((w) => w && (w.rotation.x += (c.speed * dt) / 0.46));
+      horseLegs.current[i].forEach((l, k) => l && (l.rotation.x = c.kind === "carriage" ? Math.sin(t * 8 + (k % 2 ? Math.PI : 0) + (k > 1 ? 1.5 : 0)) * 0.5 : 0));
       const b = bonks.current[i];
       if (b) {
         b.visible = c.bonk > 0;
@@ -200,7 +251,9 @@ export function Traffic() {
       {looks.map((l, i) => (
         <group key={i} ref={(el) => (groups.current[i] = el)} visible={false}>
           <group ref={(el) => (yaws.current[i] = el)}>
-            {l.kind === "moto" ? (
+            {l.kind === "carriage" ? (
+              <Carriage legs={{ current: horseLegs.current[i] }} />
+            ) : l.kind === "moto" ? (
               <>
                 <Motorbike ref={{ current: wheels.current[i] }} color={l.color} />
                 <Rider jacket={l.color === "#f2f2ee" ? "#2d5c9e" : "#3a3a48"} />

@@ -22,8 +22,9 @@ export type CityTheme = {
   plaza?: string; // color del pavimento de la plaza
   camino?: boolean; // flechas amarillas del Camino de Santiago
   // Edificios singulares a lo largo de la calle (at: metros desde el inicio del nivel)
-  landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes"; side: -1 | 1 }[];
-  life?: "barcelona";
+  landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes" | "torreoro" | "plazaespana"; side: -1 | 1 }[];
+  life?: "barcelona" | "sevilla";
+  feria?: boolean; // farolillos de Feria, castañas y toldos
   fallas?: boolean; // mascletà, confeti y banderines
 };
 
@@ -69,8 +70,9 @@ export const CITY_THEMES: Record<number, CityTheme> = {
   },
   5: {
     name: "Sevilla",
-    sky: "#8fd3ff",
-    fog: [42, 100],
+    // Mediodía de calor: cielo claro y luz blanca y dura
+    sky: "#a9dcff",
+    fog: [44, 104],
     road: "#5d5f6e",
     sidewalk: "#e6d3b3",
     walls: ["#fbf6ea", "#f4e3b5", "#e9b949", "#f2d7a0", "#ffffff", "#e7a77a", "#c8553d"],
@@ -79,11 +81,18 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     style: "andalucia",
     trim: "#e9b949",
     shutters: "#2f7a3a",
-    hemi: ["#ffffff", "#b08a5a", 1.7],
-    sun: { color: "#fff2d0", intensity: 2.3, height: 20 },
+    hemi: ["#ffffff", "#c09a62", 1.8],
+    sun: { color: "#fff0c4", intensity: 2.5, height: 24 },
     greens: ["#2f7a3a", "#3a8a44", "#2a6e35"],
     oranges: true,
+    plaza: "#e3b04b", // albero
     monument: { kind: "giralda", side: 1, layout: "side" },
+    landmarks: [
+      { at: 85, kind: "torreoro", side: -1 },
+      { at: 165, kind: "plazaespana", side: 1 },
+    ],
+    life: "sevilla",
+    feria: true,
   },
 };
 
