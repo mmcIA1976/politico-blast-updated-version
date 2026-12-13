@@ -1,4 +1,4 @@
-import { useMemo, useRef, type ReactNode } from "react";
+import { createContext, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
@@ -9,9 +9,13 @@ import { toonRamp } from "./comic";
 //  - "dig": el cangrejo sale de debajo del suelo escarbando: tiembla de lado a lado,
 //    salta tierra y queda un agujero que se va borrando.
 // El grupo del enemigo está a y = 0.5 sobre el suelo.
+// Lo que está haciendo el cangrejo al salir (lo leen sus pinzas en CrabBody)
+export type DigState = { mode: "dig" | "cheer" | null; t: number };
+export const DigContext = createContext<React.MutableRefObject<DigState> | null>(null);
+
 const FALL = 0.6; // segundos de caída
 const BOUNCE = 0.55; // aplastamiento y rebote
-const DIG = 1.0; // segundos escarbando
+const DIG = 1.35; // segundos escarbando
 const DROP_H = 16;
 const GROUND = -0.48;
 
@@ -32,11 +36,24 @@ export function SpawnFx({ kind, spawnTime, children }: { kind: "drop" | "dig"; s
   const dust = useRef<THREE.Group>(null);
   const hole = useRef<THREE.Group>(null);
   const clods = useRef<(THREE.Mesh | null)[]>([]);
-  const seeds = useMemo(() => Array.from({ length: 9 }, (_, i) => ({ a: (i / 9) * Math.PI * 2 + Math.random() * 0.4, v: 3 + Math.random() * 2.5, up: 4 + Math.random() * 3, t0: Math.random() * 0.6 })), []);
+  // Terrones que lanzan las pinzas al escarbar: salen desde cada lado hacia fuera y arriba
+  const seeds = useMemo(
+    () =>
+      Array.from({ length: 18 }, (_, i) => {
+        const side = i % 2 ? 1 : -1;
+        return { x0: side * (0.9 + Math.random() * 0.4), z0: (Math.random() - 0.5) * 0.8, vx: side * (2 + Math.random() * 2.5), vz: (Math.random() - 0.5) * 2.5, up: 4.5 + Math.random() * 3, t0: Math.random() * 0.45, s: 0.7 + Math.random() * 0.8 };
+      }),
+    [],
+  );
+  const dig = useRef<DigState>({ mode: null, t: 0 });
   const puffs = useMemo(() => Array.from({ length: 6 }, (_, i) => (i / 6) * Math.PI * 2), []);
   const done = useRef(false);
   // Materiales propios: dos enemigos pueden estar apareciendo a la vez
-  const mats = useMemo(() => ({ dust: dustMat.clone(), hole: holeMat.clone(), mound: moundMat.clone() }), []);
+  const mats = useMemo(() => {
+    const dust = dustMat.clone();
+    if (kind === "dig") dust.color.set("#a07a52"); // polvo de tierra
+    return { dust, hole: holeMat.clone(), mound: moundMat.clone() };
+  }, [kind]);
 
   useFrame((state) => {
     const a = state.clock.elapsedTime - spawnTime;
@@ -77,33 +94,52 @@ export function SpawnFx({ kind, spawnTime, children }: { kind: "drop" | "dig"; s
       }
     } else {
       if (a < DIG) {
-        // Sube desde debajo del suelo a tirones, sacudiéndose de lado como un cangrejo
-        const u = a / DIG;
-        const steps = Math.floor(u * 6) / 6;
-        const ease = steps + (u - steps) * 0.4;
-        g.position.y = -2.6 * (1 - ease);
-        g.position.x = Math.sin(a * 38) * 0.18 * (1 - u);
-        g.rotation.z = Math.sin(a * 30) * 0.18 * (1 - u);
-      } else if (a < DIG + 0.35) {
-        // Salta fuera del agujero
-        const u = (a - DIG) / 0.35;
-        g.position.y = Math.sin(u * Math.PI) * 0.7;
+        // Escarba con las pinzas en alto mientras sube a tirones desde debajo del suelo;
+        // las pinzas asoman las primeras
+        const u = Math.max(0, (a - 0.15) / (DIG - 0.15));
+        const ease = u * u * (3 - 2 * u);
+        g.position.y = -2.9 * (1 - ease) + Math.abs(Math.sin(a * 22)) * 0.08;
+        g.position.x = Math.sin(a * 26) * 0.1 * (1 - u);
+        g.rotation.z = Math.sin(a * 13) * 0.12 * (1 - u);
+        dig.current.mode = "dig";
+        dig.current.t = a;
+      } else if (a < DIG + 0.45) {
+        // Sale de un salto con las pinzas arriba, chasqueándolas
+        const u = (a - DIG) / 0.45;
+        g.position.y = Math.sin(u * Math.PI) * 0.9;
         g.position.x = 0;
         g.rotation.z = 0;
+        dig.current.mode = "cheer";
+        dig.current.t = a - DIG;
+      } else if (a < DIG + 0.9) {
+        g.position.set(0, 0, 0);
+        dig.current.mode = "cheer";
+        dig.current.t = a - DIG;
       } else {
         g.position.set(0, 0, 0);
         g.rotation.z = 0;
+        dig.current.mode = null;
         done.current = true;
       }
-      // Tierra que salta del agujero
+      // Tierra que lanzan las pinzas
       clods.current.forEach((c, i) => {
         if (!c) return;
         const s = seeds[i];
-        const tt = (a - s.t0) % 0.6;
-        const on = a < DIG + 0.2 && a > s.t0;
+        const tt = (a - s.t0) % 0.5;
+        const on = a > s.t0 && a < DIG + 0.1;
         c.visible = on;
-        if (on) c.position.set(Math.cos(s.a) * s.v * tt * 0.6, GROUND + s.up * tt - 9 * tt * tt, Math.sin(s.a) * s.v * tt * 0.6);
+        if (on) {
+          c.position.set(s.x0 + s.vx * tt, GROUND + 0.2 + s.up * tt - 12 * tt * tt, s.z0 + s.vz * tt);
+          c.rotation.set(tt * 12, tt * 9, 0);
+          c.scale.setScalar(s.s);
+        }
       });
+      // Nubecillas de polvo pardo alrededor del agujero
+      if (dust.current) {
+        dust.current.visible = a < DIG + 0.4;
+        dust.current.scale.setScalar(0.9 + Math.min(1, a / DIG) * 0.8);
+        mats.dust.opacity = 0.55 * Math.max(0, 1 - Math.max(0, a - DIG) / 0.4);
+      }
       if (hole.current) {
         const fade = a < DIG + 0.4 ? 1 : Math.max(0, 1 - (a - DIG - 0.4) / 1.4);
         hole.current.visible = fade > 0.01;
@@ -116,8 +152,8 @@ export function SpawnFx({ kind, spawnTime, children }: { kind: "drop" | "dig"; s
 
   return (
     <>
-      <group ref={body} position={[0, kind === "drop" ? DROP_H : -2.6, 0]}>
-        {children}
+      <group ref={body} position={[0, kind === "drop" ? DROP_H : -2.9, 0]}>
+        <DigContext.Provider value={kind === "dig" ? dig : null}>{children}</DigContext.Provider>
       </group>
       {kind === "drop" ? (
         <>
@@ -132,8 +168,13 @@ export function SpawnFx({ kind, spawnTime, children }: { kind: "drop" | "dig"; s
       ) : (
         <>
           <group ref={hole} position={[0, GROUND, 0]}>
-            <mesh geometry={disc} material={mats.hole} position={[0, 0.02, 0]} scale={1.05} />
-            <mesh geometry={mound} material={mats.mound} position={[0, 0.05, 0]} />
+            <mesh geometry={disc} material={mats.hole} position={[0, 0.02, 0]} scale={1.35} />
+            <mesh geometry={mound} material={mats.mound} position={[0, 0.05, 0]} scale={[1.3, 1.3, 1.6]} />
+          </group>
+          <group ref={dust} position={[0, GROUND + 0.3, 0]} visible={false}>
+            {puffs.map((p, i) => (
+              <mesh key={i} geometry={puff} material={mats.dust} position={[Math.cos(p) * 1.5, 0.2 + (i % 2) * 0.3, Math.sin(p) * 1.5]} scale={0.35 + (i % 3) * 0.1} />
+            ))}
           </group>
           {seeds.map((_, i) => (
             <mesh key={i} ref={(el) => (clods.current[i] = el)} geometry={clod} material={dirtMats[i % 3]} visible={false} />

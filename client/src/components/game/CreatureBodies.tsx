@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
+import { DigContext } from "./SpawnFx";
 
 // Cuerpos de bicho para los enemigos: cangrejo con pinzas y ciempiés.
 // La cara (cabezón con foto) va aparte, encima. El frente mira a -z (hacia el jugador).
@@ -53,6 +54,7 @@ export function CrabBody({ color, emissive, emissiveIntensity }: { color: string
   const pincers = useRef<(THREE.Group | null)[]>([]);
   const shell = useRef<THREE.Group>(null);
   const phase = useMemo(() => Math.random() * 10, []);
+  const dig = useContext(DigContext);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime + phase;
@@ -62,16 +64,43 @@ export function CrabBody({ color, emissive, emissiveIntensity }: { color: string
       g.rotation.z = (g.userData.side as number) * (1.25 + Math.sin(w) * 0.22);
       g.rotation.y = Math.cos(w) * 0.25;
     });
+    const d = dig?.current;
+    if (d?.mode === "dig") {
+      // Saliendo del suelo: pinzas levantadas que escarban a golpes alternos, apartando tierra
+      claws.current.forEach((g, i) => {
+        if (!g) return;
+        const stroke = Math.sin(d.t * 14 + i * Math.PI);
+        g.rotation.x = 0.1 + stroke * 0.75;
+        g.rotation.z = (i ? 1 : -1) * (0.6 + Math.max(0, stroke) * 0.3);
+      });
+      pincers.current.forEach((g, i) => {
+        if (!g) return;
+        g.rotation.z = (i % 2 ? -1 : 1) * (0.15 + Math.abs(Math.sin(d.t * 18 + i)) * 0.5);
+      });
+    } else if (d?.mode === "cheer") {
+      // Fuera del agujero: pinzas bien arriba, chasqueando de alegría
+      claws.current.forEach((g, i) => {
+        if (!g) return;
+        g.rotation.x = 0.15 + Math.sin(d.t * 16 + i) * 0.15;
+        g.rotation.z = (i ? 1 : -1) * 0.75;
+      });
+      pincers.current.forEach((g, i) => {
+        if (!g) return;
+        g.rotation.z = (i % 2 ? -1 : 1) * (0.1 + Math.max(0, Math.sin(d.t * 22)) * 0.55);
+      });
+    } else {
     // Pinzas en alto que se abren y cierran
     claws.current.forEach((g, i) => {
       if (!g) return;
       g.rotation.x = -0.7 + Math.sin(t * 2.5 + i * 1.7) * 0.18;
+      g.rotation.z = 0;
     });
     pincers.current.forEach((g, i) => {
       if (!g) return;
       const snap = Math.max(0, Math.sin(t * 4 + Math.floor(i / 2) * 2));
       g.rotation.z = (i % 2 ? -1 : 1) * (0.1 + snap * 0.45);
     });
+    }
     if (shell.current) shell.current.position.y = 0.62 + Math.abs(Math.sin(t * 9)) * 0.04;
   });
 
