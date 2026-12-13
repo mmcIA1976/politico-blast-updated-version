@@ -86,29 +86,34 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
     }
     // Árboles en el césped
     for (let tz = 2 + rnd() * 3; tz < SEG - 1; tz += 5 + rnd() * 4) {
-      const tx = s * (22 + rnd() * 6);
+      const tx = s * (19.6 + rnd() * 3.2);
       if (inPlaza(s, tz)) continue;
       tree(b, rnd, t, tx, tz);
     }
     // Estanque con patos de vez en cuando
     if (seed % 3 === s + 1 && !inPlaza(s, 22)) {
-      b.shape(disc, [s * 24, 0.02, 22], [3.6, 0.1, 2.6], "#e8dcc4", 0.03);
-      b.shape(disc, [s * 24, 0.05, 22], [3.2, 0.1, 2.2], "#4aa3df");
-      for (const [dx, dz] of [[-1, 0.4], [0.8, -0.5], [1.6, 0.6]]) {
-        b.shape(leaf, [s * 24 + dx, 0.2, 22 + dz], [0.28, 0.2, 0.38], "#ffd400", 0.03);
-        b.shape(leaf, [s * 24 + dx, 0.42, 22 + dz + 0.22], [0.16, 0.16, 0.16], "#ffd400", 0.03);
-        b.box([0.1, 0.06, 0.16], [s * 24 + dx, 0.42, 22 + dz + 0.4], "#ff8a1a", 0);
+      const px = s * 21.2;
+      b.shape(disc, [px, 0.02, 22], [2.9, 0.1, 2.4], "#e8dcc4", 0.03);
+      b.shape(disc, [px, 0.05, 22], [2.5, 0.1, 2], "#4aa3df");
+      for (const [dx, dz] of [[-0.9, 0.4], [0.6, -0.5], [1.3, 0.6]]) {
+        b.shape(leaf, [px + dx, 0.2, 22 + dz], [0.28, 0.2, 0.38], "#ffd400", 0.03);
+        b.shape(leaf, [px + dx, 0.42, 22 + dz + 0.22], [0.16, 0.16, 0.16], "#ffd400", 0.03);
+        b.box([0.1, 0.06, 0.16], [px + dx, 0.42, 22 + dz + 0.4], "#ff8a1a", 0);
       }
     }
-    // Verja de hierro y la ciudad detrás
-    for (let z = 0.3; z < SEG; z += 1.2) b.box([0.08, 1.4, 0.08], [s * 31, 0.7, z], "#26232e", 0);
-    b.box([0.12, 0.12, SEG], [s * 31, 1.35, mid], "#26232e", 0);
-    b.box([0.6, 0.4, SEG], [s * 31, 0.2, mid], "#c9c2b0", 0.03);
-    let z = 0;
-    while (z < SEG - 1.5) {
-      const len = Math.min(6 + Math.floor(rnd() * 5), SEG - z);
-      building(b, rnd, t, s, z, len, 6 + rnd() * 6, 34);
-      z += len;
+    // Verja de hierro y, justo detrás, la acera y las fachadas de la ciudad
+    const gap = (z: number) => river && Math.abs(z - mid) < 5.2;
+    for (let z = 0.3; z < SEG; z += 1.2) if (!gap(z)) b.box([0.08, 1.4, 0.08], [s * 24.4, 0.7, z], "#26232e", 0);
+    for (const [zs, ze] of river ? [[0, mid - 5.2], [mid + 5.2, SEG]] : [[0, SEG]]) {
+      b.box([0.12, 0.12, ze - zs], [s * 24.4, 1.35, (zs + ze) / 2], "#26232e", 0);
+      b.box([0.6, 0.4, ze - zs], [s * 24.4, 0.2, (zs + ze) / 2], "#c9c2b0", 0.03);
+      b.box([1.6, 0.12, ze - zs], [s * 25.5, 0.0, (zs + ze) / 2], t.sidewalk);
+      let z = zs;
+      while (z < ze - 1.5) {
+        const len = Math.min(6 + Math.floor(rnd() * 5), ze - z);
+        building(b, rnd, t, s, z, len, 6 + rnd() * 6, 26.3);
+        z += len;
+      }
     }
   }
 
