@@ -10,12 +10,14 @@ import { Enemies } from "./Enemies";
 import { PowerUps } from "./PowerUps";
 import { ScrollingBackground } from "./ScrollingBackground";
 import { StreetProps } from "./StreetProps";
+import { CityLife } from "./CityLife";
 import { GameManager } from "./GameManager";
 import { Lights } from "./Lights";
 import { Camera } from "./Camera";
 import { HUD } from "./HUD";
 import { BossHealthBar } from "./BossHealthBar";
 import { LevelTransition } from "./LevelTransition";
+import { StartTitle } from "./StartTitle";
 import { MobileControls } from "./MobileControls";
 import { DebugControls } from "./DebugControls";
 import { PerfOverlay } from "./PerfOverlay";
@@ -90,6 +92,7 @@ export function Game() {
           <Suspense fallback={null}>
             <ScrollingBackground />
             <StreetProps />
+            <CityLife />
             <Player />
             <Bullets />
             <Grenades />
@@ -107,6 +110,7 @@ export function Game() {
         <HUD />
         <BossHealthBar />
         <LevelTransition />
+        <StartTitle />
         <MobileControls />
         <DebugControls />
         <SpeechManager />

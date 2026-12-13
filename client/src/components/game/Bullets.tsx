@@ -5,12 +5,21 @@ import { useArcadeGame, type Bullet, type PlayerBulletStyle } from "@/lib/stores
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { muzzleOffset } from "@/lib/stores/playerPositionRef";
 
+// Trazadoras del jugador: alargadas y brillantes, cada estilo con su color
 const PLAYER_BULLET_COLORS: Record<PlayerBulletStyle, string> = {
-  default: "#ff1b2d",
-  triple: "#4dc4ff",
-  power: "#ff8a00",
-  rapid: "#ff8c00",
+  default: "#ffe14a",
+  triple: "#5fe0ff",
+  power: "#ff6a00",
+  rapid: "#ffb020",
 };
+const PLAYER_BULLET_SCALE: Record<PlayerBulletStyle, number> = { default: 1, triple: 1, power: 1.7, rapid: 0.85 };
+const tracerGeo = new THREE.CapsuleGeometry(0.11, 0.75, 4, 8).rotateX(Math.PI / 2);
+
+// Bala enemiga genérica: orbe morado con núcleo claro y contorno, bien distinta de las del jugador
+const orbInk = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+const orbMat = new THREE.MeshBasicMaterial({ color: "#b44dff", toneMapped: false });
+const orbCore = new THREE.MeshBasicMaterial({ color: "#f3d9ff", toneMapped: false });
+const orbGeo = new THREE.IcosahedronGeometry(0.26, 1);
 
 const PLAYER_STYLES: PlayerBulletStyle[] = ["default", "triple", "power", "rapid"];
 const MAX_PLAYER_BULLETS_PER_STYLE = 120;
@@ -63,10 +72,11 @@ function EnemyBullet({ bullet }: { bullet: Bullet }) {
   }
   
   return (
-    <mesh>
-      <sphereGeometry args={[0.25, 6, 6]} />
-      <meshBasicMaterial color="#e30613" />
-    </mesh>
+    <group>
+      <mesh geometry={orbGeo} material={orbMat} />
+      <mesh geometry={orbGeo} material={orbCore} scale={0.45} />
+      <mesh geometry={orbGeo} material={orbInk} scale={1.25} />
+    </group>
   );
 }
 
@@ -165,7 +175,8 @@ export function Bullets() {
       for (let i = 0; i < count; i++) {
         const b = bucket[i];
         dummy.position.set(b.position.x, b.position.y, b.position.z);
-        dummy.scale.setScalar(1);
+        dummy.rotation.set(0, Math.atan2(b.direction.x, b.direction.z), 0);
+        dummy.scale.setScalar(PLAYER_BULLET_SCALE[style]);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }
@@ -192,13 +203,8 @@ export function Bullets() {
           args={[undefined as any, undefined as any, MAX_PLAYER_BULLETS_PER_STYLE]}
           frustumCulled={false}
         >
-          <sphereGeometry args={[0.22, 10, 10]} />
-          <meshStandardMaterial
-            color={PLAYER_BULLET_COLORS[style]}
-            emissive={PLAYER_BULLET_COLORS[style]}
-            emissiveIntensity={0.7}
-            toneMapped={false}
-          />
+          <primitive object={tracerGeo} attach="geometry" />
+          <meshBasicMaterial color={PLAYER_BULLET_COLORS[style]} toneMapped={false} />
         </instancedMesh>
       ))}
       </group>

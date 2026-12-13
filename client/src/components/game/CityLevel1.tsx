@@ -4,6 +4,8 @@ import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
 import { builder, seeded } from "./cityBuilder";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { TILE, asphaltTexture, slabTexture } from "./parkTextures";
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
 import { building } from "./buildings";
 import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
@@ -16,6 +18,8 @@ type V3 = [number, number, number];
 const trunkGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
 const leafGeo = new THREE.IcosahedronGeometry(1, 1);
 const disc = new THREE.CylinderGeometry(1, 1, 1, 40);
+const binGeo = new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10);
+const bollardGeo = new THREE.CylinderGeometry(0.13, 0.16, 0.7, 8);
 // Flecha plana que apunta hacia delante (+z), como las del Camino
 const arrowGeo = (() => {
   const sh = new THREE.Shape();
@@ -41,8 +45,6 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
     b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], t.sidewalk);
     b.box([0.35, 0.14, SEG], [s * 13.05, -0.02, mid], "#f2e6d0");
     b.box([0.18, 0.02, SEG], [s * 10.6, -0.01, mid], "#f7f0df");
-    for (let z = 2; z < SEG; z += 3) b.box([6.6, 0.01, 0.07], [s * 16.6, 0.005, z], "#a8917f");
-    b.box([0.07, 0.01, SEG], [s * 16.6, 0.005, mid], "#a8917f");
   }
   // Líneas de carril
   const layout = plaza ? t.monument?.layout : undefined;
@@ -89,7 +91,64 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
     else if (t.monument?.kind === "santiago") santiago(mb, 0, mid + 1);
   }
 
-  b.box([1.4, 0.02, 1.4], [pick([-8, -3, 3, 8]), 0, 18 + rnd() * 8], "#3b3e52", 0);
+  // Alcantarilla redonda y rejillas de desagüe junto al bordillo
+  {
+    const mx = pick([-8, -3, 3, 8]);
+    const mz = 18 + rnd() * 8;
+    b.shape(disc, [mx, -0.005, mz], [0.75, 0.03, 0.75], "#3b3e52", 0);
+    b.shape(disc, [mx, 0.002, mz], [0.6, 0.03, 0.6], "#4a4e63", 0);
+    for (const o of [-0.3, 0, 0.3]) b.box([1.0, 0.02, 0.06], [mx, 0.012, mz + o], "#2e3142", 0);
+    for (const s of [-1, 1]) for (const gz of [4, 19]) {
+      b.box([0.5, 0.02, 1.0], [s * 12.5, -0.004, gz], "#2e3142", 0);
+      for (let o = -0.4; o <= 0.4; o += 0.2) b.box([0.42, 0.025, 0.05], [s * 12.5, 0.004, gz + o], "#4a4e63", 0);
+    }
+  }
+
+  // Mobiliario urbano: papeleras, bolardos, parada de bus y cruceiro
+  const stone = t.style === "galicia" ? "#a9a393" : "#9aa0ad";
+  for (const s of [-1, 1]) {
+    for (const bz of [2.5, 17.5]) {
+      b.shape(binGeo, [s * 13.8, 0.45, bz], [1, 1, 1], "#2f7a3a", 0.03);
+      b.box([0.5, 0.06, 0.5], [s * 13.8, 0.92, bz], "#1f5a2a", 0.02);
+    }
+    for (let bz = 5.5; bz <= 10.5; bz += 1.25) b.shape(bollardGeo, [s * 13.5, 0.35, bz], [1, 1, 1], stone, 0.03);
+  }
+  if (seed % 3 === 0 && !plaza) {
+    // Parada de autobús con marquesina, banco y poste
+    const s = seed % 2 ? 1 : -1;
+    const x = s * 17.4;
+    b.box([0.08, 2.2, 3.4], [x + s * 0.7, 1.1, 22.5], "#bfe8ff", 0.04);
+    b.box([1.8, 0.12, 3.8], [x, 2.3, 22.5], "#c4362f", 0.05);
+    for (const pz of [20.8, 24.2]) b.box([0.1, 2.3, 0.1], [x + s * 0.7, 1.15, pz], "#3a3a48", 0.03);
+    b.box([0.5, 0.1, 2.6], [x + s * 0.35, 0.5, 22.5], "#b06a32", 0.03);
+    b.box([0.08, 2.6, 0.08], [s * 13.9, 1.3, 20.5], "#3a3a48", 0.03);
+    b.shape(disc, [s * 13.9, 2.7, 20.5], [0.35, 0.05, 0.35], "#2d5c9e", 0.03);
+    b.box([0.6, 0.35, 0.05], [s * 13.9, 2.2, 20.5], "#ffd34d", 0.02);
+  }
+  if (t.camino && seed % 4 === 1 && !plaza) {
+    // Cruceiro gallego: cruz de piedra sobre escalones
+    const s = -1;
+    const x = s * 18.6;
+    const z = 12.5;
+    b.box([1.8, 0.3, 1.8], [x, 0.15, z], "#9c968a", 0.04);
+    b.box([1.3, 0.3, 1.3], [x, 0.45, z], "#a9a393", 0.04);
+    b.box([0.35, 3.2, 0.35], [x, 2.2, z], "#a9a393", 0.04);
+    b.box([0.5, 0.35, 0.5], [x, 3.9, z], "#b5ae9d", 0.03);
+    b.box([0.22, 1.1, 0.22], [x, 4.6, z], "#b5ae9d", 0.03);
+    b.box([0.8, 0.22, 0.22], [x, 4.7, z], "#b5ae9d", 0.03);
+  }
+
+  // Charcos de orballo, con un brillo
+  if (t.camino) {
+    for (let i = 0; i < 4; i++) {
+      const onRoad = i < 2;
+      const px = onRoad ? (rnd() - 0.5) * 20 : (rnd() < 0.5 ? -1 : 1) * (15.5 + rnd() * 3);
+      const pz = 2 + rnd() * 26;
+      const r = 0.6 + rnd() * 0.9;
+      b.shape(disc, [px, onRoad ? -0.002 : 0.012, pz], [r * 1.4, 0.01, r], "#7d8fa6", 0);
+      b.shape(disc, [px - r * 0.3, onRoad ? 0.0 : 0.014, pz + r * 0.2], [r * 0.5, 0.01, r * 0.18], "#d8e6f2", 0);
+    }
+  }
 
   // Edificios a ambos lados, dejando hueco para la plaza del monumento
   const PLAZA_A = layout === "roundabout" ? 5.5 : 3;
@@ -167,7 +226,23 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
       }
     }
   }
-  return b.build();
+  // Asfalto y aceras con textura (UV en metros / TILE para que empalmen entre tramos)
+  const plane = (x0: number, x1: number, y: number, tile = TILE) => {
+    const g = new THREE.PlaneGeometry(x1 - x0, SEG).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, mid);
+    const pos = g.attributes.position;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uv[i * 2] = pos.getX(i) / tile;
+      uv[i * 2 + 1] = pos.getZ(i) / tile;
+    }
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    return g;
+  };
+  return {
+    ...b.build(),
+    road: plane(-12.88, 12.88, -0.015, 10), // 30 / 10 = 3 repeticiones por tramo: empalma
+    walk: mergeGeometries([plane(-20, -13.25, 0.003), plane(13.25, 20, 0.003)])!,
+  };
 }
 
 export function CityLevel1({ theme }: { theme: CityTheme }) {
@@ -182,6 +257,10 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
+  const roadMat = useMemo(() => new THREE.MeshToonMaterial({ map: asphaltTexture(theme.road), gradientMap: toonRamp }), [theme]);
+  const walkMat = useMemo(() => new THREE.MeshToonMaterial({ map: slabTexture(theme.sidewalk, theme.style === "galicia"), gradientMap: toonRamp }), [theme]);
+  const roads = useRef<(THREE.Mesh | null)[]>([]);
+  const walks = useRef<(THREE.Mesh | null)[]>([]);
   const refs = useRef<(THREE.Group | null)[]>([]);
 
   // Sin mapeo de tonos los colores quedan vivos, como en la portada
@@ -204,6 +283,10 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
       const n = inks.current[i];
       if (f && f.geometry !== g.fill) f.geometry = g.fill;
       if (n && n.geometry !== g.ink) n.geometry = g.ink;
+      const r = roads.current[i];
+      const w = walks.current[i];
+      if (r && r.geometry !== g.road) r.geometry = g.road;
+      if (w && w.geometry !== g.walk) w.geometry = g.walk;
     }
   });
 
@@ -214,6 +297,8 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
         <group key={i} ref={(el) => (refs.current[i] = el)}>
           <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
           <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />
+          <mesh ref={(el) => (roads.current[i] = el)} geometry={g.road} material={roadMat} receiveShadow />
+          <mesh ref={(el) => (walks.current[i] = el)} geometry={g.walk} material={walkMat} receiveShadow />
         </group>
       ))}
     </>

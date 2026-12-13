@@ -182,3 +182,115 @@ export function waterTexture() {
   cache.set("w", t);
   return t;
 }
+
+// ---------- Calles: asfalto y aceras de losas ----------
+export function asphaltTexture(road: string) {
+  const key = "a" + road;
+  if (cache.has(key)) return cache.get(key)!;
+  const { c, g } = canvas();
+  const rnd = seededRandom(31);
+  g.fillStyle = road;
+  g.fillRect(0, 0, SIZE, SIZE);
+  // Manchas grandes de desgaste
+  for (let i = 0; i < 120; i++) {
+    const x = rnd() * SIZE, y = rnd() * SIZE, r = 14 + rnd() * 40;
+    g.fillStyle = shade(road, rnd() < 0.5 ? -0.6 : 0.5);
+    g.globalAlpha = 0.12;
+    wrap((dx, dy) => { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * 0.7, rnd() * 3, 0, Math.PI * 2); g.fill(); }, x, y, r);
+  }
+  // Grano del asfalto
+  for (let i = 0; i < 14000; i++) {
+    g.fillStyle = rnd() < 0.5 ? shade(road, -1.4) : shade(road, 1.2);
+    g.globalAlpha = 0.35 + rnd() * 0.4;
+    const s = rnd() < 0.85 ? 1.2 : 2.2;
+    g.fillRect(rnd() * SIZE, rnd() * SIZE, s, s);
+  }
+  // Parches de reasfaltado con borde
+  for (let i = 0; i < 2; i++) {
+    const x = rnd() * SIZE, y = rnd() * SIZE, w = 50 + rnd() * 90, h = 30 + rnd() * 60;
+    wrap((dx, dy) => {
+      g.globalAlpha = 0.25;
+      g.fillStyle = shade(road, -0.9);
+      g.fillRect(x + dx, y + dy, w, h);
+      g.globalAlpha = 0.3;
+      g.strokeStyle = shade(road, -2);
+      g.lineWidth = 2;
+      g.strokeRect(x + dx, y + dy, w, h);
+    }, x + w / 2, y + h / 2, Math.max(w, h));
+  }
+  // Grietas
+  g.strokeStyle = "#1d1b24";
+  g.lineCap = "round";
+  for (let i = 0; i < 7; i++) {
+    let x = rnd() * SIZE, y = rnd() * SIZE;
+    const pts: [number, number][] = [[x, y]];
+    let a = rnd() * Math.PI * 2;
+    for (let k = 0; k < 6; k++) {
+      a += (rnd() - 0.5) * 1.2;
+      x += Math.cos(a) * (8 + rnd() * 14);
+      y += Math.sin(a) * (8 + rnd() * 14);
+      pts.push([x, y]);
+    }
+    g.globalAlpha = 0.7;
+    g.lineWidth = 1.4;
+    wrap((dx, dy) => {
+      g.beginPath();
+      pts.forEach(([px, py], j) => (j ? g.lineTo(px + dx, py + dy) : g.moveTo(px + dx, py + dy)));
+      g.stroke();
+    }, pts[0][0], pts[0][1], 110);
+  }
+  // Manchas de aceite
+  for (let i = 0; i < 5; i++) {
+    const x = rnd() * SIZE, y = rnd() * SIZE, r = 8 + rnd() * 16;
+    g.globalAlpha = 0.28;
+    g.fillStyle = "#15131a";
+    wrap((dx, dy) => { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * 0.6, rnd() * 3, 0, Math.PI * 2); g.fill(); }, x, y, r);
+  }
+  g.globalAlpha = 1;
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
+
+export function slabTexture(base: string, moss = false) {
+  const key = "s" + base + moss;
+  if (cache.has(key)) return cache.get(key)!;
+  const { c, g } = canvas();
+  const rnd = seededRandom(47);
+  const cols = 8, rows = 4;
+  const w = SIZE / cols, h = SIZE / rows;
+  // Losas en hilera, alternando el desplazamiento de cada fila
+  for (let r = 0; r < rows; r++) {
+    const off = r % 2 ? w / 2 : 0;
+    for (let k = -1; k < cols; k++) {
+      const x = k * w + off, y = r * h;
+      g.globalAlpha = 1;
+      g.fillStyle = shade(base, (rnd() - 0.5) * 1.1);
+      g.fillRect(x, y, w, h);
+      // Moteado del granito
+      for (let i = 0; i < 260; i++) {
+        g.fillStyle = rnd() < 0.5 ? shade(base, -1.5) : shade(base, 1.3);
+        g.globalAlpha = 0.45;
+        g.fillRect(x + rnd() * w, y + rnd() * h, 1.6, 1.6);
+      }
+      // Desgaste en el centro de la losa
+      g.globalAlpha = 0.12;
+      g.fillStyle = shade(base, 0.9);
+      g.beginPath(); g.ellipse(x + w / 2, y + h / 2, w * 0.35, h * 0.3, 0, 0, Math.PI * 2); g.fill();
+      // Junta
+      g.globalAlpha = 0.85;
+      g.strokeStyle = shade(base, -2.4);
+      g.lineWidth = 2.2;
+      g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      if (moss && rnd() < 0.45) {
+        g.globalAlpha = 0.7;
+        g.fillStyle = "#5f7a3a";
+        for (let i = 0; i < 14; i++) g.fillRect(x + rnd() * w, y + (rnd() < 0.5 ? 0 : h - 3), 3, 3);
+      }
+    }
+  }
+  g.globalAlpha = 1;
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}
