@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import { OctopusBody } from "./OctopusBody";
+import { PhotoHead } from "./PhotoHead";
 import { ScooterRider } from "./ScooterRider";
 import { cityTheme } from "./cityThemes";
 
@@ -26,16 +27,7 @@ function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, 
   return (
     <>
       <OctopusBody color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
-      <mesh position={[0, 1.4, -0.5]} rotation={[0, Math.PI, 0]}>
-        <circleGeometry args={[1.0, 32]} />
-        <meshStandardMaterial map={level >= 4 && level <= 6 ? faceTexture2 : faceTexture} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
-      </mesh>
-      {!!cityTheme(level) && (
-        <mesh position={[0, 1.4, -0.48]} rotation={[0, Math.PI, 0]}>
-          <circleGeometry args={[1.1, 32]} />
-          <meshBasicMaterial color="#140d12" />
-        </mesh>
-      )}
+      <PhotoHead texture={level >= 4 && level <= 6 ? faceTexture2 : faceTexture} radius={0.85} position={[0, 1.75, -0.15]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} health={health} />
     </>
   );
 }
@@ -68,10 +60,7 @@ function BossEnemy({ bossFaceTexture, enraged, enragedProgress, enrageMode }: { 
         <boxGeometry args={[1.2, 1.5, 1.2]} />
         <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
       </mesh>
-      <mesh position={[0, 2.0, -0.8]} rotation={[0, Math.PI, 0]}>
-        <circleGeometry args={[1.6, 32]} />
-        <meshStandardMaterial map={bossFaceTexture} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
-      </mesh>
+      <PhotoHead texture={bossFaceTexture} radius={1.35} position={[0, 2.5, -0.4]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
       <mesh position={[-0.8, 3.0, -0.5]}>
         <coneGeometry args={[0.25, 0.6, 8]} />
         <meshStandardMaterial color="#ffd700" emissive="#ffd700" emissiveIntensity={enraged ? 1.5 : 0.5} />
@@ -104,10 +93,7 @@ function GorillaEnemy({ faceTexture, isSpecial, health, maxHealth }: { faceTextu
         <sphereGeometry args={[0.5, 12, 12]} />
         <meshStandardMaterial color={headColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.5} />
       </mesh>
-      <mesh position={[0, 1.8, -0.4]} rotation={[0, Math.PI, 0]}>
-        <circleGeometry args={[1.0, 32]} />
-        <meshStandardMaterial map={faceTexture} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
-      </mesh>
+      <PhotoHead texture={faceTexture} radius={0.85} position={[0, 2.05, -0.1]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} health={health} />
       <mesh position={[-0.65, 0.4, 0]} castShadow>
         <boxGeometry args={[0.35, 1.0, 0.35]} />
         <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
@@ -151,10 +137,7 @@ function PenguinEnemy({ faceTexture, isSpecial, health, maxHealth }: { faceTextu
         <sphereGeometry args={[0.3, 12, 12]} />
         <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.5} />
       </mesh>
-      <mesh position={[0, 1.5, -0.3]} rotation={[0, Math.PI, 0]}>
-        <circleGeometry args={[1.0, 32]} />
-        <meshStandardMaterial map={faceTexture} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
-      </mesh>
+      <PhotoHead texture={faceTexture} radius={0.8} position={[0, 1.75, -0.05]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} health={health} />
       <mesh position={[-0.4, 0.5, 0]} rotation={[0, 0, -0.4]} castShadow>
         <boxGeometry args={[0.35, 0.12, 0.2]} />
         <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
@@ -203,10 +186,7 @@ function ToucanEnemy({ faceTexture, enraged, enragedProgress }: { faceTexture: T
         <sphereGeometry args={[0.7, 12, 12]} />
         <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} transparent={isGhost} opacity={opacity} />
       </mesh>
-      <mesh position={[0, 2.5, -0.6]} rotation={[0, Math.PI, 0]}>
-        <circleGeometry args={[2.0, 32]} />
-        <meshStandardMaterial map={faceTexture} transparent={isGhost} opacity={opacity} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
-      </mesh>
+      <PhotoHead texture={faceTexture} radius={1.6} position={[0, 3.0, -0.2]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} opacity={opacity} />
       <mesh position={[0, 1.8, -1.0]} rotation={[0.2, 0, 0]}>
         <boxGeometry args={[0.5, 0.35, 1.4]} />
         <meshStandardMaterial color="#ff6600" transparent={isGhost} opacity={opacity} />
