@@ -13,6 +13,7 @@ import { Motorbike } from "./Motorbike";
 import { Soldier } from "./Soldier";
 import { BarricadeRun, Punk, Ramp, type PunkRefs } from "./RideProps";
 import { downArrow } from "./BoothIndicator";
+import { speedFx } from "./SpeedTransition";
 import { LAUNCH_RAMP, blockadeZ, hasRide, parkedBike } from "./rideConfig";
 
 // Final de cada ciudad: una barricada llena de enemigos y punkis corta la calle, con una
@@ -165,11 +166,22 @@ export function Blockade() {
     wheels.current.forEach((w) => w && (w.rotation.x += (r.speed * dt) / 0.46));
     updatePlayerWorldPosition(bike.x, 0.5 + r.y * 0.3, r.z);
 
-    if (r.landed > 0 && r.t - r.landed > 0.45) {
-      r.on = false;
-      const st = useArcadeGame.getState();
-      st.setLaunching(false);
-      st.setRide({ from: level });
+    // Tras aterrizar, la moto acelera a fondo por la misma calle: la cámara abre el ángulo,
+    // salen líneas de velocidad y todo se emborrona hasta que entra la carretera de la huida
+    if (r.landed > 0) {
+      const dash = r.t - r.landed;
+      r.speed = 19 + dash * dash * 45;
+      speedFx.lines = Math.min(1, dash / 0.5);
+      speedFx.blur = dash > 0.45 ? Math.min(14, ((dash - 0.45) / 0.75) * 14) : 0;
+      const cam = s.camera as THREE.PerspectiveCamera;
+      cam.fov = 60 + Math.min(28, dash * 24);
+      cam.updateProjectionMatrix();
+      if (dash > 1.25) {
+        r.on = false;
+        const st = useArcadeGame.getState();
+        st.setLaunching(false);
+        st.setRide({ from: level });
+      }
     }
   });
 

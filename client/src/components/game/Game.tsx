@@ -28,6 +28,7 @@ import { Blockade } from "./Blockade";
 import { Traffic } from "./Traffic";
 import { CityToldos } from "./CityToldos";
 import { GamepadControls } from "./GamepadControls";
+import { SpeedTransition } from "./SpeedTransition";
 import { RideStage } from "./RideStage";
 import { RideHUD } from "./RideHUD";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -133,6 +134,7 @@ export function Game() {
         <LevelTransition />
         <RideHUD />
         <GamepadControls />
+        <SpeedTransition />
         <StartTitle />
         <MobileControls />
         <DebugControls />

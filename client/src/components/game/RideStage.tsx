@@ -12,6 +12,7 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { GrenadeModel } from "./Grenades";
+import { speedFx } from "./SpeedTransition";
 import {
   BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_LENGTH, RIDE_SPEED, ROAD_HALF,
   buildCourse, rideNames, type RideEvent,
@@ -636,6 +637,15 @@ export function RideStage() {
       pr.root.rotation.y = Math.atan2(r.x - p.x, r.z - p.z);
       if (pr.arm) pr.arm.rotation.x = p.anim > 0 ? -2.6 + (0.35 - p.anim) * 6 : -0.4 + Math.sin(t * 6 + p.z) * 0.15;
       if (pr.bottle) pr.bottle.visible = p.throws < 2 && (p.anim > 0.05 || t > p.next - 0.9);
+    }
+
+    // Llegada desde la transición: se quita el desenfoque y el ángulo vuelve a su sitio
+    if (speedFx.blur > 0 || speedFx.lines > 0 || (camera as THREE.PerspectiveCamera).fov !== 60) {
+      speedFx.blur = Math.max(0, speedFx.blur - dt * 22);
+      speedFx.lines = Math.max(0, speedFx.lines - dt * 1.6);
+      const cam = camera as THREE.PerspectiveCamera;
+      cam.fov = Math.abs(cam.fov - 60) < 0.2 ? 60 : cam.fov + (60 - cam.fov) * Math.min(1, dt * 3);
+      cam.updateProjectionMatrix();
     }
 
     // Cámara: la misma vista del juego, siguiendo a la moto
