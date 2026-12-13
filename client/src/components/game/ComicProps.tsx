@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
 import { Ink, toonRamp } from "./comic";
 
 type Pos = [number, number, number];
@@ -76,19 +78,114 @@ export function ComicPlanter({ position }: { position: Pos }) {
   );
 }
 
+// Fuente de parque: pilón octogonal de piedra, pila central de dos tazas y cortinas de agua
+const FG = {
+  // Muro del pilón hueco (perfil girado en octógono): pared exterior, borde ancho y pared interior
+  basin: new THREE.LatheGeometry(
+    [new THREE.Vector2(2.5, 0), new THREE.Vector2(2.5, 0.62), new THREE.Vector2(2.62, 0.62), new THREE.Vector2(2.62, 0.78), new THREE.Vector2(2.2, 0.78), new THREE.Vector2(2.2, 0.45)],
+    8,
+  ),
+  floor: new THREE.CylinderGeometry(2.25, 2.25, 0.45, 8),
+  pool: new THREE.CylinderGeometry(2.25, 2.25, 0.04, 32),
+  shaft: new THREE.CylinderGeometry(0.32, 0.42, 1.3, 10),
+  bowl: new THREE.CylinderGeometry(1, 0.45, 0.32, 20),
+  bowlWater: new THREE.CylinderGeometry(0.9, 0.9, 0.03, 24),
+  shaft2: new THREE.CylinderGeometry(0.17, 0.22, 0.75, 10),
+  bowl2: new THREE.CylinderGeometry(0.55, 0.25, 0.22, 16),
+  finial: new THREE.SphereGeometry(0.2, 10, 8),
+  curtain: new THREE.CylinderGeometry(1.0, 1.18, 0.95, 28, 1, true),
+  curtain2: new THREE.CylinderGeometry(0.55, 0.7, 0.75, 20, 1, true),
+  ring: new THREE.RingGeometry(0.9, 1.0, 32),
+  spout: new THREE.CylinderGeometry(0.04, 0.09, 0.6, 8, 1, true),
+};
+let fountainTex: { water: THREE.Texture; stream: THREE.Texture } | null = null;
+function fountainTextures() {
+  if (fountainTex) return fountainTex;
+  // Agua del pilón: azul con ondas claras
+  const w = document.createElement("canvas");
+  w.width = w.height = 128;
+  const g = w.getContext("2d")!;
+  g.fillStyle = "#4f9fd6";
+  g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = "rgba(220,240,255,0.7)";
+  g.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * 128, y = Math.random() * 128, r = 6 + Math.random() * 14;
+    g.beginPath();
+    g.arc(x, y, r, Math.PI * 1.1, Math.PI * 1.9);
+    g.stroke();
+  }
+  const water = new THREE.CanvasTexture(w);
+  water.wrapS = water.wrapT = THREE.RepeatWrapping;
+  water.colorSpace = THREE.SRGBColorSpace;
+  // Chorros: rayas verticales semitransparentes que bajan
+  const st = document.createElement("canvas");
+  st.width = 128;
+  st.height = 64;
+  const h = st.getContext("2d")!;
+  for (let x = 0; x < 128; x += 2) {
+    const a = 0.15 + Math.random() * 0.6;
+    const grad = h.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0, `rgba(230,246,255,${a})`);
+    grad.addColorStop(0.5, `rgba(200,232,255,${a * 0.6})`);
+    grad.addColorStop(1, `rgba(230,246,255,${a})`);
+    h.fillStyle = grad;
+    h.fillRect(x, 0, 1 + Math.random() * 1.5, 64);
+  }
+  const stream = new THREE.CanvasTexture(st);
+  stream.wrapS = stream.wrapT = THREE.RepeatWrapping;
+  stream.colorSpace = THREE.SRGBColorSpace;
+  fountainTex = { water, stream };
+  return fountainTex;
+}
+
 export function ComicFountain({ position }: { position: Pos }) {
+  const tex = useMemo(() => {
+    const t = fountainTextures();
+    const stream = t.stream.clone();
+    stream.repeat.set(4, 1);
+    stream.needsUpdate = true;
+    return { water: t.water, stream };
+  }, []);
+  const streamMat = useMemo(() => new THREE.MeshBasicMaterial({ map: tex.stream, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: "#e8f6ff" }), [tex]);
+  const waterMat = useMemo(() => new THREE.MeshToonMaterial({ map: tex.water, gradientMap: toonRamp }), [tex]);
+  const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, depthWrite: false, side: THREE.DoubleSide }), []);
+  const rings = useRef<(THREE.Mesh | null)[]>([]);
+  const phase = useMemo(() => Math.random() * 10, []);
+  useFrame((state) => {
+    const t = state.clock.elapsedTime + phase;
+    tex.stream.offset.y = -t * 1.2;
+    rings.current.forEach((r, i) => {
+      if (!r) return;
+      const k = (t * 0.6 + i * 0.5) % 1;
+      r.scale.setScalar(1.1 + k * 0.9);
+      (r.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.6;
+    });
+  });
+  const stone = "#e8dcc4";
+  const stone2 = "#d8ccb0";
   return (
     <group position={position}>
-      <PP geo={PG.cyl} color="#e8dcc4" at={[0, 0.25, 0]} scale={[1.6, 0.5, 1.6]} />
-      <PP geo={PG.cyl} color="#4aa3df" at={[0, 0.47, 0]} scale={[1.4, 0.06, 1.4]} line={0} glow={0.15} />
-      <PP geo={PG.cyl} color="#d8ccb0" at={[0, 0.9, 0]} scale={[0.25, 1, 0.25]} />
-      <PP geo={PG.bowl} color="#e8dcc4" at={[0, 1.45, 0]} scale={[0.75, 0.25, 0.75]} />
-      <PP geo={PG.cyl} color="#4aa3df" at={[0, 1.58, 0]} scale={[0.65, 0.04, 0.65]} line={0} glow={0.15} />
-      <PP geo={PG.jet} color="#bfe8ff" at={[0, 2.05, 0]} scale={[0.14, 0.9, 0.14]} line={0.02} glow={0.3} />
-      {[0, 1, 2, 3, 4, 5].map((i) => {
-        const a = (i / 6) * Math.PI * 2;
-        return <PP key={i} geo={PG.ball} color="#bfe8ff" at={[Math.cos(a) * 0.9, 0.95, Math.sin(a) * 0.9]} scale={[0.09, 0.25, 0.09]} line={0} glow={0.3} />;
-      })}
+      {/* Pilón octogonal */}
+      <mesh geometry={FG.floor} material={pm(stone2)} position={[0, 0.22, 0]} />
+      <mesh geometry={FG.basin} material={pm(stone)} castShadow />
+      <mesh geometry={FG.basin} material={parkInk} scale={[1.03, 1.04, 1.03]} />
+      <mesh geometry={FG.pool} material={waterMat} position={[0, 0.6, 0]} />
+      {/* Pila central con dos tazas */}
+      <PP geo={FG.shaft} color={stone} at={[0, 1.3, 0]} scale={[1, 1, 1]} line={0.04} />
+      <PP geo={FG.bowl} color={stone2} at={[0, 2.05, 0]} scale={[1, 1, 1]} line={0.03} />
+      <mesh geometry={FG.bowlWater} material={waterMat} position={[0, 2.2, 0]} />
+      <PP geo={FG.shaft2} color={stone} at={[0, 2.55, 0]} scale={[1, 1, 1]} line={0.05} />
+      <PP geo={FG.bowl2} color={stone2} at={[0, 2.98, 0]} scale={[1, 1, 1]} line={0.04} />
+      <PP geo={FG.finial} color={stone} at={[0, 3.2, 0]} scale={[1, 1.4, 1]} line={0.06} />
+      {/* Cortinas de agua que caen de cada taza y surtidor */}
+      <mesh geometry={FG.curtain} material={streamMat} position={[0, 1.7, 0]} />
+      <mesh geometry={FG.curtain2} material={streamMat} position={[0, 2.62, 0]} />
+      <mesh geometry={FG.spout} material={streamMat} position={[0, 3.55, 0]} />
+      {/* Salpicaduras en el pilón */}
+      {[0, 1].map((i) => (
+        <mesh key={i} ref={(el) => (rings.current[i] = el)} geometry={FG.ring} material={i ? ringMat.clone() : ringMat} position={[0, 0.63, 0]} rotation={[-Math.PI / 2, 0, 0]} />
+      ))}
     </group>
   );
 }

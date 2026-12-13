@@ -592,7 +592,7 @@ export function StreetProps() {
           size = { x: 1, y: 1.2, z: 1 };
           break;
         case 'fountain':
-          size = { x: 3, y: 1.5, z: 3 };
+          size = { x: 4.6, y: 1.5, z: 4.6 }; // pilón de unos 5 m
           break;
         case 'parkbench':
           size = { x: 1.5, y: 1, z: 0.7 };
