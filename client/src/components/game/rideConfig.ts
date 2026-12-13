@@ -24,10 +24,10 @@ export const RIDES: Record<number, { vehicle: Vehicle; seed: number }> = {
 
 export const hasRide = (level: number) => !!RIDES[level];
 
-// Recorrido a pie de cada ciudad hasta la moto: un 30 % más largo que el nivel original
-// (59). Después quedan BIKE_GAP metros de carrerilla hasta la barricada. Cada ciudad
+// Recorrido a pie de cada ciudad hasta la moto: el triple de 77 (el nivel original de 59
+// más un 30 %). Después quedan BIKE_GAP metros de carrerilla hasta la barricada. Cada ciudad
 // empieza donde siempre; al terminar, la moto te deja en la siguiente.
-export const LONG_LEVEL = Math.round(LEVEL_LENGTH * 1.3);
+export const LONG_LEVEL = Math.round(LEVEL_LENGTH * 1.3) * 3; // 231
 export const BIKE_GAP = 24;
 export const levelLength = (level: number) => (hasRide(level) ? LONG_LEVEL : LEVEL_LENGTH);
 export const levelStart = (level: number) => LEVEL_LENGTH * (level - 1);

@@ -416,7 +416,7 @@ export function StreetProps() {
       animalType?: 'lion' | 'penguin' | 'elephant';
     }> = [];
     
-    const maxZ = (level === 7 || level === 14) ? 340 : 400;
+    const maxZ = (level === 7 || level === 14) ? 340 : 600;
     
     const getZooOffset = () => {
       if (level === 8) return 59 * 7;
@@ -563,7 +563,7 @@ export function StreetProps() {
     // Nada de coches ni mobiliario encima de la barricada del final ni de la moto aparcada
     if (hasRide(level)) {
       const bz = blockadeZ(level);
-      items = items.filter((it) => !(it.position[2] > bz - BIKE_GAP - 4 && it.position[2] < bz + 5 && (it.type === 'car' || Math.abs(it.position[2] - bz) < 3)));
+      items = items.filter((it) => !(it.position[2] > bz - BIKE_GAP - 4 && it.position[2] < bz + 5 && (it.type === 'car' || Math.abs(it.position[0]) < 6 || Math.abs(it.position[2] - bz) < 3)));
     }
     // En la plaza del monumento no hay farolas, bancos ni fuentes encima
     const zone = monumentZone(level);

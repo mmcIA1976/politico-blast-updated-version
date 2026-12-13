@@ -140,14 +140,14 @@ const releaseAllEnemies = () => {
 const DEBRIS_SHARDS_PER_ENEMY = 2; // Reducido de 4 a 2 para mejor rendimiento
 
 // Max enemies per level (not boss levels)
-// Ciudades un 30 % más largas: un 30 % más de enemigos
+// Ciudades casi cuatro veces más largas que al principio: enemigos en proporción
 const BASE_MAX_ENEMIES: Record<number, number> = {
-  1: 13,
-  2: 20,
-  3: 23,
-  4: 26,
-  5: 29,
-  6: 33,
+  1: 39,
+  2: 60,
+  3: 69,
+  4: 78,
+  5: 87,
+  6: 99,
   8: 15,
   9: 18,
   10: 20,
@@ -685,10 +685,10 @@ export function GameManager() {
     const segmentSize = levelLength / 4;
     const segmentIndex = Math.min(3, Math.floor(levelProgress / segmentSize));
 
-    // Nivel 1 (un 30 % más largo): total 13 enemigos distribuidos 3 / 3 / 3 / 4
-    const level1SegmentCaps = [3, 6, 9, 13];
+    // Nivel 1 (el triple de largo): total 39 enemigos repartidos 10 / 10 / 10 / 9
+    const level1SegmentCaps = [10, 20, 30, 39];
     const level1SegmentMaxSimultaneous = [2, 3, 2, 3];
-    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 13;
+    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 39;
     const level1MaxOnScreen = level1SegmentMaxSimultaneous[segmentIndex] ?? 3;
     
     // En niveles con booth (3, 6, 9, 12...), limitar enemigos al principio
