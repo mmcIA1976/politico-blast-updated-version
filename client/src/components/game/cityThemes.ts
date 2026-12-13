@@ -12,12 +12,13 @@ export type CityTheme = {
   sun: { color: string; intensity: number; height: number };
   greens: string[];
   oranges?: boolean; // naranjos de Sevilla
-  monument?: { kind: "sagrada" | "giralda"; side: -1 | 1 };
+  monument?: { kind: "sagrada" | "giralda" | "santiago"; side: -1 | 1 };
+  camino?: boolean; // flechas amarillas del Camino de Santiago
 };
 
 export const CITY_THEMES: Record<number, CityTheme> = {
   1: {
-    name: "inicio",
+    name: "Santiago de Compostela",
     sky: "#f5a26c",
     fog: [38, 95],
     road: "#565a72",
@@ -28,6 +29,8 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     hemi: ["#dfe6ff", "#8a5a6a", 1.5],
     sun: { color: "#ffd3a1", intensity: 2.1, height: 16 },
     greens: ["#4f9a4a", "#5aa84f", "#478f45"],
+    monument: { kind: "santiago", side: -1 },
+    camino: true,
   },
   3: {
     name: "Barcelona",

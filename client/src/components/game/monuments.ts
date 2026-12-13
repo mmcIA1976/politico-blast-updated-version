@@ -120,3 +120,55 @@ export function giralda(b: Builder, x: number, z: number) {
   b.shape(ball, [gx, H + 13.6, gz], [0.35, 0.6, 0.35], "#7a6a3a", 0.04);
   b.box([0.08, 0.9, 0.7], [gx + 0.35, H + 13.8, gz], "#7a6a3a", 0.03);
 }
+
+// ---------- Catedral de Santiago, fachada del Obradoiro (Santiago de Compostela) ----------
+export function santiago(b: Builder, x: number, z: number) {
+  const granite = "#a9a393";
+  const graniteDark = "#8f8a7c";
+  const moss = "#7f8a62";
+  const glass = "#5b6fa8";
+  const f = z - 6; // línea de la fachada (mira hacia el jugador)
+
+  // Escalinata del Obradoiro
+  for (let i = 0; i < 4; i++) b.box([11 - i * 0.6, 0.6, 1.2], [x, 0.3 + i * 0.6, f - 4.6 + i * 1.2], i % 2 ? granite : graniteDark, 0.06);
+  b.box([12, 2.4, 3], [x, 1.2, f - 1.2], graniteDark, 0.1);
+
+  // Nave y cimborrio detrás
+  b.box([9, 14, 16], [x, 7, z + 6], granite, 0.15);
+  b.box([7, 2.5, 15], [x, 15.2, z + 6], graniteDark, 0.1);
+  b.shape(new THREE.CylinderGeometry(2.6, 2.8, 6, 8), [x, 19, z + 5], [1, 1, 1], granite, 0.1);
+  b.shape(ball, [x, 22.5, z + 5], [2.4, 1.8, 2.4], moss, 0.08);
+  b.box([0.25, 2, 0.25], [x, 25, z + 5], "#f2e6d0", 0.04);
+
+  // Cuerpo central con el gran ventanal
+  b.box([10, 20, 6], [x, 10, f + 3], granite, 0.15);
+  b.box([4.4, 11, 0.3], [x, 12, f], glass, 0.08);
+  for (const dx of [-1.1, 0, 1.1]) b.box([0.18, 11, 0.35], [x + dx, 12, f - 0.05], graniteDark, 0);
+  for (const y of [9, 13, 16]) b.box([4.4, 0.18, 0.35], [x, y, f - 0.05], graniteDark, 0);
+  b.box([3, 3.6, 0.4], [x, 4.5, f - 0.1], "#3a3530", 0.06); // pórtico
+  // Remate con frontón y el apóstol
+  b.box([7, 5, 5], [x, 22.5, f + 3], granite, 0.12);
+  b.box([4, 3.5, 4], [x, 26.7, f + 3], graniteDark, 0.1);
+  b.shape(ball, [x, 29.2, f + 1.6], [0.7, 1.1, 0.7], "#cfc7b4", 0.05);
+  b.box([0.2, 1.4, 0.2], [x, 30.6, f + 1.6], "#f2e6d0", 0.03);
+
+  // Las dos torres barrocas, en pisos cada vez más estrechos
+  for (const s of [-1, 1]) {
+    const tx = x + s * 6.6;
+    const tz = f + 1.5;
+    const tiers: [number, number][] = [[4.4, 16], [3.8, 6], [3.2, 5], [2.5, 4], [1.8, 3]];
+    let y = 0;
+    tiers.forEach(([w, h], i) => {
+      b.box([w, h, w], [tx, y + h / 2, tz], i % 2 ? graniteDark : granite, 0.1);
+      // Balaustrada y pináculos en las esquinas de cada piso
+      b.box([w + 0.5, 0.35, w + 0.5], [tx, y + h + 0.17, tz], "#c9c2b0", 0.05);
+      if (i > 0) for (const cx of [-1, 1]) for (const cz of [-1, 1]) b.shape(cone, [tx + cx * w * 0.5, y + h + 0.9, tz + cz * w * 0.5], [0.22, 1.1, 0.22], moss, 0.04);
+      // Huecos de campanas
+      if (i > 0) b.box([w * 0.45, h * 0.55, 0.2], [tx, y + h * 0.5, tz - w / 2 - 0.05], "#3a3530", 0);
+      y += h + 0.35;
+    });
+    b.shape(ball, [tx, y + 0.9, tz], [1.1, 1.3, 1.1], moss, 0.06);
+    b.box([0.2, 1.6, 0.2], [tx, y + 2.6, tz], "#f2e6d0", 0.03);
+    b.box([0.8, 0.2, 0.2], [tx, y + 2.9, tz], "#f2e6d0", 0.03);
+  }
+}

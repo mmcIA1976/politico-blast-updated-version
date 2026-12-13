@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
 import { MONUMENT_RADIUS, monumentZone, type CityTheme } from "./cityThemes";
-import { giralda, sagradaFamilia, scaled } from "./monuments";
+import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 const SEG = 30; // largo de cada tramo de calle
@@ -64,6 +64,17 @@ function builder() {
 const trunkGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
 const leafGeo = new THREE.IcosahedronGeometry(1, 1);
 const disc = new THREE.CylinderGeometry(1, 1, 1, 40);
+// Flecha plana que apunta hacia delante (+z), como las del Camino
+const arrowGeo = (() => {
+  const sh = new THREE.Shape();
+  const pts: [number, number][] = [[-0.14, -0.7], [0.14, -0.7], [0.14, 0.1], [0.4, 0.1], [0, 0.7], [-0.4, 0.1], [-0.14, 0.1]];
+  pts.forEach(([px, py], i) => (i ? sh.lineTo(px, py) : sh.moveTo(px, py)));
+  sh.closePath();
+  const g = new THREE.ShapeGeometry(sh);
+  g.rotateX(-Math.PI / 2);
+  g.rotateY(Math.PI);
+  return g.toNonIndexed();
+})();
 
 function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -90,6 +101,14 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
   // Paso de cebra y alcantarilla
   if (seed % 2 === 0 && !plaza) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
 
+  // Flechas amarillas del Camino de Santiago pintadas en las aceras
+  if (t.camino) {
+    for (const s of [-1, 1]) {
+      b.shape(arrowGeo, [s * 16.2, 0.012, 6 + rnd() * 4], [2, 1, 2], "#ffd400");
+      if (rnd() < 0.6) b.shape(arrowGeo, [s * 18.4, 0.012, 20 + rnd() * 6], [1.6, 1, 1.6], "#ffd400");
+    }
+  }
+
   // Plaza-rotonda en mitad de la calle con el monumento de la ciudad
   if (plaza) {
     const r = MONUMENT_RADIUS;
@@ -104,6 +123,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
     const mb = scaled(b, 0, mid, 0.5, 0.3, 0.3);
     if (t.monument?.kind === "sagrada") sagradaFamilia(mb, 0, mid);
     else if (t.monument?.kind === "giralda") giralda(mb, 1.5, mid + 3);
+    else if (t.monument?.kind === "santiago") santiago(mb, 0, mid + 1);
   }
   b.box([1.4, 0.02, 1.4], [pick([-8, -3, 3, 8]), 0, 18 + rnd() * 8], "#3b3e52", 0);
 
