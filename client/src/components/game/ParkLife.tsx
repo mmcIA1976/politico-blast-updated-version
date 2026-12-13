@@ -21,7 +21,8 @@ const P = {
 };
 
 type Kind = "walker" | "jogger" | "cyclist" | "dog";
-type Agent = { kind: Kind; x: number; z: number; dir: 1 | -1; speed: number; color: string; skin: string; phase: number };
+type Agent = { kind: Kind; x: number; z: number; dir: 1 | -1; speed: number; color: string; skin: string; phase: number; umbrella?: string };
+const UMB = new THREE.SphereGeometry(0.75, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.4);
 
 function Legs({ refs, i, color, y = 0.62 }: { refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number; color: string; y?: number }) {
   return (
@@ -81,6 +82,12 @@ function Figure({ a, refs, i }: { a: Agent; refs: React.MutableRefObject<(THREE.
       <Part geo={G.body} color={a.color} at={[0, 1.0, 0]} rot={[jog ? 0.2 : 0, 0, 0]} />
       <Part geo={G.head} color={a.skin} at={[0, 1.55, jog ? 0.08 : 0.02]} />
       <Part geo={G.head} color={jog ? "#ffffff" : ["#3a2e28", "#8a6a3a", "#c9c2b0"][Math.floor(a.phase) % 3]} at={[0, 1.62, jog ? 0.06 : -0.02]} scale={[1.02, 0.65, 1.02]} />
+      {a.umbrella && !jog && (
+        <group position={[0.15, 0, 0.05]}>
+          <Part geo={P.bar} color="#2a2a30" at={[0, 1.55, 0]} scale={[1, 1.3, 1]} line={0} />
+          <Part geo={UMB} color={a.umbrella} at={[0, 2.05, 0]} line={1.06} />
+        </group>
+      )}
     </group>
   );
 }
@@ -138,6 +145,50 @@ function Stalls({ positions }: { positions: { kind: string; x: number; z: number
               <Part geo={G.body} color="#f4f1e6" at={[0, 1.0, -1.0]} />
               <Part geo={G.head} color="#e0a77a" at={[0, 1.55, -1.0]} />
               <Part geo={P.bar} color="#ffffff" at={[0, 1.85, -1.0]} scale={[5, 0.35, 5]} line={1.08} />
+            </>
+          )}
+          {p.kind === "pintxos" && (
+            <>
+              {/* Barra de pintxos con su toldo */}
+              <Part geo={P.box} color="#6b4430" at={[0, 0.55, 0]} scale={[2.2, 1.1, 0.8]} line={1.05} />
+              <Part geo={P.box} color="#f2efe0" at={[0, 1.13, 0]} scale={[2.3, 0.06, 0.9]} line={1.05} />
+              {[-0.8, -0.45, -0.1, 0.25, 0.6, 0.9].map((x, j) => (
+                <group key={x} position={[x, 1.22, 0.15]}>
+                  <Part geo={P.box} color="#e8c48a" at={[0, 0, 0]} scale={[0.22, 0.08, 0.14]} line={0} />
+                  <Part geo={P.ball} color={["#e8392f", "#3cb371", "#ffd34d", "#f2efe0", "#8a4a2a", "#ff8a1a"][j]} at={[0, 0.08, 0]} scale={[0.09, 0.06, 0.06]} line={0} />
+                  <Part geo={P.bar} color="#c8955a" at={[0, 0.16, 0]} scale={[0.4, 0.2, 0.4]} line={0} />
+                </group>
+              ))}
+              <Part geo={P.box} color="#2f7a55" at={[0, 2.5, 0]} scale={[2.6, 0.15, 1.3]} line={1.05} />
+              {[-1.1, 1.1].map((x) => <Part key={x} geo={P.bar} color="#3a3a48" at={[x, 1.8, -0.3]} scale={[1, 1.5, 1]} line={0} />)}
+              <Part geo={G.body} color="#ffffff" at={[0, 1.0, -0.8]} />
+              <Part geo={G.head} color="#e0a77a" at={[0, 1.55, -0.8]} />
+              <Part geo={G.head} color="#e8392f" at={[0, 1.64, -0.8]} scale={[1.1, 0.4, 1.1]} />
+            </>
+          )}
+          {p.kind === "txikiteo" && (
+            <>
+              {/* Txikiteo: cuadrilla de pie alrededor de toneles, con sus vasos de vino */}
+              {[-0.9, 0.9].map((x, j) => (
+                <group key={x} position={[x, 0, 0]}>
+                  <Part geo={P.bar} color="#8a5a32" at={[0, 0.5, 0]} scale={[12, 1, 12]} line={1.05} />
+                  <Part geo={P.bar} color="#3a3a48" at={[0, 0.3, 0]} scale={[12.5, 0.08, 12.5]} line={0} />
+                  <Part geo={P.bar} color="#3a3a48" at={[0, 0.75, 0]} scale={[12.5, 0.08, 12.5]} line={0} />
+                  <Part geo={P.bar} color="#7a1f2a" at={[0.1, 1.08, 0.05]} scale={[1.5, 0.15, 1.5]} line={0} />
+                  {[0, 1].map((k) => {
+                    const a = (k ? 2.6 : 0.6) + j;
+                    return (
+                      <group key={k} position={[Math.cos(a) * 0.65, 0, Math.sin(a) * 0.65]} rotation={[0, -a + Math.PI / 2, 0]}>
+                        <Part geo={G.leg} color="#2c2c38" at={[-0.1, 0.62, 0]} />
+                        <Part geo={G.leg} color="#2c2c38" at={[0.1, 0.62, 0]} />
+                        <Part geo={G.body} color={["#2d5c9e", "#c4362f", "#3a8a5a", "#ffffff"][(j * 2 + k) % 4]} at={[0, 1.02, 0]} />
+                        <Part geo={G.head} color={SKINS[(j + k) % SKINS.length]} at={[0, 1.55, 0.02]} />
+                        <Part geo={G.head} color="#1e1b22" at={[0, 1.66, 0]} scale={[1.1, 0.35, 1.1]} />
+                      </group>
+                    );
+                  })}
+                </group>
+              ))}
             </>
           )}
           {p.kind === "balloons" && (
@@ -201,6 +252,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         color: kind === "dog" ? ["#c9a25b", "#3a2e28", "#f2efe0"][i % 3] : JACKETS[(i * 3) % JACKETS.length],
         skin: SKINS[i % SKINS.length],
         phase: i * 1.7,
+        umbrella: theme.txirimiri ? ["#2d5c9e", "#e8392f", "#1e1b22", "#3cb371", "#ffd34d"][i % 5] : undefined,
       };
     });
   }, [life]);
@@ -208,7 +260,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const parts = useRef<(THREE.Group | null)[][]>([]);
 
   // Puestos fijos en el césped del lado derecho (el izquierdo tiene el estanque)
-  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : ["icecream", "balloons", "puppets"];
+  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "txikiteo", "balloons"] : ["icecream", "balloons", "puppets"];
   const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: 12 + i * 22 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
   const stallState = useRef(stallBase.map((s) => ({ ...s })));
   const stallRefs = useRef<(THREE.Group | null)[]>([]);
@@ -357,6 +409,8 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         <mesh key={i} ref={(el) => (leafRefs.current[i] = el)} geometry={P.leaf} material={m(l.c)} scale={fallas ? 0.7 : 1} />
       ))}
       {fallas && <Mascleta />}
+      {theme.park?.ria && <RiaLife side={theme.park.ria} />}
+      {theme.txirimiri && <Txirimiri />}
       {flies.map((f, i) => (
         <group key={i} ref={(el) => (flyRefs.current[i] = el)}>
           <mesh ref={(el) => (wingRefs.current[i * 2] = el)} geometry={P.wing} material={m(f.c)} position={[0.12, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} />
@@ -448,5 +502,131 @@ function Mascleta() {
         </group>
       ))}
     </>
+  );
+}
+
+// ---------- Bilbao: gabarras y traineras por la ría, y gaviotas ----------
+function RiaLife({ side }: { side: -1 | 1 }) {
+  const boats = useMemo(
+    () => [
+      { kind: "gabarra", x: side * 30, z: 10, dir: 1, speed: 2.2 },
+      { kind: "trainera", x: side * 22, z: 40, dir: -1, speed: 4.5 },
+      { kind: "gabarra", x: side * 40, z: 60, dir: -1, speed: 1.8 },
+    ],
+    [side],
+  );
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  const oars = useRef<(THREE.Group | null)[]>([]);
+  const gulls = useMemo(() => [0, 1, 2, 3].map((i) => ({ cx: side * (8 + i * 4), cz: 8 + i * 10, r: 5 + i, y: 9 + (i % 3), sp: 0.4 + i * 0.07, ph: i * 1.9 })), [side]);
+  const gullRefs = useRef<(THREE.Group | null)[]>([]);
+  const wingRefs = useRef<(THREE.Mesh | null)[][]>([]);
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    const pz = playerWorldPosition.z;
+    boats.forEach((b, i) => {
+      b.z += b.dir * b.speed * dt;
+      if (b.z < pz - 25) b.z += 90;
+      if (b.z > pz + 65) b.z -= 90;
+      const g = refs.current[i];
+      if (g) {
+        g.position.set(b.x, -0.25 + Math.sin(t * 1.5 + i) * 0.05, b.z);
+        g.rotation.set(0, b.dir > 0 ? 0 : Math.PI, Math.sin(t * 1.2 + i) * 0.03);
+      }
+    });
+    oars.current.forEach((o, k) => o && (o.rotation.x = Math.sin(t * 6 + k * 0.1) * 0.5));
+    gulls.forEach((g, i) => {
+      const a = t * g.sp + g.ph;
+      const gr = gullRefs.current[i];
+      if (gr) {
+        gr.position.set(g.cx + Math.cos(a) * g.r, g.y + Math.sin(a * 2) * 0.6, pz + g.cz + Math.sin(a) * g.r);
+        gr.rotation.set(0, -a, Math.cos(a) * 0.3);
+      }
+      const flap = Math.sin(t * 9 + g.ph) > 0.2 ? Math.sin(t * 18 + g.ph) * 0.6 : 0.12;
+      (wingRefs.current[i] || []).forEach((w, k) => w && (w.rotation.z = k ? -flap : flap));
+    });
+  });
+  let oi = 0;
+  return (
+    <>
+      {boats.map((b, i) => (
+        <group key={i} ref={(el) => (refs.current[i] = el)}>
+          {b.kind === "gabarra" ? (
+            <>
+              <Part geo={P.box} color="#c4362f" at={[0, 0.3, 0]} scale={[3.2, 0.8, 9]} line={1.03} />
+              <Part geo={P.box} color="#1e1b22" at={[0, 0.72, 0]} scale={[3.25, 0.1, 9.05]} line={0} />
+              <Part geo={P.box} color="#f2efe0" at={[0, 1.3, -2.6]} scale={[2.2, 1.2, 2.2]} line={1.05} />
+              <Part geo={P.box} color="#2d5c9e" at={[0, 1.5, -1.48]} scale={[1.8, 0.4, 0.04]} line={0} />
+              <Part geo={P.bar} color="#3a3a48" at={[0, 2.4, -2.6]} scale={[2, 1.2, 2]} line={0} />
+            </>
+          ) : (
+            <>
+              <Part geo={P.hull} color="#2d5c9e" at={[0, 0.3, 0]} rot={[Math.PI, 0, 0]} scale={[0.7, 0.35, 5.5]} line={1.05} />
+              {Array.from({ length: 6 }, (_, k) => (
+                <group key={k} position={[0, 0.3, -2.5 + k * 1.0]}>
+                  <Part geo={G.body} color="#ffd34d" at={[0, 0.45, 0]} scale={0.7} />
+                  <Part geo={G.head} color={SKINS[k % SKINS.length]} at={[0, 0.85, 0]} scale={0.75} />
+                  <group ref={(el) => (oars.current[oi++] = el)} position={[0, 0.4, 0]}>
+                    <Part geo={P.bar} color="#8f6538" at={[k % 2 ? 0.9 : -0.9, 0, 0]} rot={[0, 0, Math.PI / 2 + (k % 2 ? -0.25 : 0.25)]} scale={[1, 2.2, 1]} line={1.2} />
+                  </group>
+                </group>
+              ))}
+            </>
+          )}
+        </group>
+      ))}
+      {gulls.map((g, i) => (
+        <group key={`g${i}`} ref={(el) => (gullRefs.current[i] = el)}>
+          <group rotation={[0, Math.PI / 2, 0]}>
+            <Part geo={P.ball} color="#ffffff" at={[0, 0, 0]} scale={[0.18, 0.16, 0.45]} />
+            <Part geo={P.ball} color="#ffc23a" at={[0, -0.02, 0.47]} scale={[0.05, 0.04, 0.12]} line={0} />
+            {[0, 1].map((k) => (
+              <mesh key={k} ref={(el) => ((wingRefs.current[i] ??= [])[k] = el)} geometry={WING} material={m("#c9ccd6")} position={[k ? -0.12 : 0.12, 0.05, 0]} rotation={[0, k ? Math.PI : 0, 0]} />
+            ))}
+          </group>
+        </group>
+      ))}
+    </>
+  );
+}
+const WING = new THREE.BoxGeometry(0.9, 0.04, 0.26).translate(0.45, 0, 0);
+
+// ---------- Txirimiri: lluvia fina que va y viene ----------
+const DROPS = 600;
+function Txirimiri() {
+  const mesh = useRef<THREE.InstancedMesh>(null);
+  const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#d8e6f2", transparent: true, opacity: 0.45, depthWrite: false }), []);
+  const drops = useMemo(() => Array.from({ length: DROPS }, () => [Math.random() * 60 - 30, Math.random() * 16, Math.random() * 60 - 15]), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    // Ciclo de unos 30 s: llovizna unos 18 s y escampa el resto, con transición suave
+    const cycle = (t % 30) / 30;
+    const k = cycle < 0.55 ? Math.min(1, cycle / 0.08) : Math.max(0, 1 - (cycle - 0.55) / 0.08);
+    mat.opacity = 0.45 * k;
+    const r = mesh.current;
+    if (!r) return;
+    r.visible = k > 0.01;
+    if (!r.visible) return;
+    const cx = playerWorldPosition.x;
+    const pz = playerWorldPosition.z;
+    drops.forEach((d, i) => {
+      d[1] -= dt * 13;
+      if (d[1] < 0) {
+        d[1] += 16;
+        d[0] = Math.random() * 60 - 30;
+        d[2] = Math.random() * 60 - 15;
+      }
+      dummy.position.set(cx + d[0], d[1], pz + d[2]);
+      dummy.updateMatrix();
+      r.setMatrixAt(i, dummy.matrix);
+    });
+    r.instanceMatrix.needsUpdate = true;
+  });
+  return (
+    <instancedMesh ref={mesh} args={[undefined as any, undefined as any, DROPS]} material={mat} frustumCulled={false}>
+      <boxGeometry args={[0.025, 0.5, 0.025]} />
+    </instancedMesh>
   );
 }

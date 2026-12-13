@@ -13,6 +13,7 @@ import { alfonsoXII, puenteVizcaya, puertaAlcala, scaled, torresSerranos } from 
 import { TURIA_WALL_H, artesCiencias, banderines, falla, picnic, turiaWall } from "./valencia";
 import { levelStart } from "./rideConfig";
 import { TuriaBridges } from "./TuriaBridges";
+import { guggenheim, gruaCarola, riaQuay, zubizuri } from "./bilbao";
 
 // Niveles de parque: paseo de arena entre jardines, con la ciudad al fondo tras la verja
 const SEG = 30;
@@ -65,8 +66,9 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
   const Bz = SEG - 3;
   const lakeSide = lake ? p.lake ?? 0 : 0;
   const lmSide = (s: number) => !!landmark && landmark.side === s;
+  const riaSide = p.ria ?? 0;
   const inPlaza = (s: number, z: number) =>
-    (ring && Math.abs(z - mid) < 11) || (isPlazaSide(s) && z > A && z < Bz) || (river && Math.abs(z - mid) < 5) || (s === lakeSide && z > 1 && z < SEG - 1) || lmSide(s);
+    (ring && Math.abs(z - mid) < 11) || (isPlazaSide(s) && z > A && z < Bz) || (river && Math.abs(z - mid) < 5) || (s === lakeSide && z > 1 && z < SEG - 1) || lmSide(s) || s === riaSide;
   const turia = !!p.turia;
 
   // Paseo de arena con bordillo de piedra y gravilla
@@ -74,7 +76,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
   for (const s of [-1, 1]) {
     b.box([0.35, 0.16, SEG], [s * 13.05, -0.01, mid], "#d9c7a3", 0.02);
     // Césped segado a franjas
-    if (s !== lakeSide) b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], p.lawn);
+    if (s !== lakeSide && s !== riaSide) b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], p.lawn);
     // Farolas de parque a lo largo del paseo
     for (const lz of [5, 15, 25]) {
       if (inPlaza(s, lz)) continue;
@@ -140,6 +142,18 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
     // Verja de hierro y, justo detrás, la acera y las fachadas de la ciudad
     if (s === lakeSide) continue;
     if (landmark?.kind === "artes" && lmSide(s)) continue; // la Ciudad de las Artes ocupa ese lado
+    if (landmark?.kind === "guggenheim" && lmSide(s)) continue; // el Guggenheim ocupa ese lado
+    if (s === riaSide) {
+      // La ría: muelle con barandilla junto al paseo y la ciudad en la otra orilla
+      riaQuay(b, rnd, s, 0, SEG);
+      let z = 0;
+      while (z < SEG - 1.5) {
+        const len = Math.min(6 + Math.floor(rnd() * 5), SEG - z);
+        building(b, rnd, t, s, z, len, 7 + rnd() * 7, 56);
+        z += len;
+      }
+      continue;
+    }
     if (turia) {
       // Antiguo cauce: muro de piedra y la ciudad arriba, a pie de calle
       turiaWall(b, s * 24.4, 0, SEG);
@@ -171,6 +185,9 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
   if (t.fallas && !ring) banderines(b, 15);
   if (landmark?.kind === "falla") falla(b, rnd, landmark.side * 19.5, mid, landmark.side);
   if (landmark?.kind === "artes") artesCiencias(b, landmark.side, mid);
+  if (landmark?.kind === "guggenheim") guggenheim(b, rnd, landmark.side, mid);
+  if (landmark?.kind === "zubizuri") zubizuri(b, landmark.side, mid);
+  if (landmark?.kind === "carola") gruaCarola(b, landmark.side, mid);
 
   // Ría (Bilbao): el agua cruza el parque y el paseo pasa por un puentecito
   if (river) {
@@ -239,7 +256,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
   const grassParts: THREE.BufferGeometry[] = [];
   const spans: [number, number][] = river ? [[0, mid - 4.2], [mid + 4.2, SEG]] : [[0, SEG]];
   for (const s of [-1, 1]) {
-    if (s === lakeSide) continue;
+    if (s === lakeSide || s === (p.ria ?? 0)) continue;
     for (const [z0, z1] of spans) grassParts.push(plane(Math.min(s * 13.25, s * 24.4), Math.max(s * 13.25, s * 24.4), z0, z1, 0.006));
   }
   const ground = {
@@ -286,6 +303,14 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
     w.needsUpdate = true;
     return w;
   }, [theme]);
+  // Ría a un lado de todo el paseo
+  const ria = useMemo(() => {
+    if (!theme.park?.ria) return null;
+    const w = waterTexture().clone();
+    w.repeat.set(38 / TILE, 420 / TILE);
+    w.needsUpdate = true;
+    return w;
+  }, [theme]);
   const grasses = useRef<(THREE.Mesh | null)[]>([]);
   const paths = useRef<(THREE.Mesh | null)[]>([]);
   const refs = useRef<(THREE.Group | null)[]>([]);
@@ -317,6 +342,7 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
     }
     // La corriente de la ría
     if (water) water.offset.x -= 0.0015;
+    if (ria) ria.offset.y += 0.0012;
     if (lakeWater) {
       lakeWater.offset.x = Math.sin(performance.now() / 4000) * 0.05;
       lakeWater.offset.y += 0.0004;
@@ -327,6 +353,12 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
     <>
       <fog attach="fog" args={[theme.sky, theme.fog[0], theme.fog[1]]} />
       {theme.park?.turia && <TuriaBridges level={level} />}
+      {ria && (
+        <mesh position={[theme.park!.ria! * 33, -0.35, levelStart(level) + 170]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[38, 420]} />
+          <meshBasicMaterial map={ria} toneMapped={false} color="#a8c4bc" />
+        </mesh>
+      )}
       {segments.map((g, i) => (
         <group key={i} ref={(el) => (refs.current[i] = el)}>
           <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />

@@ -14,7 +14,7 @@ export type CityTheme = {
   oranges?: boolean; // naranjos de Sevilla
   monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
   // Niveles de parque: paseo de arena entre jardines
-  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean };
+  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1 };
   bullring?: boolean; // nivel del jefe: plaza de toros
   style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid";
   trim?: string; // cornisas y marcos de ventana
@@ -22,9 +22,10 @@ export type CityTheme = {
   plaza?: string; // color del pavimento de la plaza
   camino?: boolean; // flechas amarillas del Camino de Santiago
   // Edificios singulares a lo largo de la calle (at: metros desde el inicio del nivel)
-  landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes" | "torreoro" | "plazaespana"; side: -1 | 1 }[];
+  landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes" | "torreoro" | "plazaespana" | "guggenheim" | "zubizuri" | "carola"; side: -1 | 1 }[];
   life?: "barcelona" | "sevilla";
   feria?: boolean; // farolillos de Feria, castañas y toldos
+  txirimiri?: boolean; // lluvia fina intermitente (Bilbao)
   fallas?: boolean; // mascletà, confeti y banderines
 };
 
@@ -141,7 +142,7 @@ Object.assign(CITY_THEMES, {
   },
   6: {
     name: "Bilbao",
-    sky: "#a9bccb",
+    sky: "#9fb0bf",
     fog: [36, 92],
     road: "#d8cfb8",
     sidewalk: "#d8cfb8",
@@ -154,7 +155,14 @@ Object.assign(CITY_THEMES, {
     style: "galicia",
     trim: "#ffffff",
     monument: { kind: "vizcaya", side: 1, layout: "side" },
-    park: { path: "#d8cfb8", lawn: "#4f9a4a", lawnDark: "#43893f", flowers: ["#ffffff", "#ff4d6d", "#ffd34d"], river: true },
+    // Paseo junto a la ría (a la derecha), con la ciudad al otro lado
+    park: { path: "#d8cfb8", lawn: "#4f9a4a", lawnDark: "#43893f", flowers: ["#ffffff", "#ff4d6d", "#ffd34d"], river: true, ria: -1, life: true },
+    landmarks: [
+      { at: 70, kind: "guggenheim", side: 1 },
+      { at: 140, kind: "zubizuri", side: -1 },
+      { at: 200, kind: "carola", side: -1 },
+    ],
+    txirimiri: true,
   },
   7: {
     name: "Plaza de toros",
