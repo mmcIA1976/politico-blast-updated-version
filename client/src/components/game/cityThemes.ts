@@ -12,7 +12,10 @@ export type CityTheme = {
   sun: { color: string; intensity: number; height: number };
   greens: string[];
   oranges?: boolean; // naranjos de Sevilla
-  monument?: { kind: "sagrada" | "giralda" | "santiago"; side: -1 | 1; layout: "side" | "roundabout" };
+  monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
+  // Niveles de parque: paseo de arena entre jardines
+  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean };
+  bullring?: boolean; // nivel del jefe: plaza de toros
   style?: "default" | "galicia" | "eixample" | "andalucia";
   trim?: string; // cornisas y marcos de ventana
   shutters?: string; // contraventanas
@@ -73,6 +76,75 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     monument: { kind: "giralda", side: 1, layout: "side" },
   },
 };
+
+// Parques (2, 4, 6) y plaza de toros (7)
+Object.assign(CITY_THEMES, {
+  2: {
+    name: "Madrid",
+    sky: "#8fd3ff",
+    fog: [42, 100],
+    road: "#e6cf9a",
+    sidewalk: "#e6cf9a",
+    walls: ["#e8a23d", "#d9644a", "#f2d7a0", "#c9c0a8", "#b8483e", "#e9d3b0"],
+    awnings: ["#c4362f", "#2f7a55", "#2d5c9e", "#e0a021"],
+    litWindows: 0.12,
+    hemi: ["#ffffff", "#7a8a5a", 1.6],
+    sun: { color: "#fff2d0", intensity: 2.2, height: 20 },
+    greens: ["#3f8f3f", "#4f9a4a", "#5aa84f"],
+    trim: "#f2e6d0",
+    monument: { kind: "alcala", side: 1, layout: "roundabout" },
+    park: { path: "#e6cf9a", lawn: "#6cbf4a", lawnDark: "#5aa840", flowers: ["#ff4d6d", "#ffd34d", "#ffffff", "#b44dff"] },
+  },
+  4: {
+    name: "Valencia",
+    sky: "#ffb37a",
+    fog: [40, 98],
+    road: "#ecd5a2",
+    sidewalk: "#ecd5a2",
+    walls: ["#f4e3b5", "#e9b949", "#7fb0c8", "#ffffff", "#e7a77a", "#f2c9a0"],
+    awnings: ["#2d5c9e", "#e0a021", "#c4362f", "#2a7d4f"],
+    litWindows: 0.25,
+    hemi: ["#ffe2c2", "#8a5a4a", 1.5],
+    sun: { color: "#ffc58a", intensity: 2.0, height: 12 },
+    greens: ["#3f8f3f", "#4f9a4a", "#2f7a3a"],
+    trim: "#ffffff",
+    shutters: "#2d5c9e",
+    oranges: true,
+    monument: { kind: "serranos", side: -1, layout: "side" },
+    park: { path: "#ecd5a2", lawn: "#7cc457", lawnDark: "#69b048", flowers: ["#ff8a1a", "#ff4d6d", "#ffd34d"], palms: true },
+  },
+  6: {
+    name: "Bilbao",
+    sky: "#a9bccb",
+    fog: [36, 92],
+    road: "#d8cfb8",
+    sidewalk: "#d8cfb8",
+    walls: ["#c9c0a8", "#8a5a5a", "#5c78a8", "#e9e4d8", "#a9a393", "#b86a4a"],
+    awnings: ["#2f7a55", "#c4362f", "#2d5c9e"],
+    litWindows: 0.35,
+    hemi: ["#dfe8f0", "#5a6a5a", 1.4],
+    sun: { color: "#e8eef5", intensity: 1.6, height: 18 },
+    greens: ["#2f7a3a", "#3a8a44", "#2a6e35"],
+    style: "galicia",
+    trim: "#ffffff",
+    monument: { kind: "vizcaya", side: 1, layout: "side" },
+    park: { path: "#d8cfb8", lawn: "#4f9a4a", lawnDark: "#43893f", flowers: ["#ffffff", "#ff4d6d", "#ffd34d"], river: true },
+  },
+  7: {
+    name: "Plaza de toros",
+    sky: "#7fc8ff",
+    fog: [70, 160],
+    road: "#e2b56a",
+    sidewalk: "#e2b56a",
+    walls: ["#b5532f"],
+    awnings: ["#c4362f"],
+    litWindows: 0,
+    hemi: ["#ffffff", "#a0703a", 1.6],
+    sun: { color: "#fff0c8", intensity: 2.3, height: 24 },
+    greens: ["#3f8f3f"],
+    bullring: true,
+  },
+} as Record<number, CityTheme>);
 
 export function cityTheme(level: number): CityTheme | undefined {
   return CITY_THEMES[level];

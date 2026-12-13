@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
+import { builder, seeded } from "./cityBuilder";
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
 import { building } from "./buildings";
 import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
@@ -12,55 +12,6 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 const SEG = 30; // largo de cada tramo de calle
 
 type V3 = [number, number, number];
-
-// Junta muchas cajas de colores en una sola malla (una llamada de dibujo)
-function builder() {
-  const fill: THREE.BufferGeometry[] = [];
-  const ink: THREE.BufferGeometry[] = [];
-  return {
-    box(size: V3, pos: V3, color: string, outline = 0) {
-      const g = new THREE.BoxGeometry(...size);
-      g.translate(...pos);
-      g.deleteAttribute("uv");
-      const c = new THREE.Color(color);
-      const n = g.attributes.position.count;
-      const colors = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
-      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      fill.push(g.toNonIndexed());
-      if (outline) {
-        const o = new THREE.BoxGeometry(size[0] + outline * 2, size[1] + outline * 2, size[2] + outline * 2);
-        o.translate(...pos);
-        o.deleteAttribute("uv");
-        ink.push(o.toNonIndexed());
-      }
-    },
-    shape(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string, outline = 0) {
-      const g = geometry.clone().toNonIndexed();
-      g.scale(...scale);
-      g.translate(...pos);
-      g.deleteAttribute("uv");
-      const c = new THREE.Color(color);
-      const n = g.attributes.position.count;
-      const colors = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
-      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-      fill.push(g);
-      if (outline) {
-        const o = geometry.clone().toNonIndexed();
-        o.deleteAttribute("uv");
-        o.deleteAttribute("normal");
-        o.scale(scale[0] + outline * 2, scale[1] + outline * 2, scale[2] + outline * 2);
-        o.translate(...pos);
-        o.computeVertexNormals();
-        ink.push(o);
-      }
-    },
-    build() {
-      return { fill: mergeGeometries(fill)!, ink: mergeGeometries(ink)! };
-    },
-  };
-}
 
 const trunkGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
 const leafGeo = new THREE.IcosahedronGeometry(1, 1);
@@ -77,9 +28,6 @@ const arrowGeo = (() => {
   return g.toNonIndexed();
 })();
 
-function seeded(seed: number) {
-  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-}
 
 function makeSegment(seed: number, t: CityTheme, plaza = false) {
   const rnd = seeded(seed);

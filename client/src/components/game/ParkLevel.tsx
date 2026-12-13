@@ -1,0 +1,200 @@
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { toonRamp } from "./comic";
+import { builder, seeded } from "./cityBuilder";
+import { building } from "./buildings";
+import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
+import { puenteVizcaya, puertaAlcala, scaled, torresSerranos } from "./monuments";
+
+// Niveles de parque: paseo de arena entre jardines, con la ciudad al fondo tras la verja
+const SEG = 30;
+type V3 = [number, number, number];
+const trunk = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
+const leaf = new THREE.IcosahedronGeometry(1, 1);
+const cone = new THREE.ConeGeometry(1, 1, 8);
+const disc = new THREE.CylinderGeometry(1, 1, 1, 32);
+const palmLeaf = (a: number) => new THREE.BoxGeometry(0.35, 0.06, 1.8).translate(0, 0, 0.9).rotateX(0.45).rotateY(a);
+
+type B = ReturnType<typeof builder>;
+
+function tree(b: B, rnd: () => number, t: CityTheme, x: number, z: number) {
+  const r = rnd();
+  const size = 0.9 + rnd() * 0.5;
+  if (t.park?.palms && r < 0.55) {
+    // Palmera
+    const h = 4 + rnd() * 2;
+    for (let y = 0; y < h; y += 0.5) b.box([0.32, 0.52, 0.32], [x + Math.sin(y * 0.3) * 0.2, y + 0.25, z], y % 1 ? "#a87a4a" : "#8f6538", 0.03);
+    for (let i = 0; i < 7; i++) b.shape(palmLeaf((i / 7) * Math.PI * 2), [x + Math.sin(h * 0.3) * 0.2, h + 0.1, z], [1, 1, 1], i % 2 ? "#3a9a44" : "#2f8a3a", 0.03);
+    return;
+  }
+  if (r < 0.75) {
+    // Árbol de copa redonda
+    b.shape(trunk, [x, 0.8 * size, z], [size, size, size], "#6b4430", 0.05);
+    b.shape(leaf, [x, 2.2 * size, z], [1.2 * size, 1.1 * size, 1.2 * size], t.greens[Math.floor(rnd() * t.greens.length)], 0.07);
+    b.shape(leaf, [x + 0.5 * size, 2.7 * size, z - 0.3 * size], [0.8 * size, 0.7 * size, 0.8 * size], "#66b355", 0.07);
+    if (t.oranges && rnd() < 0.5)
+      for (let k = 0; k < 6; k++) b.shape(leaf, [x + Math.cos(k * 1.1) * 1.1 * size, (2 + (k % 3) * 0.35) * size, z + Math.sin(k * 1.1) * 1.1 * size], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
+  } else {
+    // Conífera
+    b.shape(trunk, [x, 0.5, z], [1, 0.6, 1], "#6b4430", 0.05);
+    for (let i = 0; i < 3; i++) b.shape(cone, [x, 1.4 + i * 0.9, z], [1.3 - i * 0.35, 1.4, 1.3 - i * 0.35], i % 2 ? "#2f7a3a" : "#367f40", 0.05);
+  }
+}
+
+function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
+  const p = t.park!;
+  const rnd = seeded(seed);
+  const b = builder();
+  const mid = SEG / 2;
+  const layout = plaza ? t.monument?.layout : undefined;
+  const ring = layout === "roundabout";
+  const river = plaza && p.river;
+  const sideOf = t.monument?.side ?? 1;
+  const isPlazaSide = (s: number) => layout === "side" && s === sideOf;
+  const A = 3;
+  const Bz = SEG - 3;
+  const inPlaza = (s: number, z: number) => (ring && Math.abs(z - mid) < 11) || (isPlazaSide(s) && z > A && z < Bz) || (river && Math.abs(z - mid) < 5);
+
+  // Paseo de arena con bordillo de piedra y gravilla
+  b.box([25.8, 0.1, SEG], [0, -0.07, mid], p.path);
+  for (let i = 0; i < 30; i++) b.box([0.16, 0.02, 0.16], [(rnd() - 0.5) * 24, -0.01, rnd() * SEG], "#c9b07a");
+  for (const s of [-1, 1]) {
+    b.box([0.35, 0.16, SEG], [s * 13.05, -0.01, mid], "#d9c7a3", 0.02);
+    // Césped segado a franjas
+    b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], p.lawn);
+    for (let z = 1.5; z < SEG; z += 6) b.box([16.6, 0.01, 3], [s * 21.7, 0.005, z], p.lawnDark);
+    // Farolas de parque a lo largo del paseo
+    for (const lz of [5, 15, 25]) {
+      if (inPlaza(s, lz)) continue;
+      b.box([0.16, 3.2, 0.16], [s * 13.7, 1.6, lz], "#2c3340", 0.03);
+      b.box([0.5, 0.5, 0.5], [s * 13.7, 3.4, lz], "#ffe27a", 0.04);
+      b.box([0.7, 0.12, 0.7], [s * 13.7, 3.7, lz], "#2c3340", 0.03);
+    }
+    // Seto bajo con huecos y bolas de boj
+    for (let z = 0.5; z < SEG; z += 7) {
+      if (inPlaza(s, z + 2.5)) continue;
+      b.box([0.9, 0.8, 5], [s * 17.5, 0.4, z + 2.5], "#3f8a3f", 0.05);
+      b.shape(leaf, [s * 17.5, 0.95, z + 5.6], [0.6, 0.6, 0.6], "#4f9a4a", 0.05);
+    }
+    // Parterre de flores
+    if (!inPlaza(s, 10)) {
+      b.box([3.2, 0.22, 5], [s * 20.5, 0.1, 10], "#7a5a3a", 0.04);
+      for (let i = 0; i < 12; i++) b.shape(leaf, [s * (19.3 + (i % 3) * 1.2), 0.38, 8.2 + Math.floor(i / 3) * 1.2], [0.28, 0.28, 0.28], p.flowers[i % p.flowers.length], 0.03);
+    }
+    // Árboles en el césped
+    for (let tz = 2 + rnd() * 3; tz < SEG - 1; tz += 5 + rnd() * 4) {
+      const tx = s * (22 + rnd() * 6);
+      if (inPlaza(s, tz)) continue;
+      tree(b, rnd, t, tx, tz);
+    }
+    // Estanque con patos de vez en cuando
+    if (seed % 3 === s + 1 && !inPlaza(s, 22)) {
+      b.shape(disc, [s * 24, 0.02, 22], [3.6, 0.1, 2.6], "#e8dcc4", 0.03);
+      b.shape(disc, [s * 24, 0.05, 22], [3.2, 0.1, 2.2], "#4aa3df");
+      for (const [dx, dz] of [[-1, 0.4], [0.8, -0.5], [1.6, 0.6]]) {
+        b.shape(leaf, [s * 24 + dx, 0.2, 22 + dz], [0.28, 0.2, 0.38], "#ffd400", 0.03);
+        b.shape(leaf, [s * 24 + dx, 0.42, 22 + dz + 0.22], [0.16, 0.16, 0.16], "#ffd400", 0.03);
+        b.box([0.1, 0.06, 0.16], [s * 24 + dx, 0.42, 22 + dz + 0.4], "#ff8a1a", 0);
+      }
+    }
+    // Verja de hierro y la ciudad detrás
+    for (let z = 0.3; z < SEG; z += 1.2) b.box([0.08, 1.4, 0.08], [s * 31, 0.7, z], "#26232e", 0);
+    b.box([0.12, 0.12, SEG], [s * 31, 1.35, mid], "#26232e", 0);
+    b.box([0.6, 0.4, SEG], [s * 31, 0.2, mid], "#c9c2b0", 0.03);
+    let z = 0;
+    while (z < SEG - 1.5) {
+      const len = Math.min(6 + Math.floor(rnd() * 5), SEG - z);
+      building(b, rnd, t, s, z, len, 6 + rnd() * 6, 34);
+      z += len;
+    }
+  }
+
+  // Ría (Bilbao): el agua cruza el parque y el paseo pasa por un puentecito
+  if (river) {
+    b.box([80, 0.06, 8], [0, -0.0, mid], "#3f7fb8");
+    for (let i = 0; i < 26; i++) b.box([0.9 + rnd(), 0.01, 0.1], [(rnd() - 0.5) * 70, 0.035, mid - 3.4 + rnd() * 6.8], "#9fd3f5");
+    for (const zz of [mid - 4.1, mid + 4.1]) b.box([80, 0.5, 0.35], [0, 0.1, zz], "#a9a393", 0.03);
+    b.box([25.8, 0.16, 9.2], [0, 0.06, mid], p.path, 0.04);
+    for (const s of [-1, 1]) {
+      b.box([0.5, 0.9, 9.2], [s * 13.1, 0.5, mid], "#a9a393", 0.04);
+      for (let zz = mid - 4; zz <= mid + 4; zz += 2) b.box([0.6, 1.1, 0.6], [s * 13.1, 0.55, zz], "#c9c2b0", 0.03);
+    }
+  }
+
+  // Glorieta con el monumento en el centro del paseo
+  if (ring) {
+    const r = MONUMENT_RADIUS;
+    b.shape(disc, [0, 0.11, mid], [r, 0.22, r], "#f2e6d0", 0.03);
+    b.shape(disc, [0, 0.14, mid], [r - 0.4, 0.26, r - 0.4], p.lawn);
+    b.shape(disc, [0, 0.16, mid], [r - 2.4, 0.3, r - 2.4], "#e9dcc4", 0.02);
+    for (let i = 0; i < 20; i++) {
+      const a = (i / 20) * Math.PI * 2;
+      b.shape(leaf, [Math.cos(a) * (r - 1.3), 0.45, mid + Math.sin(a) * (r - 1.3)], [0.32, 0.3, 0.32], p.flowers[i % p.flowers.length], 0.03);
+    }
+    if (t.monument?.kind === "alcala") puertaAlcala(scaled(b, 0, mid, 0.48, 0.5, 0.3), 0, mid);
+  }
+
+  // Plaza lateral con el monumento
+  if (layout === "side") {
+    const s = sideOf;
+    const mx = s * SIDE_MONUMENT_X;
+    if (!river) {
+      b.box([17, 0.12, Bz - A], [s * 21.6, 0.0, mid], "#e9dcc4");
+      for (let gz = A + 1.5; gz < Bz; gz += 3) b.box([16, 0.01, 0.08], [s * 21.6, 0.065, gz], "#cbb79a");
+      for (const zz of [A + 2, Bz - 2]) b.box([0.6, 0.45, 2.4], [s * 14.6, 0.25, zz], "#c9c2b0", 0.05);
+    }
+    if (t.monument?.kind === "serranos") torresSerranos(scaled(b, mx, mid, 0.5, 0.42, 0.06), mx, mid);
+    else if (t.monument?.kind === "vizcaya") puenteVizcaya(scaled(b, mx, mid, 0.55, 0.52, 0), mx, mid);
+  }
+  return b.build();
+}
+
+export function ParkLevel({ theme }: { theme: CityTheme }) {
+  const gl = useThree((s) => s.gl);
+  const segments = useMemo(() => [12, 25, 38, 53].map((seed) => makeParkSegment(seed, theme)), [theme]);
+  const level = useArcadeGame((s) => s.level);
+  const plaza = useMemo(() => (theme.monument ? makeParkSegment(66, theme, true) : null), [theme]);
+  const zone = monumentZone(level);
+  const plazaIndex = zone ? Math.floor(zone.z / SEG) : -999;
+  const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
+  const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
+  const refs = useRef<(THREE.Group | null)[]>([]);
+  const fills = useRef<(THREE.Mesh | null)[]>([]);
+  const inks = useRef<(THREE.Mesh | null)[]>([]);
+
+  useEffect(() => {
+    const previous = gl.toneMapping;
+    gl.toneMapping = THREE.NoToneMapping;
+    return () => {
+      gl.toneMapping = previous;
+    };
+  }, [gl]);
+
+  useFrame(() => {
+    const first = Math.floor(playerWorldPosition.z / SEG) - 1;
+    for (let k = first; k < first + 4; k++) {
+      const i = ((k % 4) + 4) % 4;
+      refs.current[i]?.position.set(0, 0, k * SEG);
+      const g = plaza && k === plazaIndex ? plaza : segments[i];
+      const f = fills.current[i];
+      const n = inks.current[i];
+      if (f && f.geometry !== g.fill) f.geometry = g.fill;
+      if (n && n.geometry !== g.ink) n.geometry = g.ink;
+    }
+  });
+
+  return (
+    <>
+      <fog attach="fog" args={[theme.sky, theme.fog[0], theme.fog[1]]} />
+      {segments.map((g, i) => (
+        <group key={i} ref={(el) => (refs.current[i] = el)}>
+          <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
+          <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />
+        </group>
+      ))}
+    </>
+  );
+}

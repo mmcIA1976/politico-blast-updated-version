@@ -3,6 +3,8 @@ import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { CityLevel1 } from "./CityLevel1";
+import { ParkLevel } from "./ParkLevel";
+import { Bullring } from "./Bullring";
 import { cityTheme } from "./cityThemes";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
@@ -10,6 +12,8 @@ import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 export function ScrollingBackground() {
   const level = useArcadeGame((s) => s.level);
   const theme = cityTheme(level);
+  if (theme?.bullring) return <Bullring theme={theme} />;
+  if (theme?.park) return <ParkLevel theme={theme} />;
   return theme ? <CityLevel1 theme={theme} /> : <TexturedGround />;
 }
 

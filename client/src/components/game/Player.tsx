@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls, Html } from "@react-three/drei";
 import * as THREE from "three";
 import { Soldier } from "./Soldier";
+import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3, type ActivePowerUp } from "@/lib/stores/useArcadeGame";
 import { updatePlayerWorldPosition, updatePlayerWorldDirection } from "@/lib/stores/playerPositionRef";
 
@@ -291,6 +292,17 @@ export function Player() {
         newX = Math.max(-28, Math.min(28, newX));
         const bossLevelStart = 59 * (level - 1);
         newZ = Math.max(bossLevelStart - 5, Math.min(bossLevelStart + 55, newZ));
+        // En la plaza de toros el jugador no puede saltar la barrera
+        if (level === 7) {
+          const rx = newX;
+          const rz = newZ - BULLRING_CENTER_Z;
+          const d = Math.hypot(rx, rz);
+          const max = BULLRING_RADIUS - 2;
+          if (d > max) {
+            newX = (rx / d) * max;
+            newZ = BULLRING_CENTER_Z + (rz / d) * max;
+          }
+        }
       } else {
         newX = Math.max(-18, Math.min(18, newX));
         newZ = Math.max(-5, newZ);

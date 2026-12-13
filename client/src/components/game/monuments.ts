@@ -183,3 +183,110 @@ export function santiago(b: Builder, x: number, z: number) {
     b.box([0.8, 0.2, 0.2], [tx, y + 2.9, tz], "#f2e6d0", 0.03);
   }
 }
+
+// ---------- Puerta de Alcalá (Madrid) ----------
+export function puertaAlcala(b: Builder, x: number, z: number) {
+  const stone = "#efe5cf";
+  const granite = "#c9c0ab";
+  const dark = "#3a3530";
+  const f = z - 1.5; // cara que mira al jugador
+  b.box([16.6, 1.2, 3.6], [x, 0.6, z], granite, 0.1);
+  b.box([16, 8, 3], [x, 5.2, z], stone, 0.14);
+  // Tres arcos de medio punto y dos puertas adinteladas
+  const arch = new THREE.CylinderGeometry(1, 1, 0.5, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2);
+  for (const dx of [-4.2, 0, 4.2]) {
+    const w = dx === 0 ? 2.6 : 2.2;
+    b.box([w, 3.6, 0.5], [x + dx, 3, f - 0.05], dark, 0.05);
+    b.shape(arch, [x + dx, 4.8, f - 0.05], [w / 2, w / 2, 1], dark, 0);
+    b.shape(arch, [x + dx, 4.8, f - 0.1], [w / 2 + 0.25, w / 2 + 0.25, 0.6], granite, 0);
+  }
+  for (const dx of [-7, 7]) b.box([1.4, 3, 0.5], [x + dx, 2.7, f - 0.05], dark, 0.05);
+  // Columnas pareadas
+  for (const dx of [-5.9, -2.3, 2.3, 5.9]) for (const o of [-0.35, 0.35]) b.box([0.45, 7, 0.45], [x + dx + o, 5, f - 0.25], "#fbf6ea", 0.04);
+  // Cornisa, ático con frontón y escudo
+  b.box([17, 0.7, 3.6], [x, 9.55, z], granite, 0.08);
+  b.box([7, 3, 2.6], [x, 11.4, z], stone, 0.1);
+  b.shape(new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), [x, 13.6, z], [5.2, 1.6, 1.9], granite, 0.06);
+  b.box([1.8, 2, 0.3], [x, 11.4, f - 0.2], "#c4362f", 0.05);
+  b.box([0.6, 2, 0.32], [x, 11.4, f - 0.22], "#ffc400", 0);
+  b.shape(ball, [x, 12.7, f - 0.2], [0.55, 0.4, 0.3], "#ffc400", 0.04);
+  // Trofeos y esculturas sobre la cornisa
+  for (const dx of [-6.5, -3.5, 3.5, 6.5]) {
+    b.box([1, 0.6, 1], [x + dx, 10.2, z], granite, 0.04);
+    b.shape(ball, [x + dx, 11, z], [0.5, 0.7, 0.5], "#e2d6bd", 0.04);
+    b.shape(ball, [x + dx, 11.8, z], [0.3, 0.35, 0.3], "#e2d6bd", 0.03);
+  }
+}
+
+// ---------- Torres de Serranos (Valencia) ----------
+export function torresSerranos(b: Builder, x: number, z: number) {
+  const stone = "#d8c49a";
+  const stoneDark = "#bfa97c";
+  const dark = "#3a3026";
+  const f = z - 3;
+  const merlons = (cx: number, cz: number, w: number, d: number, y: number) => {
+    for (let i = -w / 2 + 0.4; i <= w / 2 - 0.3; i += 0.9) {
+      b.box([0.5, 0.7, 0.5], [cx + i, y, cz - d / 2], stone, 0.03);
+      b.box([0.5, 0.7, 0.5], [cx + i, y, cz + d / 2], stone, 0.03);
+    }
+    for (let k = -d / 2 + 0.4; k <= d / 2 - 0.3; k += 0.9) {
+      b.box([0.5, 0.7, 0.5], [cx - w / 2, y, cz + k], stone, 0.03);
+      b.box([0.5, 0.7, 0.5], [cx + w / 2, y, cz + k], stone, 0.03);
+    }
+  };
+  // Las dos torres
+  for (const s of [-1, 1]) {
+    const tx = x + s * 5.5;
+    b.box([6, 15, 6], [tx, 7.5, z], stone, 0.14);
+    for (const y of [4, 7.5, 11]) b.box([0.4, 1.4, 0.2], [tx, y, f - 0.05], dark, 0);
+    b.box([6.4, 0.4, 6.4], [tx, 15.2, z], stoneDark, 0.06);
+    merlons(tx, z, 6, 6, 15.75);
+  }
+  // Puerta central con arco apuntado y galería gótica encima
+  b.box([5, 12, 5], [x, 6, z], stone, 0.12);
+  b.box([3, 5, 0.4], [x, 2.5, f + 0.45], dark, 0.05);
+  b.shape(new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), [x, 5.7, f + 0.45], [1.6, 1.6, 0.3], dark, 0);
+  b.box([5.2, 2.2, 0.4], [x, 9.6, f + 0.4], "#e8d9b4", 0.05);
+  for (let i = -1.8; i <= 1.8; i += 0.9) b.box([0.5, 1.4, 0.45], [x + i, 9.6, f + 0.35], dark, 0);
+  merlons(x, z, 5, 5, 12.35);
+  // Bandera de Valencia
+  b.box([0.12, 2.5, 0.12], [x + 5.5, 17.5, z], "#4a3b30", 0.03);
+  b.box([1.6, 1, 0.05], [x + 6.3, 18.2, z], "#ffcc00", 0.03);
+  b.box([0.5, 1, 0.06], [x + 5.75, 18.2, z], "#2d5c9e", 0);
+  for (let i = 0; i < 4; i++) b.box([1.1, 0.12, 0.06], [x + 6.55, 17.85 + i * 0.22, z], "#d4101f", 0);
+}
+
+// ---------- Puente de Vizcaya (Bilbao): puente transbordador sobre la ría ----------
+// Va a lo largo del eje z, con una torre en cada orilla.
+export function puenteVizcaya(b: Builder, x: number, z: number) {
+  const iron = "#8b2c2c";
+  const ironDark = "#5a1d1d";
+  const H = 19;
+  for (const tz of [z - 10, z + 10]) {
+    // Torre de celosía: cuatro patas que se estrechan y travesaños
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      for (let y = 0; y < H; y += 1) {
+        const w = 1.8 - (y / H) * 1.1;
+        b.box([0.3, 1.02, 0.3], [x + dx * w, y + 0.5, tz + dz * w], iron, 0.03);
+      }
+    }
+    for (let y = 1.5; y < H; y += 3) {
+      const w = 1.8 - (y / H) * 1.1;
+      b.box([w * 2, 0.2, 0.2], [x, y, tz - w], ironDark, 0);
+      b.box([w * 2, 0.2, 0.2], [x, y, tz + w], ironDark, 0);
+      b.box([0.2, 0.2, w * 2], [x - w, y, tz], ironDark, 0);
+      b.box([0.2, 0.2, w * 2], [x + w, y, tz], ironDark, 0);
+    }
+    b.box([2, 1, 2], [x, H + 0.5, tz], iron, 0.06);
+    b.box([1.2, 0.6, 1.2], [x, 0.3, tz], "#8c8c99", 0.05);
+  }
+  // Viga superior de celosía
+  b.box([1.6, 0.3, 22], [x, H + 1.3, z], iron, 0.05);
+  b.box([1.6, 0.3, 22], [x, H - 0.2, z], iron, 0.05);
+  for (let k = -10; k <= 10; k += 1.2) b.box([1.6, 1.5, 0.15], [x, H + 0.55, z + k], ironDark, 0);
+  // Barquilla colgada sobre la ría
+  for (const o of [-0.9, 0.9]) b.box([0.05, H - 4.2, 0.05], [x + o, (H + 3.6) / 2 + 0.6, z], "#222222", 0);
+  b.box([3.4, 0.25, 3.4], [x, 3.1, z], "#ffffff", 0.05);
+  b.box([3, 1.4, 3], [x, 2.2, z], "#2d5c9e", 0.06);
+  b.box([3.2, 0.5, 3.2], [x, 1.3, z], "#f2f2f2", 0.05);
+}

@@ -1,7 +1,7 @@
 import React, { useMemo, useEffect } from "react";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
 import * as THREE from "three";
-import { ComicLamp, ComicBench, ComicCar } from "./ComicProps";
+import { ComicLamp, ComicBench, ComicCar, ComicPlanter, ComicFountain, ComicParkBench } from "./ComicProps";
 import { cityTheme, monumentZone } from "./cityThemes";
 
 function StreetLamp({ position }: { position: [number, number, number] }) {
@@ -557,11 +557,19 @@ export function StreetProps() {
       }
     }
     
-    // En la plaza lateral del monumento no hay farolas ni bancos de acera
+    // La plaza de toros no lleva farolas, bancos ni fuentes en el ruedo
+    if (cityTheme(level)?.bullring) return [];
+    // En la plaza del monumento no hay farolas, bancos ni fuentes encima
     const zone = monumentZone(level);
     if (zone && zone.x !== 0) {
-      return items.filter((it) => !(Math.sign(it.position[0]) === Math.sign(zone.x) && Math.abs(it.position[2] - zone.z) < 12));
+      const river = !!cityTheme(level)?.park?.river;
+      return items.filter(
+        (it) =>
+          !(Math.sign(it.position[0]) === Math.sign(zone.x) && Math.abs(it.position[2] - zone.z) < 12) &&
+          !(river && Math.abs(it.position[2] - zone.z) < 6),
+      );
     }
+    if (zone) return items.filter((it) => !(Math.abs(it.position[0]) < zone.r + 2.5 && Math.abs(it.position[2] - zone.z) < zone.r + 3));
     return items;
   }, [level]);
   
@@ -626,6 +634,7 @@ export function StreetProps() {
   
   if (level < 1 || level > 14) return null;
   const isCity = !!cityTheme(level);
+  const isPark = !!cityTheme(level)?.park;
   
   return (
     <group>
@@ -634,6 +643,12 @@ export function StreetProps() {
           return <ComicLamp key={`lamp-${index}`} position={prop.position} />;
         } else if (isCity && prop.type === 'bench') {
           return <ComicBench key={`bench-${index}`} position={prop.position} />;
+        } else if (isPark && prop.type === 'planter') {
+          return <ComicPlanter key={`planter-${index}`} position={prop.position} />;
+        } else if (isPark && prop.type === 'fountain') {
+          return <ComicFountain key={`fountain-${index}`} position={prop.position} />;
+        } else if (isPark && prop.type === 'parkbench') {
+          return <ComicParkBench key={`parkbench-${index}`} position={prop.position} />;
         } else if (isCity && prop.type === 'car') {
           return <ComicCar key={`car-${index}`} position={prop.position} color={prop.color || '#ff0000'} />;
         } else if (prop.type === 'lamp') {
