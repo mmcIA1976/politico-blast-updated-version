@@ -170,25 +170,36 @@ const getMaxEnemiesForLevel = (level: number): number => {
 // ninguno la tape desde la cámara, lejos de las terrazas
 // (cada 34 m, alternando lado), de las paradas de autobús y quioscos (z ≈ 20-26 del tramo)
 // y de la plaza lateral del monumento
-const BOOTH_X = 16.6;
+const BOOTH_X = 17.2;
 function boothSidewalkSpot(level: number, from: number): { x: number; z: number } {
   const zone = monumentZone(level);
   const near = (v: number, c: number, r: number) => Math.abs(v - c) < r;
-  for (let d = 0; d < 40; d += 0.5) {
+  const mod = (v: number, n: number) => ((v % n) + n) % n;
+  // Quioscos de flores (lado +1) y paradas de autobús (lado -1) de los tramos de calle
+  const kioskAt = (z: number, side: number) => {
+    const k = mod(Math.floor(z / 30), 4);
+    const m = mod(z, 30);
+    return m > 19.5 && m < 26 && (side > 0 ? k === 1 || k === 3 : k === 1);
+  };
+  const terraceAt = (z: number, side: number) => {
+    const k = Math.round((z + 2) / 34);
+    return (k % 2 ? -1 : 1) === side && near(z, -2 + k * 34, 3.2);
+  };
+  for (let d = 0; d < 60; d += 0.5) {
     const z = from + d;
-    const m20 = ((z % 20) + 20) % 20;
+    const m20 = mod(z, 20);
     if (m20 < 2.6 || m20 > 17.4) continue;
-    const m30 = ((z % 30) + 30) % 30;
+    const m30 = mod(z, 30);
     // Justo antes de un árbol (el árbol queda detrás de la caseta y no la tapa)
-    const beforeTree = [5, 15, 25, 35].some((t) => m30 > t - 4.4 && m30 < t - 1.8);
-    if (!beforeTree || (m30 > 18.5 && m30 < 27)) continue;
+    // (antes de los de z = 5 y 15: así el de delante nunca es una de las palmeras de z = 15)
+    const beforeTree = [5, 15].some((t) => m30 > t - 4.4 && m30 < t - 1.8);
+    if (!beforeTree) continue;
     for (const side of [1, -1]) {
-      const k = Math.round((z + 2) / 34);
-      const tz = -2 + k * 34;
-      const tSide = k % 2 ? -1 : 1;
-      if (tSide === side && near(z, tz, 4.2)) continue;
       if (zone && zone.x !== 0 && Math.sign(zone.x) === side && near(z, zone.z, 14)) continue;
-      return { x: side * BOOTH_X, z };
+      // La acera tiene que estar despejada por delante (de donde llega el jugador) y en el sitio
+      let clear = true;
+      for (let q = z - 26; q <= z + 2.5 && clear; q += 0.5) if (terraceAt(q, side) || kioskAt(q, side)) clear = false;
+      if (clear) return { x: side * BOOTH_X, z };
     }
   }
   return { x: BOOTH_X, z: from };
@@ -246,6 +257,7 @@ export function GameManager() {
   const boothSpawnedLevels = useRef<Record<number, boolean>>({});
 
   const boothActive = useRef(false);
+  const boothSpot = useRef<{ x: number; z: number; level: number } | null>(null);
 
   const getLevelRangeStart = (lvl: number) => {
     if (lvl <= 1) return 0;
@@ -687,30 +699,35 @@ export function GameManager() {
     const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth").length;
     
     // Límite de 4 enemigos en pantalla (excepto bosses)
-    // Caseta de armadura: aparece a mitad del nivel, en el centro de la calzada (o del paseo),
-    // delante del jugador y sin nada encima que la tape
+    // Caseta de armadura: a mitad del nivel. En la ciudad va en la acera, en un hueco con la
+    // acera despejada por delante; en el parque, en el paseo. El sitio se elige al pasar la
+    // mitad del nivel y la caseta brota cuando el jugador está a unos 28 m, ya a la vista.
     const boothMid = getLevelRangeStart(level) + levelLengthOf(level) * 0.45;
-    if (level >= 3 && level % 3 === 0 && !boothSpawnedLevels.current[level] && playerPosition.z > boothMid) {
-      boothSpawnedLevels.current[level] = true;
-      boothActive.current = true;
-      bulletCounter++;
-      let bz = playerPosition.z + 16;
-      let bx = 0;
+    if (level >= 3 && level % 3 === 0 && !boothSpawnedLevels.current[level] && playerPosition.z > boothMid && !boothSpot.current) {
       if (cityTheme(level)?.park) {
-        // Parque: en el paseo, antes de la siguiente fuente si cabe; si la fuente está justo
-        // delante, pasada la fuente y a un lado para que no quede detrás de ella
+        // Parque: antes de la siguiente fuente si cabe; si está justo delante, pasada la
+        // fuente y a un lado para que no quede detrás de ella
+        let bz = playerPosition.z + 16;
+        let bx = 0;
         const next = 80 + Math.ceil((playerPosition.z - 80) / 58) * 58;
         if (next - 7 >= playerPosition.z + 12) bz = Math.min(bz, next - 7);
         else {
           bz = next + 10;
           bx = 6;
         }
+        boothSpot.current = { x: bx, z: bz, level };
       } else {
-        // Ciudad: en la acera, en un hueco libre de farolas, árboles, terrazas, paradas y quioscos
-        const spot = boothSidewalkSpot(level, playerPosition.z + 14);
-        bx = spot.x;
-        bz = spot.z;
+        boothSpot.current = { ...boothSidewalkSpot(level, playerPosition.z + 16), level };
       }
+    }
+    if (boothSpot.current && boothSpot.current.level !== level) boothSpot.current = null;
+    if (boothSpot.current && !boothSpawnedLevels.current[level] && playerPosition.z > boothSpot.current.z - 28) {
+      const bx = boothSpot.current.x;
+      const bz = boothSpot.current.z;
+      boothSpot.current = null;
+      boothSpawnedLevels.current[level] = true;
+      boothActive.current = true;
+      bulletCounter++;
       enemiesToSpawn.push(
         spawnEnemyFromSeed({
           id: `booth-${level}-${bulletCounter}`,
