@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { Billboard } from "@react-three/drei";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { G, JACKETS, Part, SKINS, m } from "./CityLife";
@@ -110,6 +111,35 @@ function Stalls({ positions }: { positions: { kind: string; x: number; z: number
               <Part geo={P.cone} color="#d9a86c" at={[0.4, 1.0, 0.2]} rot={[Math.PI, 0, 0]} scale={[0.12, 0.25, 0.12]} line={0} />
             </>
           )}
+          {p.kind === "horchata" && (
+            <>
+              {/* Carrito de horchata y fartons con sombrilla */}
+              <Part geo={P.box} color="#f4f1e6" at={[0, 0.6, 0]} scale={[1.6, 0.9, 0.85]} line={1.06} />
+              <Part geo={P.box} color="#ff8a1a" at={[0, 0.6, 0.44]} scale={[1.6, 0.22, 0.02]} line={0} />
+              {[-0.55, 0.55].map((x) => <group key={x} position={[x, 0.2, 0]} rotation={[Math.PI / 2, 0, 0]}><Part geo={P.wheel} color="#1d1b22" at={[0, 0, 0]} scale={0.6} line={1.1} /></group>)}
+              {[-0.45, -0.15, 0.15, 0.45].map((x) => (
+                <Part key={x} geo={P.bar} color="#fff6dc" at={[x, 1.2, 0.15]} scale={[2.2, 0.28, 2.2]} line={1.15} />
+              ))}
+              <Part geo={P.bar} color="#e8dcc4" at={[-0.6, 1.25, -0.15]} scale={[0.6, 0.2, 4]} rot={[0, 0, Math.PI / 2]} line={1.1} />
+              <Part geo={P.bar} color="#888" at={[0, 1.8, -0.2]} scale={[1, 2.2, 1]} line={0} />
+              <Part geo={P.cone} color="#2d5c9e" at={[0, 3.0, -0.2]} scale={[1.4, 0.5, 1.4]} line={1.05} />
+              <Part geo={P.cone} color="#ffffff" at={[0, 3.02, -0.2]} scale={[0.7, 0.48, 0.7]} line={0} />
+            </>
+          )}
+          {p.kind === "paella" && (
+            <>
+              {/* Paellero con una paella enorme sobre el fuego */}
+              <Part geo={P.box} color="#3a3a48" at={[0, 0.35, 0]} scale={[1.6, 0.7, 1.6]} line={1.05} />
+              <Part geo={P.bar} color="#3a3a48" at={[0, 0.78, 0]} scale={[14, 0.15, 14]} line={1.03} />
+              <Part geo={P.bar} color="#f2b630" at={[0, 0.84, 0]} scale={[13, 0.06, 13]} line={0} />
+              {[0, 1, 2, 3, 4, 5].map((k) => (
+                <Part key={k} geo={P.box} color={k % 2 ? "#e8392f" : "#3cb371"} at={[Math.cos(k) * 0.4, 0.89, Math.sin(k) * 0.4]} scale={[0.25, 0.05, 0.08]} line={0} />
+              ))}
+              <Part geo={G.body} color="#f4f1e6" at={[0, 1.0, -1.0]} />
+              <Part geo={G.head} color="#e0a77a" at={[0, 1.55, -1.0]} />
+              <Part geo={P.bar} color="#ffffff" at={[0, 1.85, -1.0]} scale={[5, 0.35, 5]} line={1.08} />
+            </>
+          )}
           {p.kind === "balloons" && (
             <>
               <Part geo={G.body} color="#e8392f" at={[0, 1.0, 0]} />
@@ -178,7 +208,8 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const parts = useRef<(THREE.Group | null)[][]>([]);
 
   // Puestos fijos en el césped del lado derecho (el izquierdo tiene el estanque)
-  const stallBase = useMemo(() => (life ? ["icecream", "balloons", "puppets"].map((kind, i) => ({ kind, x: 15.2, z: 12 + i * 22 })) : []), [life]);
+  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : ["icecream", "balloons", "puppets"];
+  const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: 12 + i * 22 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
   const stallState = useRef(stallBase.map((s) => ({ ...s })));
   const stallRefs = useRef<(THREE.Group | null)[]>([]);
 
@@ -188,7 +219,19 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const oarRefs = useRef<(THREE.Group | null)[]>([]);
 
   // Hojas que caen y mariposas
-  const leaves = useMemo(() => Array.from({ length: 50 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (12 + Math.random() * 4), y: Math.random() * 5, z: Math.random() * 60 - 10, s: Math.random() * 6, c: ["#e8a23d", "#d9644a", "#ffd34d", "#c8603a"][i % 4] })), []);
+  // (en Fallas, confeti de colores por todo el paseo en vez de hojas)
+  const fallas = !!theme.fallas;
+  const leaves = useMemo(
+    () =>
+      Array.from({ length: fallas ? 90 : 50 }, (_, i) => ({
+        x: fallas ? (Math.random() - 0.5) * 34 : (i % 2 ? 1 : -1) * (12 + Math.random() * 4),
+        y: Math.random() * 5,
+        z: Math.random() * 60 - 10,
+        s: Math.random() * 6,
+        c: fallas ? ["#e8392f", "#ffd34d", "#2d5c9e", "#3cb371", "#ff7ad9", "#ffffff", "#ff8a1a"][i % 7] : ["#e8a23d", "#d9644a", "#ffd34d", "#c8603a"][i % 4],
+      })),
+    [fallas],
+  );
   const leafRefs = useRef<(THREE.Mesh | null)[]>([]);
   const flies = useMemo(() => Array.from({ length: 7 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (15 + Math.random() * 6), z: i * 8, c: ["#ffd400", "#ff7ad9", "#5fe0ff", "#ffffff"][i % 4], p: i })), []);
   const flyRefs = useRef<(THREE.Group | null)[]>([]);
@@ -311,8 +354,9 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         </group>
       ))}
       {leaves.map((l, i) => (
-        <mesh key={i} ref={(el) => (leafRefs.current[i] = el)} geometry={P.leaf} material={m(l.c)} />
+        <mesh key={i} ref={(el) => (leafRefs.current[i] = el)} geometry={P.leaf} material={m(l.c)} scale={fallas ? 0.7 : 1} />
       ))}
+      {fallas && <Mascleta />}
       {flies.map((f, i) => (
         <group key={i} ref={(el) => (flyRefs.current[i] = el)}>
           <mesh ref={(el) => (wingRefs.current[i * 2] = el)} geometry={P.wing} material={m(f.c)} position={[0.12, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} />
@@ -324,6 +368,84 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
           <planeGeometry args={[34, 26]} />
           <meshBasicMaterial map={shadowTex} transparent depthWrite={false} color="#1a2030" opacity={0.32} />
         </mesh>
+      ))}
+    </>
+  );
+}
+
+// ---------- Mascletà: estallidos con fogonazo y humo en el cielo, por delante del jugador ----------
+const FLASH = new THREE.MeshBasicMaterial({ color: "#fff3b0", toneMapped: false, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+const FLASH2 = new THREE.MeshBasicMaterial({ color: "#ff8a1a", toneMapped: false, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+const SMOKE = Array.from({ length: 6 }, () => new THREE.MeshBasicMaterial({ color: "#e4e0e8", transparent: true, depthWrite: false }));
+const STAR = (() => {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const r = i % 2 ? 0.45 : 1;
+    if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  return new THREE.ShapeGeometry(sh);
+})();
+const PUFFS: [number, number, number, number][] = [[0, 0, 0, 1], [0.7, 0.3, 0.2, 0.75], [-0.6, 0.4, -0.3, 0.7], [0.1, 0.8, 0.4, 0.6]];
+function Mascleta() {
+  const N = 6;
+  const shots = useRef(Array.from({ length: N }, () => ({ on: false, x: 0, y: 0, z: 0, t: 0 })));
+  const timer = useRef(1);
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  const flashes = useRef<(THREE.Mesh | null)[]>([]);
+  const smokes = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    timer.current -= dt;
+    if (timer.current <= 0) {
+      // Ráfaga de 2 o 3 petardos seguidos
+      timer.current = 1.4 + Math.random() * 2.2;
+      const n = 2 + Math.floor(Math.random() * 2);
+      for (let k = 0; k < n; k++) {
+        const s = shots.current.find((q) => !q.on);
+        if (!s) break;
+        Object.assign(s, { on: true, x: (Math.random() - 0.5) * 34, y: 6.5 + Math.random() * 3.5, z: playerWorldPosition.z + 10 + Math.random() * 18, t: -k * 0.18 });
+      }
+    }
+    shots.current.forEach((s, i) => {
+      const g = groups.current[i];
+      if (!g) return;
+      if (s.on) s.t += dt;
+      const live = s.on && s.t >= 0;
+      g.visible = live;
+      if (s.t > 2.6) s.on = false;
+      if (!live) return;
+      g.position.set(s.x, s.y + s.t * 0.6, s.z);
+      const f = flashes.current[i];
+      if (f) {
+        f.visible = s.t < 0.22;
+        f.scale.setScalar(0.8 + s.t * 10);
+        f.rotation.z = s.t * 3;
+      }
+      const sm = smokes.current[i];
+      if (sm) {
+        sm.scale.setScalar(0.8 + s.t * 1.3);
+        SMOKE[i].opacity = Math.max(0, 0.75 * (1 - s.t / 2.6));
+      }
+    });
+  });
+  return (
+    <>
+      {shots.current.map((_, i) => (
+        <group key={i} ref={(el) => (groups.current[i] = el)} visible={false}>
+          <group ref={(el) => (smokes.current[i] = el as unknown as THREE.Mesh)}>
+            {PUFFS.map(([x, y, z, r], k) => (
+              <mesh key={k} geometry={P.ball} material={SMOKE[i]} position={[x, y, z]} scale={r} />
+            ))}
+          </group>
+          <Billboard>
+            <group ref={(el) => (flashes.current[i] = el as unknown as THREE.Mesh)}>
+              <mesh geometry={STAR} material={FLASH2} scale={1.25} position={[0, 0, -0.01]} />
+              <mesh geometry={STAR} material={FLASH} />
+            </group>
+          </Billboard>
+        </group>
       ))}
     </>
   );

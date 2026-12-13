@@ -14,7 +14,7 @@ export type CityTheme = {
   oranges?: boolean; // naranjos de Sevilla
   monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
   // Niveles de parque: paseo de arena entre jardines
-  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean };
+  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean };
   bullring?: boolean; // nivel del jefe: plaza de toros
   style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid";
   trim?: string; // cornisas y marcos de ventana
@@ -22,8 +22,9 @@ export type CityTheme = {
   plaza?: string; // color del pavimento de la plaza
   camino?: boolean; // flechas amarillas del Camino de Santiago
   // Edificios singulares a lo largo de la calle (at: metros desde el inicio del nivel)
-  landmarks?: { at: number; kind: "batllo" | "pedrera"; side: -1 | 1 }[];
+  landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes"; side: -1 | 1 }[];
   life?: "barcelona";
+  fallas?: boolean; // mascletà, confeti y banderines
 };
 
 export const CITY_THEMES: Record<number, CityTheme> = {
@@ -121,7 +122,13 @@ Object.assign(CITY_THEMES, {
     shutters: "#2d5c9e",
     oranges: true,
     monument: { kind: "serranos", side: -1, layout: "side" },
-    park: { path: "#ecd5a2", lawn: "#7cc457", lawnDark: "#69b048", flowers: ["#ff8a1a", "#ff4d6d", "#ffd34d"], palms: true },
+    // Jardín del Turia: el antiguo cauce del río, con muros de piedra, puentes y carril bici
+    park: { path: "#ecd5a2", lawn: "#7cc457", lawnDark: "#69b048", flowers: ["#ff8a1a", "#ff4d6d", "#ffd34d"], palms: true, turia: true, life: true },
+    landmarks: [
+      { at: 95, kind: "falla", side: 1 },
+      { at: 175, kind: "artes", side: -1 },
+    ],
+    fallas: true,
   },
   6: {
     name: "Bilbao",

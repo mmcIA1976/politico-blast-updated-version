@@ -35,7 +35,7 @@ const arrowGeo = (() => {
 })();
 
 
-type Landmark = { kind: "batllo" | "pedrera"; side: -1 | 1 };
+type Landmark = { kind: "batllo" | "pedrera" | "falla" | "artes"; side: -1 | 1 };
 
 function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landmark) {
   const rnd = seeded(seed);
