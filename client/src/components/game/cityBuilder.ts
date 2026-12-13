@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { placePiece, type Recolor } from "./kenney";
 
 type V3 = [number, number, number];
 
@@ -45,6 +46,12 @@ export function builder() {
         o.computeVertexNormals();
         ink.push(o);
       }
+    },
+    // Pieza de los kits de Kenney (ver kenney.ts)
+    piece(name: string, pos: V3, rotY: number, scale: V3, rc?: Recolor, outline = 0.05) {
+      const g = placePiece(name, rc, pos, rotY, scale, outline);
+      fill.push(g.fill);
+      if (g.ink) ink.push(g.ink);
     },
     build() {
       return { fill: mergeGeometries(fill)!, ink: mergeGeometries(ink)! };

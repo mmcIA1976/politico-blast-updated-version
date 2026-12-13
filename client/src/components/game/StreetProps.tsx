@@ -1,3 +1,4 @@
+import { KenneyCar, KENNEY_CARS } from './KenneyCar';
 import { BIKE_GAP, blockadeZ, hasRide } from "./rideConfig";
 import React, { useMemo, useEffect } from "react";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
@@ -666,6 +667,11 @@ export function StreetProps() {
         } else if (isPark && prop.type === 'parkbench') {
           return <ComicParkBench key={`parkbench-${index}`} position={prop.position} />;
         } else if (isCity && prop.type === 'car') {
+          if (level === 1) {
+            // Santiago: coches de artista (Kenney), aparcados mirando en el sentido del carril
+            const model = KENNEY_CARS[Math.abs(Math.round(prop.position[2] / 13)) % KENNEY_CARS.length];
+            return <KenneyCar key={`car-${index}`} model={model} position={prop.position} rotationY={prop.position[0] > 0 ? Math.PI : 0} />;
+          }
           return <ComicCar key={`car-${index}`} position={prop.position} color={prop.color || '#ff0000'} />;
         } else if (prop.type === 'lamp') {
           return <StreetLamp key={`lamp-${index}`} position={prop.position} />;

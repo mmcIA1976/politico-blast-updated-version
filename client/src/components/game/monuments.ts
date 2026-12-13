@@ -6,6 +6,7 @@ type V3 = [number, number, number];
 export type Builder = {
   box(size: V3, pos: V3, color: string, outline?: number): void;
   shape(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string, outline?: number): void;
+  piece?(name: string, pos: V3, rotY: number, scale: V3, rc?: import("./kenney").Recolor, outline?: number): void;
 };
 
 // Envuelve un constructor para levantar el monumento a escala alrededor de (cx, 0, cz)

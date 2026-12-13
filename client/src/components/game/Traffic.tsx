@@ -7,6 +7,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { ComicCar } from "./ComicCar";
+import { KenneyCar, KENNEY_CARS } from "./KenneyCar";
 import { Motorbike } from "./Motorbike";
 import { Part, G, m } from "./CityLife";
 import { cityTheme, monumentZone } from "./cityThemes";
@@ -259,7 +260,11 @@ export function Traffic() {
                 <Rider jacket={l.color === "#f2f2ee" ? "#2d5c9e" : "#3a3a48"} />
               </>
             ) : (
-              <ComicCar position={[0, 0, 0]} color={l.color} model={l.kind} />
+              level === 1 ? (
+                <KenneyCar model={KENNEY_CARS[(COLORS.indexOf(l.color) + i) % KENNEY_CARS.length]} />
+              ) : (
+                <ComicCar position={[0, 0, 0]} color={l.color} model={l.kind} />
+              )
             )}
           </group>
           <group ref={(el) => (bonks.current[i] = el)} visible={false}>

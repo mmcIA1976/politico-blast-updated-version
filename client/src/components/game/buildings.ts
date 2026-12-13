@@ -24,6 +24,12 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
   const groundH = style === "galicia" ? 2.6 : 0;
   b.box([depth, h - groundH, L], [cx, groundH + (h - groundH) / 2, zc], wall, 0.14);
 
+  // Santiago: casas de granito montadas con piezas de artista (Kenney)
+  if (style === "galicia" && b.piece) {
+    compostelaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
+    return;
+  }
+
   // Planta baja
   if (style === "galicia") {
     // Soportales: soportal oscuro con pilares de granito
@@ -120,4 +126,81 @@ export function chamfer(b: Builder, wall: string, trim: string, x: number, z: nu
   b.shape(geo, [x, h / 2, z], [1, 1, 1], wall, 0.012);
   const cor = new THREE.BoxGeometry(w + 0.4, 0.38, 3.4).rotateY(Math.PI / 4);
   b.shape(cor, [x, h + 0.19, z], [1, 1, 1], trim, 0.01);
+}
+
+// ---------- Casa compostelana con piezas de Kenney ----------
+// Soportales de arcos de granito en la planta baja, ventanas con contraventanas o galerías
+// acristaladas blancas, cornisa y tejado de pizarra a dos aguas con chimeneas.
+const FRAMES = ["#f4f1ea", "#f4f1ea", "#2f5d3a", "#7a3b2a", "#2d4f7c"];
+function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front: number, depth: number, wall: string) {
+  const piece = b.piece!;
+  const trim = t.trim ?? "#e9e4d8";
+  const zc = z0 + len / 2;
+  const L = len - 0.3;
+  const fx = s * front;
+  const out = (d: number) => fx - s * d;
+  const cx = s * (front + depth / 2);
+  const rot = s === -1 ? 0 : Math.PI;
+  const S = 2.1;
+  const G = 2.6;
+  const n = Math.max(1, Math.floor((len - 0.3) / S));
+  const cw = (len - 0.3) / n; // ancho de cada vano
+  const px = fx - s * 0.06 + s * 0.5 * S; // centro de la celda de la fachada
+  const rc = { stone: wall, wood: pick(rnd, FRAMES), roof: "#59606e", red: pick(rnd, t.awnings) };
+  const stone = { stone: wall, wood: trim, roof: "#59606e", red: "#c4362f" };
+  const cellZ = (i: number) => z0 + 0.15 + cw * (i + 0.5);
+
+  // Soportal: fondo oscuro, escaparates iluminados y arcos de piedra
+  b.box([depth - 1.6, G, L], [cx + s * 0.8, G / 2, zc], DARK, 0.08);
+  for (let i = 0; i < n; i++) {
+    b.box([0.08, 1.2, cw * 0.55], [fx + s * 1.5, 1.2, cellZ(i)], rnd() < 0.7 ? "#ffd98a" : "#3a4a6b", 0);
+    // Arco de medio punto: dos cuartos de arco, uno reflejado
+    piece("wall-arch-top", [px, 0, cellZ(i) - cw / 4], rot, [S, G, cw / 2], stone, 0.05);
+    piece("wall-arch-top", [px, 0, cellZ(i) + cw / 4], rot, [S, G, -cw / 2], stone, 0.05);
+  }
+
+  // Plantas: paño de granito con pilastras (Kenney) y ventanas de cómic encima
+  const floors = Math.max(1, Math.round((h - G) / S));
+  const fh = (h - G) / floors;
+  const gallery = rnd() < 0.55;
+  const shutters = rnd() < 0.6 ? rc.wood : null;
+  const balconies = rnd() < 0.6;
+  const o = 0.08; // las ventanas sobresalen del paño de piedra
+  for (let f = 0; f < floors; f++) {
+    const y = G + f * fh;
+    const isGallery = gallery && f < 2;
+    for (let i = 0; i < n; i++) {
+      piece(f === 0 && !isGallery ? "wall-detail-horizontal" : "wall", [px, y, cellZ(i)], rot, [S, fh, cw], stone, 0);
+      if (isGallery) continue;
+      const wz = cellZ(i);
+      const wh = Math.min(1.25, fh * 0.6);
+      const wy = y + fh * 0.5;
+      const lit = rnd() < t.litWindows;
+      b.box([0.08, wh + 0.25, 1.1], [out(o + 0.02), wy, wz], trim, 0.04);
+      b.box([0.1, wh, 0.8], [out(o + 0.05), wy, wz], lit ? "#ffe08a" : "#3a4a6b", 0);
+      b.box([0.06, 0.05, 0.8], [out(o + 0.11), wy + wh * 0.15, wz], trim, 0); // travesaño
+      if (shutters) for (const d of [-0.62, 0.62]) b.box([0.08, wh, 0.34], [out(o + 0.05), wy, wz + d], shutters, 0.03);
+      if (f === 0 && balconies) {
+        // Balcón de hierro con barrotes
+        const bw = 1.5;
+        b.box([0.6, 0.1, bw], [out(o + 0.3), wy - wh / 2 - 0.05, wz], trim, 0.04);
+        b.box([0.05, 0.05, bw], [out(o + 0.57), wy - wh / 2 + 0.55, wz], IRON, 0);
+        for (let k = -2; k <= 2; k++) b.box([0.04, 0.55, 0.04], [out(o + 0.57), wy - wh / 2 + 0.28, wz + k * (bw / 4.4)], IRON, 0);
+      }
+    }
+    if (isGallery) {
+      // Galería acristalada blanca (típica gallega)
+      b.box([0.7, fh * 0.82, L - 1.2], [out(0.35 + o), y + fh / 2, zc], "#ffffff", 0.07);
+      for (let gz = z0 + 1; gz < z0 + len - 0.8; gz += 0.7) b.box([0.75, fh * 0.68, 0.5], [out(0.36 + o), y + fh / 2 + 0.05, gz + 0.1], rnd() < t.litWindows ? "#ffe9a8" : "#8fc3e0", 0);
+    }
+  }
+
+  // Cornisa y tejado de pizarra a dos aguas
+  b.box([depth + 0.5, 0.38, L + 0.2], [cx - s * 0.1, h + 0.19, zc], trim, 0.09);
+  const half = depth / 2 + 0.3;
+  for (let i = 0; i < n; i++) {
+    piece("roof", [s * (front + depth / 4 - 0.15), h + 0.36, cellZ(i)], rot, [half, 2.2, cw], rc, 0.05);
+    piece("roof", [s * (front + (3 * depth) / 4 + 0.15), h + 0.36, cellZ(i)], rot + Math.PI, [half, 2.2, cw], rc, 0.05);
+  }
+  if (rnd() < 0.75) piece("chimney", [s * (front + depth / 2 + 0.4), h + 0.8, z0 + 1 + rnd() * (len - 2)], rot, [2.4, 1.6, 2.4], stone, 0.04);
 }
