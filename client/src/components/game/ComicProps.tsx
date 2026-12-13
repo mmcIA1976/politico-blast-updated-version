@@ -15,8 +15,32 @@ function Box({ size, at, color, glow }: { size: Pos; at: Pos; color: string; glo
   );
 }
 
-export function ComicLamp({ position }: { position: Pos }) {
+export function ComicLamp({ position, variant }: { position: Pos; variant?: "modernista" }) {
   const arm = position[0] > 0 ? -1 : 1;
+  if (variant === "modernista") {
+    // Farola modernista del Eixample: fuste verde oscuro con anillos dorados, volutas y dos globos
+    return (
+      <group position={position}>
+        <Box size={[0.5, 0.5, 0.5]} at={[0, 0.25, 0]} color="#24483a" />
+        <Box size={[0.2, 4.2, 0.2]} at={[0, 2.3, 0]} color="#2f5a48" />
+        {[1.2, 2.6, 3.9].map((y) => (
+          <Box key={y} size={[0.32, 0.12, 0.32]} at={[0, y, 0]} color="#d9b04a" />
+        ))}
+        {[-1, 1].map((d) => (
+          <group key={d}>
+            <Box size={[0.9, 0.1, 0.1]} at={[d * 0.45, 4.2, 0]} color="#2f5a48" />
+            <Box size={[0.1, 0.35, 0.1]} at={[d * 0.85, 4.05, 0]} color="#2f5a48" />
+            <mesh position={[d * 0.9, 4.55, 0]}>
+              <sphereGeometry args={[0.32, 14, 10]} />
+              <meshToonMaterial color="#fff1b8" gradientMap={toonRamp} emissive="#ffe27a" emissiveIntensity={0.8} />
+              <Ink />
+            </mesh>
+          </group>
+        ))}
+        <Box size={[0.14, 0.5, 0.14]} at={[0, 4.6, 0]} color="#d9b04a" />
+      </group>
+    );
+  }
   return (
     <group position={position}>
       <Box size={[0.18, 3.6, 0.18]} at={[0, 1.8, 0]} color="#33405c" />

@@ -21,6 +21,9 @@ export type CityTheme = {
   shutters?: string; // contraventanas
   plaza?: string; // color del pavimento de la plaza
   camino?: boolean; // flechas amarillas del Camino de Santiago
+  // Edificios singulares a lo largo de la calle (at: metros desde el inicio del nivel)
+  landmarks?: { at: number; kind: "batllo" | "pedrera"; side: -1 | 1 }[];
+  life?: "barcelona";
 };
 
 export const CITY_THEMES: Record<number, CityTheme> = {
@@ -43,19 +46,25 @@ export const CITY_THEMES: Record<number, CityTheme> = {
   },
   3: {
     name: "Barcelona",
-    sky: "#3b3672",
-    fog: [34, 90],
-    road: "#45465f",
-    sidewalk: "#b9a08c",
-    walls: ["#d98c5f", "#e3c28f", "#7fa7a3", "#c76a5a", "#b9a6d6", "#e8d9b0", "#5f7fb0"],
+    // Atardecer mediterráneo: cielo melocotón y luz dorada
+    sky: "#f4b07c",
+    fog: [36, 96],
+    road: "#4d4b60",
+    sidewalk: "#c9c2b6",
+    walls: ["#e39a6a", "#efd2a0", "#8fb8b0", "#d9806e", "#c9b6e0", "#f2e4bf", "#7f9ccc"],
     awnings: ["#2f7a55", "#c4362f", "#e0a021", "#6a4fb0"],
-    litWindows: 0.65,
+    litWindows: 0.45,
     style: "eixample",
-    trim: "#f2e2c4",
-    hemi: ["#9a95e8", "#4a2f52", 1.15],
-    sun: { color: "#ff9a6a", intensity: 1.5, height: 9 },
+    trim: "#f7ead0",
+    hemi: ["#ffe2c2", "#7a4a5a", 1.3],
+    sun: { color: "#ffc08a", intensity: 1.75, height: 11 },
     greens: ["#3f8a52", "#4a9a5c", "#367a48"],
     monument: { kind: "sagrada", side: -1, layout: "roundabout" },
+    landmarks: [
+      { at: 80, kind: "batllo", side: 1 },
+      { at: 165, kind: "pedrera", side: -1 },
+    ],
+    life: "barcelona",
   },
   5: {
     name: "Sevilla",

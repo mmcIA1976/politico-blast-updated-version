@@ -294,3 +294,56 @@ export function slabTexture(base: string, moss = false) {
   cache.set(key, t);
   return t;
 }
+
+// Panot de flor del Eixample: baldosas cuadradas grises con una flor de cuatro pétalos
+export function panotTexture(base: string) {
+  const key = "p" + base;
+  if (cache.has(key)) return cache.get(key)!;
+  const { c, g } = canvas();
+  const rnd = seededRandom(83);
+  const n = 4;
+  const w = SIZE / n;
+  for (let r = 0; r < n; r++) {
+    for (let k = 0; k < n; k++) {
+      const x = k * w, y = r * w;
+      g.save();
+      g.beginPath(); g.rect(x, y, w, w); g.clip();
+      g.globalAlpha = 1;
+      g.fillStyle = shade(base, (rnd() - 0.5) * 0.5);
+      g.fillRect(x, y, w, w);
+      // Moteado del hormigón
+      for (let i = 0; i < 160; i++) {
+        g.fillStyle = rnd() < 0.5 ? shade(base, -1.2) : shade(base, 1.1);
+        g.globalAlpha = 0.35;
+        g.fillRect(x + rnd() * w, y + rnd() * w, 1.6, 1.6);
+      }
+      // La flor: cuatro pétalos hacia las esquinas y un botón en el centro
+      const cx = x + w / 2, cy = y + w / 2;
+      g.globalAlpha = 0.9;
+      g.fillStyle = shade(base, -0.9);
+      for (let p = 0; p < 4; p++) {
+        const a = Math.PI / 4 + (p * Math.PI) / 2;
+        g.beginPath();
+        g.ellipse(cx + Math.cos(a) * w * 0.2, cy + Math.sin(a) * w * 0.2, w * 0.17, w * 0.085, a, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = shade(base, 0.8);
+      g.beginPath(); g.arc(cx, cy, w * 0.07, 0, Math.PI * 2); g.fill();
+      // Cuartos de círculo en las esquinas (forman otra flor al juntarse las baldosas)
+      g.fillStyle = shade(base, -0.6);
+      for (const [ex, ey] of [[x, y], [x + w, y], [x, y + w], [x + w, y + w]]) {
+        g.beginPath(); g.arc(ex, ey, w * 0.12, 0, Math.PI * 2); g.fill();
+      }
+      // Junta
+      g.globalAlpha = 0.9;
+      g.strokeStyle = shade(base, -2.2);
+      g.lineWidth = 2.4;
+      g.strokeRect(x + 1, y + 1, w - 2, w - 2);
+      g.restore();
+    }
+  }
+  g.globalAlpha = 1;
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}

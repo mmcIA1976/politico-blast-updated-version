@@ -77,8 +77,210 @@ const RAIN = 700;
 export function CityLife() {
   const level = useArcadeGame((s) => s.level);
   const theme = cityTheme(level);
+  if (theme?.life === "barcelona") return <BarcelonaLife />;
   if (!theme?.camino) return null;
   return <SantiagoLife />;
+}
+
+// ---------- Barcelona: turistas, ciclistas, estatua humana y gaviotas ----------
+const TSHIRTS = ["#ff6a8a", "#ffd34d", "#4fc3f7", "#ffffff", "#7ed957", "#ff8a1a", "#c06ad8"];
+const BG = {
+  cam: new THREE.BoxGeometry(0.22, 0.15, 0.12),
+  lens: new THREE.CylinderGeometry(0.05, 0.05, 0.1, 10).rotateX(Math.PI / 2),
+  map: new THREE.BoxGeometry(0.5, 0.36, 0.02),
+  cap: new THREE.SphereGeometry(0.21, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  visor: new THREE.BoxGeometry(0.28, 0.03, 0.2),
+  wheel: new THREE.TorusGeometry(0.33, 0.05, 6, 18).rotateY(Math.PI / 2),
+  bar: new THREE.BoxGeometry(0.06, 0.06, 1),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  wing: new THREE.BoxGeometry(0.9, 0.04, 0.26).translate(0.45, 0, 0),
+};
+
+type Tourist = Walker & { gear: "camera" | "map"; cap: string };
+
+function TouristFig({ w, refs, i }: { w: Tourist; refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number }) {
+  return (
+    <group ref={(el) => ((refs.current[i] ??= [])[0] = el)} rotation={[0, w.dir > 0 ? 0 : Math.PI, 0]}>
+      <group ref={(el) => ((refs.current[i] ??= [])[1] = el)} position={[-0.11, 0.62, 0]}>
+        <Part geo={G.leg} color={w.skin} at={[0, 0, 0]} />
+      </group>
+      <group ref={(el) => ((refs.current[i] ??= [])[2] = el)} position={[0.11, 0.62, 0]}>
+        <Part geo={G.leg} color={w.skin} at={[0, 0, 0]} />
+      </group>
+      {/* Bermudas y camiseta */}
+      <Part geo={BG.box} color="#3d6fa8" at={[0, 0.68, 0]} scale={[0.46, 0.22, 0.3]} line={1.08} />
+      <Part geo={G.body} color={w.jacket} at={[0, 1.02, 0]} />
+      <Part geo={G.head} color={w.skin} at={[0, 1.55, 0.02]} />
+      <mesh geometry={BG.cap} material={m(w.cap)} position={[0, 1.6, 0.02]} />
+      <mesh geometry={BG.visor} material={m(w.cap)} position={[0, 1.61, 0.2]} />
+      {w.gear === "camera" ? (
+        <group position={[0, 1.12, 0.26]}>
+          <mesh geometry={BG.cam} material={m("#1e1b22")} />
+          <mesh geometry={BG.lens} material={m("#4a4e63")} position={[0, 0, 0.1]} />
+        </group>
+      ) : (
+        <group position={[0, 1.15, 0.34]} rotation={[-0.5, 0, 0]}>
+          <mesh geometry={BG.map} material={m("#f4f1e6")} />
+          <mesh geometry={BG.map} material={m("#7ed0f0")} scale={[0.45, 0.6, 1.2]} position={[0.08, 0.02, 0.005]} />
+        </group>
+      )}
+    </group>
+  );
+}
+
+function Cyclist({ color }: { color: string }) {
+  return (
+    <group>
+      <group position={[0, 0.38, -0.5]}>
+        <mesh geometry={BG.wheel} material={m("#1e1b22")} />
+      </group>
+      <group position={[0, 0.38, 0.55]}>
+        <mesh geometry={BG.wheel} material={m("#1e1b22")} />
+      </group>
+      <Part geo={BG.bar} color="#e8392f" at={[0, 0.62, 0.02]} rot={[0.3, 0, 0]} scale={[1, 1, 1.05]} line={1.3} />
+      <Part geo={BG.bar} color="#f4f1e6" at={[0, 0.92, 0.45]} rot={[0, 0, Math.PI / 2]} scale={[1, 1, 0.55]} line={1.3} />
+      <Part geo={G.body} color={color} at={[0, 1.25, 0.05]} rot={[0.5, 0, 0]} scale={0.9} />
+      <Part geo={G.leg} color="#2c2c38" at={[-0.12, 0.9, -0.05]} rot={[0.9, 0, 0]} scale={0.9} />
+      <Part geo={G.leg} color="#2c2c38" at={[0.12, 0.9, -0.05]} rot={[-0.2, 0, 0]} scale={0.9} />
+      <Part geo={G.head} color={SKINS[1]} at={[0, 1.72, 0.32]} />
+      <mesh geometry={BG.cap} material={m("#ffd34d")} position={[0, 1.78, 0.32]} scale={1.15} />
+    </group>
+  );
+}
+
+function BarcelonaLife() {
+  const tourists = useMemo<Tourist[]>(() => {
+    const out: Tourist[] = [];
+    for (let i = 0; i < 10; i++) {
+      const side = i % 2 ? 1 : -1;
+      out.push({
+        x: side * (15.6 + (i % 3) * 1.1),
+        z: i * 7,
+        dir: i % 3 === 0 ? -1 : 1,
+        speed: 0.9 + (i % 4) * 0.2,
+        jacket: TSHIRTS[i % TSHIRTS.length],
+        skin: SKINS[(i + 1) % SKINS.length],
+        hat: false,
+        phase: i * 1.3,
+        gear: i % 2 ? "camera" : "map",
+        cap: ["#e8392f", "#2d5c9e", "#ffffff", "#ffd34d"][i % 4],
+      });
+    }
+    return out;
+  }, []);
+  const parts = useRef<(THREE.Group | null)[][]>([]);
+  const holders = useRef<(THREE.Group | null)[]>([]);
+
+  // Ciclistas por el carril bici pintado de verde, cada uno en su sentido
+  const bikes = useMemo(() => [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 9.6 : -9.6, z: i * 18, dir: i % 2 ? -1 : 1, speed: 4.5 + i * 0.4, color: TSHIRTS[(i * 2) % TSHIRTS.length] })), []);
+  const bikeRefs = useRef<(THREE.Group | null)[]>([]);
+
+  // Estatua humana dorada: saluda con una reverencia cuando pasas cerca
+  const statue = useRef({ x: 17.2, z: 40 });
+  const statueRef = useRef<THREE.Group>(null);
+  const statueBody = useRef<THREE.Group>(null);
+
+  // Gaviotas planeando sobre la calle
+  const gulls = useMemo(() => [0, 1, 2, 3, 4].map((i) => ({ cx: (i % 2 ? 1 : -1) * (4 + i * 2), cz: 10 + i * 9, r: 5 + i, y: 10 + (i % 3), sp: 0.35 + i * 0.07, ph: i * 1.9 })), []);
+  const gullRefs = useRef<(THREE.Group | null)[]>([]);
+  const wingRefs = useRef<(THREE.Group | null)[][]>([]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const pz = playerWorldPosition.z;
+    const t = state.clock.elapsedTime;
+
+    tourists.forEach((w, i) => {
+      w.z += w.dir * w.speed * dt;
+      if (w.z < pz - 16) w.z += 70;
+      if (w.z > pz + 54) w.z -= 70;
+      const g = holders.current[i];
+      if (g) g.position.set(w.x, 0, w.z);
+      const p = parts.current[i];
+      if (p) {
+        const sw = Math.sin(t * w.speed * 5 + w.phase) * 0.5;
+        if (p[1]) p[1].rotation.x = sw;
+        if (p[2]) p[2].rotation.x = -sw;
+        if (p[0]) p[0].position.y = Math.abs(Math.sin(t * w.speed * 5 + w.phase)) * 0.05;
+      }
+    });
+
+    bikes.forEach((c, i) => {
+      c.z += c.dir * c.speed * dt;
+      if (c.z < pz - 18) c.z += 76;
+      if (c.z > pz + 58) c.z -= 76;
+      const g = bikeRefs.current[i];
+      if (g) {
+        g.position.set(c.x, 0, c.z);
+        g.rotation.set(0, c.dir > 0 ? 0 : Math.PI, Math.sin(t * 3 + i) * 0.04);
+      }
+    });
+
+    const st = statue.current;
+    if (st.z < pz - 16) st.z += 75;
+    if (statueRef.current) statueRef.current.position.set(st.x, 0, st.z);
+    if (statueBody.current) {
+      const near = Math.hypot(playerWorldPosition.x - st.x, pz - st.z) < 6;
+      const target = near ? 0.6 : 0;
+      statueBody.current.rotation.x += (target - statueBody.current.rotation.x) * Math.min(1, dt * 4);
+    }
+
+    gulls.forEach((g, i) => {
+      const a = t * g.sp + g.ph;
+      const gr = gullRefs.current[i];
+      if (gr) {
+        gr.position.set(g.cx + Math.cos(a) * g.r, g.y + Math.sin(a * 2) * 0.6, pz + g.cz + Math.sin(a) * g.r);
+        gr.rotation.set(0, -a, Math.cos(a) * 0.3);
+      }
+      const flap = Math.sin(t * 9 + g.ph) > 0.2 ? Math.sin(t * 18 + g.ph) * 0.6 : 0.12;
+      (wingRefs.current[i] || []).forEach((w, k) => w && (w.rotation.z = k ? -flap : flap));
+    });
+  });
+
+  return (
+    <>
+      {tourists.map((w, i) => (
+        <group key={i} ref={(el) => (holders.current[i] = el)}>
+          <TouristFig w={w} refs={parts} i={i} />
+        </group>
+      ))}
+      {bikes.map((c, i) => (
+        <group key={i} ref={(el) => (bikeRefs.current[i] = el)}>
+          <Cyclist color={c.color} />
+        </group>
+      ))}
+      <group ref={statueRef}>
+        <Part geo={BG.box} color="#8a7f6a" at={[0, 0.4, 0]} scale={[1.1, 0.8, 1.1]} line={1.06} />
+        <group position={[0, 0.8, 0]} rotation={[0, -Math.PI / 2, 0]}>
+          <group ref={statueBody}>
+            <Part geo={G.leg} color="#d9b04a" at={[-0.11, 0.62, 0]} />
+            <Part geo={G.leg} color="#d9b04a" at={[0.11, 0.62, 0]} />
+            <Part geo={G.body} color="#e6bf55" at={[0, 1.02, 0]} />
+            <Part geo={G.head} color="#e6bf55" at={[0, 1.55, 0.02]} />
+            <Part geo={G.brim} color="#d9b04a" at={[0, 1.7, 0.02]} line={1.08} />
+            <Part geo={G.crown} color="#d9b04a" at={[0, 1.82, 0.02]} />
+          </group>
+        </group>
+        {/* Sombrero en el suelo con monedas */}
+        <Part geo={G.brim} color="#3a3a48" at={[-0.9, 0.03, 0.6]} line={1.08} />
+        <mesh geometry={G.gourd} material={m("#ffd34d")} position={[-0.9, 0.08, 0.6]} scale={[0.6, 0.25, 0.6]} />
+      </group>
+      {gulls.map((g, i) => (
+        <group key={i} ref={(el) => (gullRefs.current[i] = el)}>
+          <group rotation={[0, Math.PI / 2, 0]}>
+            <Part geo={G.pigeon} color="#ffffff" at={[0, 0, 0]} scale={[0.18, 0.16, 0.45]} line={1.2} />
+            <mesh geometry={G.pigeon} material={m("#ffc23a")} position={[0, -0.02, 0.47]} scale={[0.05, 0.04, 0.12]} />
+            {[0, 1].map((k) => (
+              <group key={k} ref={(el) => ((wingRefs.current[i] ??= [])[k] = el)} position={[k ? -0.12 : 0.12, 0.05, 0]} rotation={[0, k ? Math.PI : 0, 0]}>
+                <mesh geometry={BG.wing} material={m("#c9ccd6")} />
+                <mesh geometry={BG.wing} material={ink} scale={[1.05, 1.8, 1.2]} />
+              </group>
+            ))}
+          </group>
+        </group>
+      ))}
+    </>
+  );
 }
 
 function SantiagoLife() {

@@ -5,9 +5,11 @@ import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
 import { builder, seeded } from "./cityBuilder";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { TILE, asphaltTexture, slabTexture } from "./parkTextures";
+import { TILE, asphaltTexture, panotTexture, slabTexture } from "./parkTextures";
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
 import { building } from "./buildings";
+import { casaBatllo, flowerStall, laPedrera, palm, trencadisBench } from "./gaudi";
+import { levelStart } from "./rideConfig";
 import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
@@ -33,7 +35,9 @@ const arrowGeo = (() => {
 })();
 
 
-function makeSegment(seed: number, t: CityTheme, plaza = false) {
+type Landmark = { kind: "batllo" | "pedrera"; side: -1 | 1 };
+
+function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landmark) {
   const rnd = seeded(seed);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const b = builder();
@@ -57,6 +61,25 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
       for (const zz of [1.6, SEG - 1.6]) b.box([0.18, 0.02, 3.2], [x, -0.01, zz], "#ffc93c");
   // Paso de cebra y alcantarilla
   if (seed % 2 === 0 && !plaza) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
+
+  // Eixample: cruces con calles laterales y chaflanes, carril bici, bancos de trencadís y quioscos de flores
+  const eixample = t.style === "eixample";
+  const crossing = eixample && seed % 2 === 0 && !plaza && !landmark;
+  if (eixample) {
+    for (const s of [-1, 1]) {
+      b.box([0.9, 0.02, SEG], [s * 9.6, -0.008, mid], "#3cae6a");
+      for (let z = 3; z < SEG; z += 10) b.box([0.5, 0.025, 0.12], [s * 9.6, -0.004, z], "#f7f0df");
+    }
+    if (crossing) {
+      for (const s of [-1, 1]) {
+        b.box([24, 0.02, 7.6], [s * 32, 0.006, 8], t.road);
+        for (let x = 22; x < 44; x += 4) b.box([2, 0.025, 0.18], [s * x, 0.01, 8], "#f7f0df");
+        for (const zz of [5.2, 10.8]) for (let x = 21.4; x < 22.8; x += 0.5) b.box([0.3, 0.025, 1.6], [s * x, 0.012, zz], "#f7f0df");
+      }
+    }
+    if (!plaza && seed % 3 === 1) trencadisBench(b, rnd, (seed % 2 ? 1 : -1) * 17.6, 13.5);
+    if (!plaza && seed % 4 === 0) flowerStall(b, rnd, 17.6, 22.5);
+  }
 
   // Flechas amarillas del Camino de Santiago pintadas en las aceras
   if (t.camino) {
@@ -161,9 +184,19 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
       z += len;
     }
   };
+  const LM = landmark ? { z0: landmark.kind === "batllo" ? 8 : 6, len: landmark.kind === "batllo" ? 12 : 16 } : null;
   for (const s of [-1, 1]) {
     const isPlaza = layout === "roundabout" || (layout === "side" && s === t.monument?.side);
-    if (!isPlaza) fill(s, 0, SEG);
+    if (landmark && LM && s === landmark.side) {
+      fill(s, 0, LM.z0);
+      if (landmark.kind === "batllo") casaBatllo(b, rnd, s, LM.z0, LM.len);
+      else laPedrera(b, rnd, s, LM.z0, LM.len);
+      fill(s, LM.z0 + LM.len, SEG);
+    } else if (crossing) {
+      // Cruce: la calle lateral deja un hueco entre manzanas
+      fill(s, 0, 3.4);
+      fill(s, 12.6, SEG);
+    } else if (!isPlaza) fill(s, 0, SEG);
     else {
       fill(s, 0, PLAZA_A);
       fill(s, PLAZA_B, SEG);
@@ -177,8 +210,11 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
         // Jardincillos con bancos y árboles
         for (const zz of [mid - 4, mid + 4]) {
           b.box([5, 0.25, 3], [s * 27, 0.12, zz], "#5aa84f", 0.04);
-          b.shape(trunkGeo, [s * 27, 0.8, zz], [1, 1, 1], "#6b4430", 0.05);
-          b.shape(leafGeo, [s * 27, 2.3, zz], [1.2, 1.1, 1.2], t.greens[0], 0.07);
+          if (eixample) palm(b, s * 27, zz, 5.5);
+          else {
+            b.shape(trunkGeo, [s * 27, 0.8, zz], [1, 1, 1], "#6b4430", 0.05);
+            b.shape(leafGeo, [s * 27, 2.3, zz], [1.2, 1.1, 1.2], t.greens[0], 0.07);
+          }
           b.box([0.5, 0.45, 2], [s * 24.2, 0.3, zz], "#b06a32", 0.04);
         }
       } else {
@@ -208,6 +244,11 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
       // En las plazas no hay árboles junto al bordillo: dejan ver el monumento
       const plazaSide = layout === "roundabout" || (layout === "side" && s === t.monument?.side);
       if (plazaSide && tz > PLAZA_A && tz < PLAZA_B) continue;
+      if (landmark && LM && s === landmark.side && tz > LM.z0 - 1 && tz < LM.z0 + LM.len + 1) continue;
+      if (eixample && base === 15 && rnd() < 0.6) {
+        palm(b, s * 14.1, tz, 4.6 + rnd() * 1.2);
+        continue;
+      }
       const tx = s * 14.1;
       const size = 0.85 + rnd() * 0.3;
       const greens = t.greens;
@@ -253,12 +294,24 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   const plaza = useMemo(() => (theme.monument ? makeSegment(66, theme, true) : null), [theme]);
   const zone = monumentZone(level);
   const plazaIndex = zone ? Math.floor(zone.z / SEG) : -999;
+  // Edificios singulares (Casa Batlló, La Pedrera...) en su tramo de calle
+  const specials = useMemo(() => {
+    const out = new Map<number, ReturnType<typeof makeSegment>>();
+    (theme.landmarks ?? []).forEach((l, i) => {
+      const idx = Math.floor((levelStart(level) + l.at) / SEG);
+      if (idx !== plazaIndex) out.set(idx, makeSegment(70 + i * 2 + 1, theme, false, { kind: l.kind, side: l.side }));
+    });
+    return out;
+  }, [theme, level, plazaIndex]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const roadMat = useMemo(() => new THREE.MeshToonMaterial({ map: asphaltTexture(theme.road), gradientMap: toonRamp }), [theme]);
-  const walkMat = useMemo(() => new THREE.MeshToonMaterial({ map: slabTexture(theme.sidewalk, theme.style === "galicia"), gradientMap: toonRamp }), [theme]);
+  const walkMat = useMemo(
+    () => new THREE.MeshToonMaterial({ map: theme.style === "eixample" ? panotTexture(theme.sidewalk) : slabTexture(theme.sidewalk, theme.style === "galicia"), gradientMap: toonRamp }),
+    [theme],
+  );
   const roads = useRef<(THREE.Mesh | null)[]>([]);
   const walks = useRef<(THREE.Mesh | null)[]>([]);
   const refs = useRef<(THREE.Group | null)[]>([]);
@@ -278,7 +331,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     for (let k = first; k < first + 4; k++) {
       const i = ((k % 4) + 4) % 4;
       refs.current[i]?.position.set(0, 0, k * SEG);
-      const g = plaza && k === plazaIndex ? plaza : segments[i];
+      const g = plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[i];
       const f = fills.current[i];
       const n = inks.current[i];
       if (f && f.geometry !== g.fill) f.geometry = g.fill;
