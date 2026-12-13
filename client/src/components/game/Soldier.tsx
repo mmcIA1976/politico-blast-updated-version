@@ -34,6 +34,7 @@ export function Soldier() {
     });
     const box = new THREE.Box3().setFromObject(model);
     const s = HEIGHT / (box.max.y - box.min.y);
+    attachFlag(model, box.max.y, s);
     return { model, scale: s, offsetY: -0.5 - box.min.y * s };
   }, [scene]);
 
@@ -58,7 +59,11 @@ export function Soldier() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [actions]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    // La bandera ondea un poco
+    const cloth = model.getObjectByName("SpainFlagCloth");
+    if (cloth) cloth.rotation.y = Math.sin(state.clock.elapsedTime * 6) * 0.25;
+
     const dt = Math.min(delta, 0.05);
     const dx = playerWorldPosition.x - prev.current.x;
     const dz = playerWorldPosition.z - prev.current.y;
@@ -94,6 +99,58 @@ export function Soldier() {
       </group>
     </group>
   );
+}
+
+// Banderita de España en un mástil sujeto al casco. Va enganchada al hueso de la cabeza
+// para que siga sus movimientos. Las medidas están en unidades del juego.
+function attachFlag(model: THREE.Object3D, topY: number, gameScale: number) {
+  let head: THREE.Object3D | undefined;
+  model.traverse((o) => {
+    if (!head && (o as THREE.Bone).isBone && o.name === "Head") head = o;
+  });
+  if (!head) return;
+  model.updateMatrixWorld(true);
+
+  const flag = new THREE.Group();
+  const mat = (color: string) => new THREE.MeshToonMaterial({ color, gradientMap: toonRamp });
+  const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+  const add = (parent: THREE.Object3D, size: [number, number, number], pos: [number, number, number], color: string) => {
+    const g = new THREE.BoxGeometry(...size);
+    const m = new THREE.Mesh(g, mat(color));
+    m.position.set(...pos);
+    m.castShadow = true;
+    parent.add(m);
+    return m;
+  };
+
+  // Mástil
+  add(flag, [0.04, 0.68, 0.04], [0, 0.34, 0], "#3a2a1c");
+  add(flag, [0.08, 0.08, 0.08], [0, 0.68, 0], "#ffd34d");
+
+  // Tela (gira sobre el mástil para ondear): rojo, amarillo doble, rojo
+  const cloth = new THREE.Group();
+  cloth.name = "SpainFlagCloth";
+  cloth.position.set(0, 0.48, 0);
+  const W = 0.48, H = 0.32, D = 0.02;
+  const outline = new THREE.Mesh(new THREE.BoxGeometry(W + 0.03, H + 0.03, D + 0.01), ink);
+  outline.position.set(W / 2, 0, 0);
+  cloth.add(outline);
+  add(cloth, [W, H / 4, D], [W / 2, (H * 3) / 8, 0], "#d4101f");
+  add(cloth, [W, H / 2, D], [W / 2, 0, 0], "#ffc400");
+  add(cloth, [W, H / 4, D], [W / 2, -(H * 3) / 8, 0], "#d4101f");
+  flag.add(cloth);
+
+  // Colocación: sobre la parte alta del casco, un poco hacia atrás y a un lado
+  const headPos = head.getWorldPosition(new THREE.Vector3());
+  const base = new THREE.Vector3(headPos.x - 0.12 / gameScale, topY - 0.08 / gameScale, headPos.z - 0.08 / gameScale);
+  head.worldToLocal(base);
+  flag.position.copy(base);
+  const headQuat = head.getWorldQuaternion(new THREE.Quaternion());
+  flag.quaternion.copy(headQuat.invert());
+  const headScale = head.getWorldScale(new THREE.Vector3());
+  flag.scale.set(1 / (headScale.x * gameScale), 1 / (headScale.y * gameScale), 1 / (headScale.z * gameScale));
+  flag.rotation.y += 0; // la tela queda de cara a la cámara, que mira desde detrás
+  head.add(flag);
 }
 
 useGLTF.preload(MODEL_URL);
