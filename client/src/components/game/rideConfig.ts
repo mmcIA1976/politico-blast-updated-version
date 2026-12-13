@@ -1,0 +1,88 @@
+import { cityTheme } from "./cityThemes";
+
+// Minifases en vehículo entre ciudades. Al final de cada nivel de calle (1 a 6) un
+// bloqueo corta la calle y hay que subir al vehículo para escapar a la siguiente ciudad.
+export type Vehicle = "moto";
+
+export const LEVEL_LENGTH = 59;
+export const RIDE_SECONDS = 30;
+export const RIDE_SPEED = 18; // unidades por segundo
+export const RIDE_LENGTH = RIDE_SECONDS * RIDE_SPEED;
+export const ROAD_HALF = 8.6; // mitad del ancho del asfalto
+export const BIKE_LIMIT = 7.4; // hasta dónde puede ir la moto de lado
+export const RAIL_X = 9.4; // quitamiedos
+export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
+
+export const RIDES: Record<number, { vehicle: Vehicle; seed: number }> = {
+  1: { vehicle: "moto", seed: 11 },
+  2: { vehicle: "moto", seed: 23 },
+  3: { vehicle: "moto", seed: 37 },
+  4: { vehicle: "moto", seed: 41 },
+  5: { vehicle: "moto", seed: 59 },
+  6: { vehicle: "moto", seed: 67 },
+};
+
+export const hasRide = (level: number) => !!RIDES[level];
+
+// Dónde está el bloqueo al final de la ciudad y dónde se aparca el vehículo
+export const blockadeZ = (level: number) => LEVEL_LENGTH * level - 3;
+export const parkedBike = (level: number) => ({ x: 6, z: LEVEL_LENGTH * level - 10 });
+
+export function rideNames(from: number) {
+  const a = cityTheme(from);
+  const b = cityTheme(from + 1);
+  const short = (n?: string) => (n ?? "").replace("Santiago de Compostela", "Santiago");
+  const to = b?.bullring ? "Plaza de toros" : short(b?.name);
+  return { from: short(a?.name), to };
+}
+
+// Recorrido: lista de obstáculos fija para cada tramo (al chocar se repite igual)
+export type RideEvent =
+  | { kind: "barricade"; z: number; gaps: { x: number; w: number }[] }
+  | { kind: "barrels"; z: number; xs: number[] }
+  | { kind: "punks"; z: number; sides: (-1 | 1)[] }
+  | { kind: "jump"; z: number; x: number }; // rampa en x; después, el puente roto
+
+export const RAMP_W = 4.6;
+export const RAMP_L = 3.2;
+export const GAP_START = 4.2; // desde el inicio de la rampa
+export const GAP_END = 13.5;
+
+export function buildCourse(seed: number): RideEvent[] {
+  let r = seed * 9301 + 49297;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const pick = (a: number, b: number) => a + rnd() * (b - a);
+  const lane = () => pick(-BIKE_LIMIT + 1.2, BIKE_LIMIT - 1.2);
+  const plan: RideEvent["kind"][] = [
+    "barrels", "punks", "barricade", "barrels", "jump", "punks", "barricade", "barrels",
+    "punks", "jump", "barricade", "punks", "barrels", "barricade", "jump", "punks", "barrels", "barricade", "punks",
+  ];
+  const out: RideEvent[] = [];
+  let z = 55;
+  const end = RIDE_LENGTH - 45;
+  for (const kind of plan) {
+    if (z > end) break;
+    if (kind === "barrels") {
+      const n = 2 + Math.floor(rnd() * 2);
+      const xs: number[] = [];
+      for (let i = 0; i < n; i++) xs.push(lane());
+      out.push({ kind, z, xs });
+      z += pick(17, 22);
+    } else if (kind === "punks") {
+      const sides: (-1 | 1)[] = rnd() < 0.5 ? [-1, 1] : [rnd() < 0.5 ? -1 : 1];
+      out.push({ kind, z, sides });
+      z += pick(16, 20);
+    } else if (kind === "barricade") {
+      const two = rnd() < 0.35;
+      const gaps = two
+        ? [{ x: pick(-5.5, -2.5), w: 3.6 }, { x: pick(2.5, 5.5), w: 3.6 }]
+        : [{ x: lane(), w: 4 }];
+      out.push({ kind, z, gaps });
+      z += pick(20, 25);
+    } else {
+      out.push({ kind, z, x: pick(-4.5, 4.5) });
+      z += GAP_END + pick(18, 22);
+    }
+  }
+  return out;
+}

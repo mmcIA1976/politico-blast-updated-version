@@ -1,0 +1,64 @@
+import { useEffect, useState } from "react";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { rideInfo } from "./RideStage";
+import { rideNames } from "./rideConfig";
+
+// Marcador de la minifase en moto: recorrido de ciudad a ciudad, cartel de salida
+// y cartel de choque antes de repetir el tramo.
+const card: React.CSSProperties = {
+  background: "#ffd23a",
+  border: "4px solid #140d12",
+  boxShadow: "6px 6px 0 #140d12",
+  color: "#140d12",
+  fontFamily: "'Inter', system-ui, sans-serif",
+  fontWeight: 900,
+  textAlign: "center",
+};
+
+export function RideHUD() {
+  const ride = useArcadeGame((s) => s.ride);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!ride) return;
+    const id = setInterval(() => setTick((n) => n + 1), 80);
+    return () => clearInterval(id);
+  }, [ride]);
+  if (!ride) return null;
+
+  const { from, to } = rideNames(ride.from);
+  const p = rideInfo.progress;
+  const since = performance.now() - rideInfo.startedAt;
+  const showIntro = rideInfo.phase !== "crash" && since < 2600;
+
+  return (
+    <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 900 }}>
+      {/* Recorrido */}
+      <div style={{ position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", width: "min(560px, 70vw)", ...card, padding: "6px 14px 10px", fontSize: 14 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", letterSpacing: 1 }}>
+          <span>{from.toUpperCase()}</span>
+          <span>{to.toUpperCase()}</span>
+        </div>
+        <div style={{ position: "relative", height: 12, marginTop: 6, background: "#fff6d6", border: "3px solid #140d12", borderRadius: 8 }}>
+          <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${p * 100}%`, background: "#e8392f", borderRadius: 5 }} />
+          <div style={{ position: "absolute", top: -14, left: `calc(${p * 100}% - 14px)`, fontSize: 24, transform: "scaleX(-1)" }}>🏍️</div>
+        </div>
+      </div>
+
+      {showIntro && (
+        <div style={{ position: "absolute", top: "34%", left: "50%", transform: "translate(-50%, -50%) rotate(-3deg)", ...card, padding: "14px 28px", animation: "ridePop 0.35s ease-out" }}>
+          <div style={{ fontSize: 40, lineHeight: 1 }}>¡HUYE EN MOTO!</div>
+          <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>Esquiva barricadas y fuego · Salta por las rampas · ESPACIO dispara</div>
+          {rideInfo.attempt > 1 && <div style={{ fontSize: 14, marginTop: 6, color: "#e8392f" }}>INTENTO {rideInfo.attempt}</div>}
+        </div>
+      )}
+
+      {rideInfo.phase === "crash" && (
+        <div style={{ position: "absolute", top: "36%", left: "50%", transform: "translate(-50%, -50%) rotate(4deg)", ...card, background: "#e8392f", color: "#fff", padding: "14px 30px", animation: "ridePop 0.3s ease-out" }}>
+          <div style={{ fontSize: 50, lineHeight: 1, WebkitTextStroke: "2px #140d12" }}>{rideInfo.crash}</div>
+          <div style={{ fontSize: 16, marginTop: 8 }}>¡Otra vez desde el principio!</div>
+        </div>
+      )}
+      <style>{`@keyframes ridePop { 0% { transform: translate(-50%, -50%) scale(0.3) } 70% { transform: translate(-50%, -50%) scale(1.12) } 100% { transform: translate(-50%, -50%) scale(1) } }`}</style>
+    </div>
+  );
+}

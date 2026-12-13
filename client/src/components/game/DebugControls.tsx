@@ -25,7 +25,16 @@ export function DebugControls() {
         "BracketRight": { level: 13, scroll: 545, playerZ: 545 },
       };
 
+      if (e.code === "KeyT") {
+        const st = useArcadeGame.getState();
+        if (!st.ride && st.level >= 1 && st.level <= 6) {
+          st.clearBattlefield();
+          st.setRide({ from: st.level });
+        }
+        return;
+      }
       if (levelMap[e.code]) {
+        useArcadeGame.getState().setRide(null);
         const { level, scroll, playerZ } = levelMap[e.code];
         console.log(`DEBUG: Jumping to level ${level}`);
         clearBattlefield();

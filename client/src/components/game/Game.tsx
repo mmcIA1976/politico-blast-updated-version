@@ -24,6 +24,10 @@ import { MobileControls } from "./MobileControls";
 import { DebugControls } from "./DebugControls";
 import { PerfOverlay } from "./PerfOverlay";
 import { SpeechManager } from "./SpeechManager";
+import { Blockade } from "./Blockade";
+import { RideStage } from "./RideStage";
+import { RideHUD } from "./RideHUD";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { LevelSky } from "./LevelSky";
 import * as THREE from "three";
 
@@ -60,6 +64,7 @@ const isMobileDevice = () => {
 
 export function Game() {
   const isMobile = useMemo(() => isMobileDevice(), []);
+  const riding = useArcadeGame((s) => !!s.ride);
   
   const dpr = useMemo(() => {
     if (isMobile) return [1, 1.5] as [number, number];
@@ -92,28 +97,36 @@ export function Game() {
           <Lights />
           
           <Suspense fallback={null}>
-            <ScrollingBackground />
-            <StreetProps />
-            <CityLife />
-            <ParkLife />
-            <Player />
-            <Bullets />
-            <Grenades />
-            <Debris />
-            <Suspense fallback={null}>
-              <FloatingScores />
-            </Suspense>
-            <Enemies />
-            <BoothIndicator />
-            <PowerUps />
-            <GameManager />
-            <Camera />
+            {riding ? (
+              <RideStage />
+            ) : (
+              <>
+                <ScrollingBackground />
+                <StreetProps />
+                <CityLife />
+                <ParkLife />
+                <Player />
+                <Bullets />
+                <Grenades />
+                <Debris />
+                <Suspense fallback={null}>
+                  <FloatingScores />
+                </Suspense>
+                <Enemies />
+                <BoothIndicator />
+                <Blockade />
+                <PowerUps />
+                <GameManager />
+                <Camera />
+              </>
+            )}
           </Suspense>
         </Canvas>
         
         <HUD />
         <BossHealthBar />
         <LevelTransition />
+        <RideHUD />
         <StartTitle />
         <MobileControls />
         <DebugControls />

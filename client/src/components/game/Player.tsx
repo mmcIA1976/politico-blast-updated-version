@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls, Html } from "@react-three/drei";
 import * as THREE from "three";
+import { blockadeZ, hasRide } from "./rideConfig";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3, type ActivePowerUp } from "@/lib/stores/useArcadeGame";
@@ -306,6 +307,8 @@ export function Player() {
       } else {
         newX = Math.max(-18, Math.min(18, newX));
         newZ = Math.max(-5, newZ);
+        // La barricada del final de la ciudad no se puede cruzar a pie
+        if (hasRide(level)) newZ = Math.min(blockadeZ(level) - 1.2, newZ);
       }
       
       const testPos: Vec3 = { x: newX, y: localPos.current.y, z: newZ };

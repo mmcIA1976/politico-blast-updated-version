@@ -12,7 +12,7 @@ const ringMat = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: fals
 
 const ringGeo = new THREE.RingGeometry(0.85, 1, 40);
 // Flecha gruesa que apunta hacia -y (para colgar sobre la caseta)
-const downArrow = (() => {
+export const downArrow = (() => {
   const s = new THREE.Shape();
   s.moveTo(-0.35, 1.4);
   s.lineTo(0.35, 1.4);

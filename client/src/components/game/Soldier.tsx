@@ -15,7 +15,11 @@ const HEIGHT = 1.9; // altura en el juego (la caja original medía 1,4 con la ca
 
 type Clip = "Idle" | "Idle_Shoot" | "Run_Gun" | "Run_Shoot";
 
-export function Soldier() {
+// Señales de la minifase en vehículo: el soldado va sentado y dispara cuando cambia "shot"
+export const rideFx = { shot: 0 };
+const LEG_BONES = ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R"];
+
+export function Soldier({ riding = false }: { riding?: boolean } = {}) {
   const { scene, animations } = useGLTF(MODEL_URL);
   const holder = useRef<THREE.Group>(null);
   const lean = useRef<THREE.Group>(null);
@@ -48,6 +52,9 @@ export function Soldier() {
   const flashTime = useRef(0);
   const gun = useMemo(() => model.getObjectByName(WEAPON) ?? null, [model]);
   const gunBox = useMemo(() => new THREE.Box3(), []);
+  const legs = useMemo(() => LEG_BONES.map((n) => model.getObjectByName(n) ?? null), [model]);
+  const lastRideShot = useRef(rideFx.shot);
+  const posed = useRef<([number, number] | null)[]>([null, null, null, null]);
 
   const play = (name: Clip) => {
     if (current.current === name) return;
@@ -69,6 +76,42 @@ export function Soldier() {
     if (cloth) cloth.rotation.y = Math.sin(state.clock.elapsedTime * 6) * 0.25;
 
     const dt = Math.min(delta, 0.05);
+    if (riding) {
+      if (rideFx.shot !== lastRideShot.current) {
+        lastRideShot.current = rideFx.shot;
+        shootTimer.current = 0.5;
+        flashTime.current = 0.06;
+      }
+      shootTimer.current = Math.max(0, shootTimer.current - dt);
+      play(shootTimer.current > 0 ? "Idle_Shoot" : "Idle");
+      // Sentado en el sillín: muslos hacia delante y rodillas dobladas
+      // (si la animación no tocó un hueso este fotograma, no se vuelve a sumar)
+      const add = [
+        [RIDE_POSE.thigh, RIDE_POSE.spread],
+        [RIDE_POSE.thigh, -RIDE_POSE.spread],
+        [RIDE_POSE.knee, 0],
+        [RIDE_POSE.knee, 0],
+      ];
+      legs.forEach((b, i) => {
+        if (!b) return;
+        const prev = posed.current[i];
+        if (prev && Math.abs(b.rotation.x - prev[0]) < 1e-6 && Math.abs(b.rotation.z - prev[1]) < 1e-6) return;
+        b.rotation.x += add[i][0];
+        b.rotation.z += add[i][1];
+        posed.current[i] = [b.rotation.x, b.rotation.z];
+      });
+      flashTime.current = Math.max(0, flashTime.current - dt);
+      if (flash.current) {
+        const on = flashTime.current > 0;
+        flash.current.visible = on;
+        if (on) {
+          flash.current.position.set(0.25, 1.05, 1.25);
+          flash.current.rotation.z = Math.random() * Math.PI;
+          flash.current.scale.setScalar(0.8 + Math.random() * 0.6);
+        }
+      }
+      return;
+    }
     const dx = playerWorldPosition.x - prev.current.x;
     const dz = playerWorldPosition.z - prev.current.y;
     prev.current.set(playerWorldPosition.x, playerWorldPosition.z);
@@ -144,6 +187,8 @@ export function Soldier() {
     </>
   );
 }
+
+export const RIDE_POSE = { thigh: -1.35, knee: 1.5, spread: 0.12 };
 
 // Banderita de España en un mástil sujeto al casco. Va enganchada al hueso de la cabeza
 // para que siga sus movimientos. Las medidas están en unidades del juego.

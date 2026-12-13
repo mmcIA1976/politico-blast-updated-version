@@ -1,0 +1,749 @@
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Text, useKeyboardControls } from "@react-three/drei";
+import * as THREE from "three";
+import scoreFont from "@fontsource/inter/files/inter-latin-800-normal.woff?url";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { useAudio } from "@/lib/stores/useAudio";
+import { updatePlayerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { toonRamp } from "./comic";
+import { cityTheme } from "./cityThemes";
+import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures";
+import { Soldier, rideFx } from "./Soldier";
+import { Motorbike } from "./Motorbike";
+import { GrenadeModel } from "./Grenades";
+import {
+  BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_LENGTH, RIDE_SPEED, ROAD_HALF,
+  buildCourse, rideNames, type RideEvent,
+} from "./rideConfig";
+import { BarricadeRun, FireBarrel, FirePuddle, Molotov, Punk, Ramp, TargetMark, RG, ink, tm, type PunkRefs } from "./RideProps";
+
+// Estado compartido con el marcador de la minifase (lo lee RideHUD)
+export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0 };
+
+const RAMP_H = 1.1;
+export const RIDER_Y = 0.42;
+const GRAVITY = 24;
+const LAUNCH = 8.5;
+const MAX_BULLETS = 24;
+const MAX_MOLOTOVS = 8;
+const MAX_PUDDLES = 8;
+const MAX_BLASTS = 5;
+
+enum Controls {
+  forward = "forward",
+  back = "back",
+  left = "left",
+  right = "right",
+  shoot = "shoot",
+  grenade = "grenade",
+}
+
+const seeded = (seed: number) => {
+  let r = seed * 7919 + 13;
+  return () => ((r = (r * 16807) % 2147483647) / 2147483647);
+};
+
+// ---------- Escenario fijo: campo, carretera, quitamiedos, árboles, ríos y carteles ----------
+const RideWorld = memo(function RideWorld({ from, course }: { from: number; course: RideEvent[] }) {
+  const theme = cityTheme(from);
+  const { to } = rideNames(from);
+  const jumps = course.filter((e): e is Extract<RideEvent, { kind: "jump" }> => e.kind === "jump");
+  const gaps = jumps.map((j) => [j.z + GAP_START, j.z + GAP_END] as [number, number]);
+  const inGap = (z: number, pad = 0) => gaps.some(([a, b]) => z > a - pad && z < b + pad);
+  const total = RIDE_LENGTH + 140;
+
+  const grass = useMemo(() => {
+    const t = grassTexture("#79b350", "#6aa346").clone();
+    t.needsUpdate = true;
+    t.repeat.set(240 / TILE, total / TILE);
+    return new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp });
+  }, [total]);
+  const road = useMemo(() => {
+    const t = asphaltTexture(theme?.road ?? "#55566a").clone();
+    t.needsUpdate = true;
+    t.repeat.set((ROAD_HALF * 2 + 1.4) / TILE, total / TILE);
+    return new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp });
+  }, [theme, total]);
+  const water = useMemo(() => {
+    const t = waterTexture().clone();
+    t.needsUpdate = true;
+    t.repeat.set(240 / TILE, (GAP_END - GAP_START) / TILE);
+    return new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp });
+  }, []);
+  useFrame((_, d) => {
+    if (water.map) water.map.offset.x += d * 0.05;
+  });
+
+  // Tramos de carretera entre ríos (las líneas y quitamiedos se cortan en los huecos)
+  const pieces = useMemo(() => {
+    const out: [number, number][] = [];
+    let a = -60;
+    for (const [g0, g1] of gaps) {
+      out.push([a, g0]);
+      a = g1;
+    }
+    out.push([a, RIDE_LENGTH + 80]);
+    return out;
+  }, [gaps]);
+
+  const dashes = useMemo(() => {
+    const mesh = new THREE.InstancedMesh(RG.box, tm("#f4f1e6"), 400);
+    const mtx = new THREE.Matrix4();
+    let n = 0;
+    for (let z = -50; z < RIDE_LENGTH + 70; z += 7) {
+      if (inGap(z, 2)) continue;
+      for (const x of [-ROAD_HALF / 2, ROAD_HALF / 2]) {
+        if (n >= 400) break;
+        mtx.compose(new THREE.Vector3(x, 0.025, z), new THREE.Quaternion(), new THREE.Vector3(0.18, 0.02, 3));
+        mesh.setMatrixAt(n++, mtx);
+      }
+    }
+    mesh.count = n;
+    return mesh;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [course]);
+
+  const posts = useMemo(() => {
+    const mesh = new THREE.InstancedMesh(RG.box, tm("#8a8d99"), 500);
+    const mtx = new THREE.Matrix4();
+    let n = 0;
+    for (let z = -50; z < RIDE_LENGTH + 70; z += 3.5) {
+      if (inGap(z, 0.5)) continue;
+      for (const s of [-1, 1]) {
+        if (n >= 500) break;
+        mtx.compose(new THREE.Vector3(s * RAIL_X, 0.4, z), new THREE.Quaternion(), new THREE.Vector3(0.14, 0.8, 0.14));
+        mesh.setMatrixAt(n++, mtx);
+      }
+    }
+    mesh.count = n;
+    return mesh;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [course]);
+
+  const trees = useMemo(() => {
+    const rnd = seeded(from * 31);
+    const N = 260;
+    const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), tm("#ffffff"), N);
+    const crownInk = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 1), ink, N);
+    const trunk = new THREE.InstancedMesh(RG.cyl, tm("#7a5236"), N);
+    const mtx = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const greens = ["#4f9a4a", "#5aa84f", "#478f45", "#6aa83f"].map((c) => new THREE.Color(c));
+    let n = 0;
+    while (n < N) {
+      const side = rnd() < 0.5 ? -1 : 1;
+      const x = side * (13 + Math.pow(rnd(), 1.6) * 45);
+      const z = -40 + rnd() * (RIDE_LENGTH + 100);
+      if (inGap(z, 3)) continue;
+      const s = 1.1 + rnd() * 0.9;
+      mtx.compose(new THREE.Vector3(x, 1.2 * s + s * 0.9, z), q, new THREE.Vector3(s * 1.15, s, s * 1.15));
+      crown.setMatrixAt(n, mtx);
+      crownInk.setMatrixAt(n, mtx);
+      crown.setColorAt(n, greens[Math.floor(rnd() * greens.length)]);
+      mtx.compose(new THREE.Vector3(x, 0.6 * s, z), q, new THREE.Vector3(0.18 * s, 1.2 * s, 0.18 * s));
+      trunk.setMatrixAt(n, mtx);
+      n++;
+    }
+    return { crown, crownInk, trunk };
+  }, [from]);
+
+  const hills = useMemo(() => {
+    const rnd = seeded(from * 17 + 3);
+    const out: { x: number; z: number; s: number; c: string }[] = [];
+    for (let z = 0; z < RIDE_LENGTH + 120; z += 34) {
+      for (const side of [-1, 1]) out.push({ x: side * (75 + rnd() * 30), z: z + rnd() * 20, s: 18 + rnd() * 16, c: rnd() < 0.5 ? "#5e9a4c" : "#6fa858" });
+    }
+    return out;
+  }, [from]);
+
+  const signs = [
+    { z: 70, km: 30 },
+    { z: Math.round(RIDE_LENGTH * 0.45), km: 15 },
+    { z: Math.round(RIDE_LENGTH * 0.8), km: 4 },
+  ];
+
+  return (
+    <group>
+      <mesh material={grass} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, RIDE_LENGTH / 2]} receiveShadow>
+        <planeGeometry args={[240, total]} />
+      </mesh>
+      {hills.map((h, i) => (
+        <mesh key={i} geometry={RG.ball} material={tm(h.c)} position={[h.x, -h.s * 0.55, h.z]} scale={[h.s * 1.4, h.s, h.s]} />
+      ))}
+      {pieces.map(([a, b], i) => (
+        <group key={i}>
+          <mesh material={road} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (a + b) / 2]} receiveShadow>
+            <planeGeometry args={[ROAD_HALF * 2 + 1.4, b - a]} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <group key={s}>
+              <mesh geometry={RG.box} material={tm("#f4f1e6")} position={[s * (ROAD_HALF - 0.1), 0.02, (a + b) / 2]} scale={[0.2, 0.02, b - a]} />
+              <mesh geometry={RG.box} material={tm("#ffc928")} position={[s * 0.14, 0.02, (a + b) / 2]} scale={[0.14, 0.02, b - a]} />
+              {/* Quitamiedos */}
+              <mesh geometry={RG.box} material={tm("#c9ccd6")} position={[s * RAIL_X, 0.72, (a + b) / 2]} scale={[0.1, 0.32, b - a - 0.4]} castShadow />
+              <mesh geometry={RG.box} material={ink} position={[s * RAIL_X, 0.72, (a + b) / 2]} scale={[0.16, 0.38, b - a - 0.36]} />
+            </group>
+          ))}
+        </group>
+      ))}
+      <primitive object={dashes} />
+      <primitive object={posts} />
+      <primitive object={trees.trunk} />
+      <primitive object={trees.crown} />
+      <primitive object={trees.crownInk} />
+
+      {/* Ríos con el puente roto */}
+      {jumps.map((j, i) => {
+        const a = j.z + GAP_START;
+        const b = j.z + GAP_END;
+        const rnd = seeded(i * 13 + from);
+        return (
+          <group key={i}>
+            <mesh material={water} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, (a + b) / 2]}>
+              <planeGeometry args={[240, b - a]} />
+            </mesh>
+            {/* Orillas */}
+            {[a, b].map((z, k) => (
+              <mesh key={k} geometry={RG.box} material={tm("#9a7a52")} position={[0, 0.02, z + (k ? 0.35 : -0.35)]} scale={[240, 0.1, 0.9]} />
+            ))}
+            {/* Bordes rotos del asfalto */}
+            {[a, b].map((z, k) =>
+              Array.from({ length: 9 }, (_, n) => {
+                const x = -ROAD_HALF + 0.8 + n * ((ROAD_HALF * 2 - 1.6) / 8);
+                const s = 0.5 + rnd() * 0.6;
+                return (
+                  <group key={`${k}-${n}`} position={[x, 0.08, z + (k ? 0.25 : -0.25) + (rnd() - 0.5) * 0.4]} rotation={[rnd() * 0.6, rnd() * 3, rnd() * 0.6]}>
+                    <mesh geometry={RG.box} material={tm("#5d5e70")} scale={[s, 0.22, s * 0.8]} />
+                    <mesh geometry={RG.box} material={ink} scale={[s + 0.06, 0.28, s * 0.8 + 0.06]} />
+                  </group>
+                );
+              }),
+            )}
+            {/* Pilares del puente que quedaron en pie */}
+            {[-4.5, 4.5].map((x) => (
+              <group key={x} position={[x, 0, (a + b) / 2]}>
+                <mesh geometry={RG.box} material={tm("#b8b2a4")} position={[0, -0.1, 0]} scale={[1.2, 1.2, 1.2]} />
+                <mesh geometry={RG.box} material={ink} position={[0, -0.1, 0]} scale={[1.28, 1.28, 1.28]} />
+              </group>
+            ))}
+            {/* Flecha pintada que lleva a la rampa */}
+            <mesh geometry={ARROW} material={tm("#ffc928")} position={[j.x, 0.03, j.z - 9]} rotation={[-Math.PI / 2, 0, 0]} />
+            <mesh geometry={ARROW} material={tm("#ffc928")} position={[j.x, 0.03, j.z - 5]} rotation={[-Math.PI / 2, 0, 0]} />
+          </group>
+        );
+      })}
+
+      {/* Carteles de carretera */}
+      {signs.map((s) => (
+        <group key={s.z} position={[RAIL_X + 3.4, 0, s.z]}>
+          {[-1.6, 1.6].map((x) => (
+            <mesh key={x} geometry={RG.cyl} material={tm("#8a8d99")} position={[x, 1.6, 0]} scale={[0.1, 3.2, 0.1]} />
+          ))}
+          <mesh geometry={RG.box} material={tm("#1f7a4a")} position={[0, 3.4, 0]} scale={[4.6, 1.5, 0.12]} />
+          <mesh geometry={RG.box} material={ink} position={[0, 3.4, 0]} scale={[4.75, 1.65, 0.2]} />
+          <Text font={scoreFont} fontSize={0.5} color="#ffffff" position={[0, 3.62, -0.08]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
+            {to.toUpperCase()}
+          </Text>
+          <Text font={scoreFont} fontSize={0.42} color="#ffe27a" position={[0, 3.1, -0.08]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
+            {`${s.km} km`}
+          </Text>
+        </group>
+      ))}
+
+      {/* Arco de llegada */}
+      <group position={[0, 0, RIDE_LENGTH - 12]}>
+        {[-1, 1].map((s) => (
+          <group key={s} position={[s * (ROAD_HALF + 1), 0, 0]}>
+            <mesh geometry={RG.box} material={tm("#e8392f")} position={[0, 2.6, 0]} scale={[0.8, 5.2, 0.8]} castShadow />
+            <mesh geometry={RG.box} material={ink} position={[0, 2.6, 0]} scale={[0.9, 5.3, 0.9]} />
+          </group>
+        ))}
+        <mesh geometry={RG.box} material={tm("#ffd23a")} position={[0, 5.6, 0]} scale={[ROAD_HALF * 2 + 3, 1.8, 0.3]} />
+        <mesh geometry={RG.box} material={ink} position={[0, 5.6, 0]} scale={[ROAD_HALF * 2 + 3.2, 2.0, 0.4]} />
+        <Text font={scoreFont} fontSize={0.95} color="#140d12" position={[0, 5.6, -0.2]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
+          {`¡BIENVENIDO A ${to.toUpperCase()}!`}
+        </Text>
+      </group>
+    </group>
+  );
+});
+
+const ARROW = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(-0.5, -1.2);
+  s.lineTo(0.5, -1.2);
+  s.lineTo(0.5, 0.2);
+  s.lineTo(1.1, 0.2);
+  s.lineTo(0, 1.4);
+  s.lineTo(-1.1, 0.2);
+  s.lineTo(-0.5, 0.2);
+  s.closePath();
+  // En el plano XY apuntando a +y; al tumbarlo (-90º en X) apunta a -z, así que lo giramos
+  return new THREE.ShapeGeometry(s).rotateZ(Math.PI);
+})();
+
+// ---------- Estado de la carrera ----------
+type Punkster = { x: number; z: number; side: -1 | 1; alive: boolean; throws: number; next: number; anim: number; dieT: number; refs: { current: PunkRefs } };
+type Barrel = { x: number; z: number; alive: boolean; ref: { current: THREE.Group | null } };
+type Molo = { on: boolean; x0: number; z0: number; x1: number; z1: number; t: number; T: number };
+type Puddle = { on: boolean; x: number; z: number; life: number };
+type Shot = { on: boolean; x: number; y: number; z: number; dx: number; dz: number; life: number };
+type Blast = { on: boolean; x: number; y: number; z: number; p: number; scale: number };
+
+function makeRun(course: RideEvent[]) {
+  const punks: Punkster[] = [];
+  const barrels: Barrel[] = [];
+  const walls: { z: number; segs: [number, number][] }[] = [];
+  const jumps: { z: number; x: number }[] = [];
+  let v = 0;
+  for (const e of course) {
+    if (e.kind === "punks") for (const side of e.sides) punks.push({ x: side * PUNK_X, z: e.z, side, alive: true, throws: 0, next: 0, anim: 0, dieT: 0, refs: { current: { root: null, arm: null, bottle: null } } });
+    else if (e.kind === "barrels") for (const x of e.xs) barrels.push({ x, z: e.z + (v++ % 3) * 1.4, alive: true, ref: { current: null } });
+    else if (e.kind === "jump") jumps.push({ z: e.z, x: e.x });
+    else {
+      const gaps = [...e.gaps].sort((a, b) => a.x - b.x);
+      const segs: [number, number][] = [];
+      let a = -RAIL_X + 0.2;
+      for (const g of gaps) {
+        segs.push([a, g.x - g.w / 2]);
+        a = g.x + g.w / 2;
+      }
+      segs.push([a, RAIL_X - 0.2]);
+      walls.push({ z: e.z, segs: segs.filter(([x0, x1]) => x1 - x0 > 0.4) });
+    }
+  }
+  return {
+    x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0,
+    lastShot: 0,
+    punks, barrels, walls, jumps,
+    molos: Array.from({ length: MAX_MOLOTOVS }, (): Molo => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, T: 1 })),
+    puddles: Array.from({ length: MAX_PUDDLES }, (): Puddle => ({ on: false, x: 0, z: 0, life: 0 })),
+    shots: Array.from({ length: MAX_BULLETS }, (): Shot => ({ on: false, x: 0, y: 0, z: 0, dx: 0, dz: 1, life: 0 })),
+    blasts: Array.from({ length: MAX_BLASTS }, (): Blast => ({ on: false, x: 0, y: 0, z: 0, p: 0, scale: 1 })),
+  };
+}
+
+const shotCore = new THREE.MeshBasicMaterial({ color: "#fff3b0", toneMapped: false });
+const shotGlow = new THREE.MeshBasicMaterial({ color: "#ffb21e", toneMapped: false, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
+
+// ---------- La minifase ----------
+export function RideStage() {
+  // Se fija al montar: al terminar, el estado ya no tiene "ride" pero aún se pinta un instante
+  const from = useRef(useArcadeGame.getState().ride?.from ?? 1).current;
+  const course = useMemo(() => buildCourse(RIDES[from]?.seed ?? from), [from]);
+  const [attempt, setAttempt] = useState(1);
+  const run = useMemo(() => makeRun(course), [course, attempt]); // nuevo estado en cada intento
+  const startScore = useRef(useArcadeGame.getState().score);
+  const { camera } = useThree();
+  const [, getKeys] = useKeyboardControls<Controls>();
+  const { playHit, playGrenadeExplosion, playPlayerDamage } = useAudio();
+  const finished = useRef(false);
+
+  const bike = useRef<THREE.Group>(null);
+  const tilt = useRef<THREE.Group>(null);
+  const wheels = useRef<THREE.Group[]>([]);
+  const shadow = useRef<THREE.Mesh>(null);
+  const shotRefs = useRef<(THREE.Group | null)[]>([]);
+  const moloRefs = useRef<(THREE.Group | null)[]>([]);
+  const markRefs = useRef<(THREE.Group | null)[]>([]);
+  const puddleRefs = useRef<(THREE.Group | null)[]>([]);
+  const camPos = useRef(new THREE.Vector3(0, 15, -11));
+  const camLook = useRef(new THREE.Vector3(0, 0, 6));
+
+  useEffect(() => {
+    rideInfo.progress = 0;
+    rideInfo.phase = "intro";
+    rideInfo.attempt = attempt;
+    rideInfo.crash = "";
+    rideInfo.startedAt = performance.now();
+    useArcadeGame.getState().setScore(startScore.current);
+    camPos.current.set(0, 15, -11);
+    camLook.current.set(0, 0, 6);
+  }, [attempt]);
+
+  const blast = (x: number, y: number, z: number, scale = 1) => {
+    const b = run.blasts.find((q) => !q.on) ?? run.blasts[0];
+    Object.assign(b, { on: true, x, y, z, p: 0, scale });
+    playGrenadeExplosion();
+  };
+
+  const crash = (msg: string) => {
+    if (rideInfo.phase === "crash") return;
+    if ((window as unknown as { __rideGod?: boolean }).__rideGod) return; // solo para pruebas
+    rideInfo.phase = "crash";
+    rideInfo.crash = msg;
+    run.crashT = 0;
+    blast(run.x, run.y + 0.6, run.z, 1.2);
+    playPlayerDamage();
+  };
+
+  const finish = () => {
+    if (finished.current) return;
+    finished.current = true;
+    rideInfo.phase = "done";
+    const st = useArcadeGame.getState();
+    const z = LEVEL_LENGTH * from + 2;
+    st.clearBattlefield();
+    st.setPlayerPosition({ x: 0, y: 0.5, z });
+    st.setScrollPosition(z);
+    updatePlayerWorldPosition(0, 0.5, z);
+    st.setLevel(from + 1);
+    st.setRide(null);
+  };
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const st = useArcadeGame.getState();
+    if (st.phase !== "playing") return;
+    const keys = getKeys();
+    const tc = st.touchControls;
+    const r = run;
+    const t = state.clock.elapsedTime;
+
+    if (rideInfo.phase === "crash") {
+      r.crashT += dt;
+      r.speed *= Math.pow(0.02, dt);
+      r.z += r.speed * dt;
+      r.spin += dt * 9;
+      if (r.crashT > 1.9) setAttempt((a) => a + 1);
+    } else if (rideInfo.phase !== "done") {
+      if (rideInfo.phase === "intro" && performance.now() - rideInfo.startedAt > 1200) rideInfo.phase = "go";
+      r.t += dt;
+      const boost = keys.forward || tc.forward ? 3.5 : 0;
+      const brake = keys.back || tc.back ? -5 : 0;
+      const target = RIDE_SPEED + boost + brake;
+      r.speed += (Math.min(target, RIDE_SPEED * Math.min(1, 0.25 + r.t * 0.8)) - r.speed) * Math.min(1, dt * 3);
+      let steer = (keys.left || tc.left ? 1 : 0) - (keys.right || tc.right ? 1 : 0);
+      if ((window as unknown as { __rideAuto?: boolean }).__rideAuto) {
+        // Piloto automático para las pruebas: va hacia la rampa o el hueco siguiente
+        const j = r.jumps.find((q) => q.z + RAMP_L > r.z && q.z - r.z < 30);
+        const w = r.walls.find((q) => q.z > r.z && q.z - r.z < 25);
+        let tx = 0;
+        if (j) tx = j.x;
+        else if (w && w.segs.length > 1) {
+          const gaps = w.segs.slice(1).map((sg, i) => (w.segs[i][1] + sg[0]) / 2);
+          tx = gaps.reduce((a, b) => (Math.abs(b - r.x) < Math.abs(a - r.x) ? b : a));
+        }
+        steer = Math.abs(tx - r.x) < 0.3 ? 0 : Math.sign(tx - r.x);
+      }
+      r.vx += (steer * 11 - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
+      r.x = Math.max(-BIKE_LIMIT, Math.min(BIKE_LIMIT, r.x + r.vx * dt));
+      const prevZ = r.z;
+      r.z += r.speed * dt;
+
+      // Rampas y vuelo
+      r.onRamp = false;
+      if (!r.air) {
+        for (const j of r.jumps) {
+          if (Math.abs(r.x - j.x) < RAMP_W / 2 && r.z >= j.z && r.z <= j.z + RAMP_L) {
+            r.onRamp = true;
+            r.y = ((r.z - j.z) / RAMP_L) * RAMP_H;
+          } else if (Math.abs(r.x - j.x) < RAMP_W / 2 && prevZ <= j.z + RAMP_L && r.z > j.z + RAMP_L && r.y > RAMP_H * 0.6) {
+            r.air = true;
+            r.vy = LAUNCH;
+            r.y = RAMP_H;
+          }
+        }
+        if (!r.onRamp && !r.air) r.y = 0;
+      }
+      if (r.air) {
+        r.y += r.vy * dt;
+        r.vy -= GRAVITY * dt;
+        if (r.y <= 0) {
+          r.y = 0;
+          r.air = false;
+          r.squash = 1;
+        }
+      }
+      r.squash = Math.max(0, r.squash - dt * 4);
+
+      // Choques (en el aire se pasa por encima de todo)
+      if (!r.air) {
+        for (const j of r.jumps) if (r.z > j.z + GAP_START && r.z < j.z + GAP_END) crash("¡AL AGUA!");
+        for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 && Math.abs(r.x - b.x) < 0.95) crash("¡CATACRAC!");
+        for (const w of r.walls)
+          if (Math.abs(r.z - w.z) < 0.55) for (const [x0, x1] of w.segs) if (r.x > x0 - 0.45 && r.x < x1 + 0.45) crash("¡CATACRAC!");
+        for (const p of r.puddles) if (p.on && p.life > 0.15 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 1.5 * 1.5) crash("¡TE HAS QUEMADO!");
+      }
+
+      // Disparo con autopuntería suave hacia el blanco más cercano por delante
+      if ((keys.shoot || tc.shooting) && t - r.lastShot > 0.16 && rideInfo.phase === "go") {
+        r.lastShot = t;
+        let dx = 0;
+        let dz = 1;
+        let best = 1e9;
+        const consider = (x: number, z: number) => {
+          const ddz = z - r.z;
+          const ddx = x - r.x;
+          if (ddz < 2 || ddz > 34 || Math.abs(ddx) > ddz * 0.8) return;
+          const d = ddz + Math.abs(ddx) * 0.5;
+          if (d < best) {
+            best = d;
+            const l = Math.hypot(ddx, ddz);
+            dx = ddx / l;
+            dz = ddz / l;
+          }
+        };
+        r.punks.forEach((p) => p.alive && consider(p.x, p.z));
+        r.barrels.forEach((b) => b.alive && consider(b.x, b.z));
+        const s = r.shots.find((q) => !q.on);
+        if (s) Object.assign(s, { on: true, x: r.x + 0.25, y: r.y + 1.15, z: r.z + 1.3, dx, dz, life: 1.1 });
+        rideFx.shot++;
+        playHit();
+      }
+
+      // Punkis: se asoman, apuntan y lanzan el cóctel por delante de la moto
+      for (const p of r.punks) {
+        if (!p.alive) {
+          p.dieT += dt;
+          continue;
+        }
+        const ahead = p.z - r.z;
+        if (p.anim > 0) {
+          p.anim -= dt;
+          if (p.anim <= 0) {
+            const m = r.molos.find((q) => !q.on);
+            if (m) {
+              const T = 1.05;
+              const tz = r.z + r.speed * T + (Math.random() - 0.5) * 2;
+              const tx = Math.max(-BIKE_LIMIT, Math.min(BIKE_LIMIT, r.x + r.vx * T * 0.5 + (Math.random() - 0.5) * 2.4));
+              Object.assign(m, { on: true, x0: p.x - p.side * 0.4, z0: p.z, x1: tx, z1: tz, t: 0, T });
+            }
+            p.throws++;
+            p.next = t + 1.3;
+          }
+        } else if (p.throws < 2 && ahead < 30 && ahead > 7 && t > p.next) {
+          p.anim = 0.35;
+        }
+      }
+
+      // Cócteles en vuelo
+      for (const m of r.molos) {
+        if (!m.on) continue;
+        m.t += dt;
+        if (m.t >= m.T) {
+          m.on = false;
+          const pd = r.puddles.find((q) => !q.on) ?? r.puddles[0];
+          Object.assign(pd, { on: true, x: m.x1, z: m.z1, life: 0 });
+          blast(m.x1, 0.3, m.z1, 0.55);
+        }
+      }
+      for (const pd of r.puddles) {
+        if (!pd.on) continue;
+        pd.life += dt;
+        if (pd.life > 3.4 || pd.z < r.z - 14) pd.on = false;
+      }
+
+      // Balas
+      for (const s of r.shots) {
+        if (!s.on) continue;
+        s.life -= dt;
+        s.x += s.dx * 46 * dt;
+        s.z += s.dz * 46 * dt;
+        if (s.life <= 0) {
+          s.on = false;
+          continue;
+        }
+        for (const p of r.punks) {
+          if (p.alive && (s.x - p.x) ** 2 + (s.z - p.z) ** 2 < 1.3 * 1.3) {
+            p.alive = false;
+            s.on = false;
+            st.addScore(200);
+            blast(p.x, 1.2, p.z, 0.5);
+          }
+        }
+        for (const b of r.barrels) {
+          if (s.on && b.alive && (s.x - b.x) ** 2 + (s.z - b.z) ** 2 < 0.8 * 0.8) {
+            b.alive = false;
+            s.on = false;
+            st.addScore(100);
+            blast(b.x, 0.8, b.z, 0.9);
+          }
+        }
+        for (const w of r.walls) if (s.on && Math.abs(s.z - w.z) < 0.5 && w.segs.some(([x0, x1]) => s.x > x0 && s.x < x1)) s.on = false;
+      }
+
+      rideInfo.progress = Math.min(1, r.z / RIDE_LENGTH);
+      if (r.z >= RIDE_LENGTH) finish();
+    }
+
+    // ---- Dibujo ----
+    updatePlayerWorldPosition(r.x, 0.5 + r.y, r.z);
+    if (bike.current) {
+      bike.current.position.set(r.x, r.y, r.z);
+      bike.current.visible = rideInfo.phase !== "crash" || r.crashT < 0.25 || Math.floor(r.crashT * 10) % 2 === 0;
+    }
+    if (tilt.current) {
+      const crashed = rideInfo.phase === "crash";
+      const pitch = r.onRamp ? -Math.atan2(RAMP_H, RAMP_L) : r.air ? Math.max(-0.5, Math.min(0.35, -r.vy * 0.04)) : 0;
+      tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -r.vx * 0.035);
+      tilt.current.scale.set(1 + r.squash * 0.08, 1 - r.squash * 0.12, 1);
+    }
+    wheels.current.forEach((w) => w && (w.rotation.x += (r.speed * dt) / 0.46));
+    if (shadow.current) {
+      shadow.current.position.set(r.x, 0.04, r.z);
+      shadow.current.scale.setScalar(Math.max(0.4, 1 - r.y * 0.12));
+    }
+    r.shots.forEach((s, i) => {
+      const g = shotRefs.current[i];
+      if (!g) return;
+      g.visible = s.on;
+      if (s.on) {
+        g.position.set(s.x, s.y, s.z);
+        g.rotation.y = Math.atan2(s.dx, s.dz);
+      }
+    });
+    r.molos.forEach((m, i) => {
+      const g = moloRefs.current[i];
+      const k = markRefs.current[i];
+      if (g) {
+        g.visible = m.on;
+        if (m.on) {
+          const u = m.t / m.T;
+          g.position.set(m.x0 + (m.x1 - m.x0) * u, 2.0 * (1 - u) + Math.sin(Math.PI * u) * 3.5, m.z0 + (m.z1 - m.z0) * u);
+          g.rotation.set(u * 9, 0, u * 6);
+        }
+      }
+      if (k) {
+        k.visible = m.on;
+        if (m.on) {
+          k.position.set(m.x1, 0, m.z1);
+          k.scale.setScalar(0.8 + 0.25 * Math.sin(t * 14));
+        }
+      }
+    });
+    r.puddles.forEach((p, i) => {
+      const g = puddleRefs.current[i];
+      if (!g) return;
+      g.visible = p.on;
+      if (p.on) {
+        g.position.set(p.x, 0, p.z);
+        const k = p.life < 0.2 ? p.life / 0.2 : p.life > 2.9 ? Math.max(0.01, (3.4 - p.life) / 0.5) : 1;
+        g.scale.setScalar(k);
+      }
+    });
+    r.barrels.forEach((b) => b.ref.current && (b.ref.current.visible = b.alive));
+    for (const p of r.punks) {
+      const pr = p.refs.current;
+      if (!pr.root) continue;
+      if (!p.alive) {
+        pr.root.rotation.x = -Math.min(1.5, p.dieT * 5);
+        pr.root.position.y = Math.min(0, -(p.dieT - 0.6) * 1.5);
+        pr.root.visible = p.dieT < 1.6;
+        continue;
+      }
+      pr.root.rotation.y = Math.atan2(r.x - p.x, r.z - p.z);
+      if (pr.arm) pr.arm.rotation.x = p.anim > 0 ? -2.6 + (0.35 - p.anim) * 6 : -0.4 + Math.sin(t * 6 + p.z) * 0.15;
+      if (pr.bottle) pr.bottle.visible = p.throws < 2 && (p.anim > 0.05 || t > p.next - 0.9);
+    }
+
+    // Cámara: la misma vista del juego, siguiendo a la moto
+    const f = 1 - Math.pow(0.002, dt);
+    camPos.current.lerp(new THREE.Vector3(r.x * 0.55, 15, r.z - 10.5), f);
+    camLook.current.lerp(new THREE.Vector3(r.x * 0.55, 0, r.z + 7), f);
+    camera.position.copy(camPos.current);
+    camera.lookAt(camLook.current);
+  });
+
+  return (
+    <group>
+      <RideWorld from={from} course={course} />
+      <group key={attempt}>
+        {course.map((e, i) => {
+          if (e.kind === "barricade") {
+            const w = run.walls.find((q) => q.z === e.z)!;
+            return (
+              <group key={i} position={[0, 0, e.z]} scale={[1, 1.35, 1.35]}>
+                {w.segs.map(([x0, x1], k) => (
+                  <BarricadeRun key={k} x0={x0} x1={x1} seed={i + k} />
+                ))}
+              </group>
+            );
+          }
+          if (e.kind === "jump")
+            return (
+              <group key={i} position={[e.x, 0, e.z]}>
+                <Ramp w={RAMP_W} l={RAMP_L} h={RAMP_H} />
+              </group>
+            );
+          return null;
+        })}
+        {run.barrels.map((b, i) => (
+          <group key={`b${i}`} ref={(el) => (b.ref.current = el)} position={[b.x, 0, b.z]}>
+            <FireBarrel />
+          </group>
+        ))}
+        {run.punks.map((p, i) => (
+          <group key={`p${i}`} position={[p.x, 0, p.z]} scale={1.4}>
+            <Punk ref={p.refs as React.MutableRefObject<PunkRefs>} variant={i + from} />
+          </group>
+        ))}
+      </group>
+
+      {/* Moto con el soldado */}
+      <group ref={bike}>
+        <group ref={tilt}>
+          <Motorbike ref={wheels} />
+          <group position={[0, RIDER_Y, -0.32]}>
+            <Soldier riding />
+          </group>
+        </group>
+      </group>
+      <mesh ref={shadow} geometry={RG.disc}>
+        <meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} />
+      </mesh>
+
+      {run.shots.map((_, i) => (
+        <group key={i} ref={(el) => (shotRefs.current[i] = el)} visible={false}>
+          <mesh geometry={RG.ball} material={shotGlow} scale={[0.22, 0.22, 0.6]} />
+          <mesh geometry={RG.ball} material={shotCore} scale={[0.09, 0.09, 0.3]} />
+        </group>
+      ))}
+      {run.molos.map((_, i) => (
+        <group key={i}>
+          <group ref={(el) => (moloRefs.current[i] = el)} visible={false} scale={1.6}>
+            <Molotov />
+          </group>
+          <group ref={(el) => (markRefs.current[i] = el)} visible={false}>
+            <TargetMark />
+          </group>
+        </group>
+      ))}
+      {run.puddles.map((_, i) => (
+        <group key={i} ref={(el) => (puddleRefs.current[i] = el)} visible={false}>
+          <FirePuddle />
+        </group>
+      ))}
+      <Blasts blasts={run.blasts} />
+    </group>
+  );
+}
+
+// Explosiones de cómic (reutiliza la de las granadas); solo este trozo se repinta
+function Blasts({ blasts }: { blasts: Blast[] }) {
+  const [, setTick] = useState(0);
+  const was = useRef(false);
+  useFrame((_, d) => {
+    let any = false;
+    for (const b of blasts) {
+      if (!b.on) continue;
+      b.p += Math.min(d, 0.05) * 1.4;
+      if (b.p >= 1) b.on = false;
+      any = true;
+    }
+    if (any || was.current) setTick((n) => n + 1);
+    was.current = any;
+  });
+  return (
+    <>
+      {blasts.map((b, i) =>
+        b.on ? (
+          <group key={i} scale={b.scale}>
+            <GrenadeModel position={{ x: b.x / b.scale, y: b.y / b.scale, z: b.z / b.scale }} exploding explosionProgress={b.p} />
+          </group>
+        ) : null,
+      )}
+    </>
+  );
+}

@@ -126,6 +126,9 @@ interface ArcadeGameState {
   isLevelTransitioning: boolean;
   showArmorUpEffect: boolean;
   armorUpAmount: number;
+  // Minifase en vehículo entre ciudades (null = se juega a pie)
+  ride: { from: number } | null;
+  setRide: (ride: { from: number } | null) => void;
   
   setPhase: (phase: GamePhase) => void;
   setTouchControl: (control: keyof TouchControls, value: boolean) => void;
@@ -198,6 +201,8 @@ export const useArcadeGame = create<ArcadeGameState>()(
     isLevelTransitioning: false,
     showArmorUpEffect: false,
     armorUpAmount: 0,
+    ride: null,
+    setRide: (ride) => set({ ride }),
     
     setPhase: (phase) => set({ phase }),
     
@@ -372,6 +377,7 @@ export const useArcadeGame = create<ArcadeGameState>()(
       isLevelTransitioning: false,
       showArmorUpEffect: false,
       armorUpAmount: 0,
+      ride: null,
     }),
     
     clearBattlefield: () => set({
