@@ -9,6 +9,7 @@ import { CentipedeBody, CrabBody } from "./CreatureBodies";
 import { ScooterRider } from "./ScooterRider";
 import { BoothStand } from "./BoothStand";
 import { cityTheme } from "./cityThemes";
+import { SpawnFx } from "./SpawnFx";
 
 // Función para calcular el color según el porcentaje de vida
 function getHealthColor(healthPercent: number): string {
@@ -256,7 +257,9 @@ export function Enemies() {
             rotation={[dyingRotation, 0, 0]}
           >
             {enemy.type === "politician" && (
-              <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+              <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
+                <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+              </SpawnFx>
             )}
             {enemy.type === "boss" && (
               <BossEnemy bossFaceTexture={bossFaceTexture} enraged={enemy.enraged} enragedProgress={enemy.enragedProgress} enrageMode={enemy.enrageMode} />
