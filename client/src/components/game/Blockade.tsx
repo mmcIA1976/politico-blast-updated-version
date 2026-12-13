@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text, useTexture } from "@react-three/drei";
 import * as THREE from "three";
@@ -23,6 +23,7 @@ const red = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false })
 const ringMat = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 const ringGeo = new THREE.RingGeometry(0.85, 1, 40);
 const START_RADIUS = 2.4;
+const SHOW_DISTANCE = 32; // a qué distancia de la moto empieza a verse el final
 const RIDER_Y = 0.42;
 const GRAVITY = 22;
 const LAUNCH_VY = 11;
@@ -92,13 +93,17 @@ export function Blockade() {
   const tilt = useRef<THREE.Group>(null);
   const wheels = useRef<THREE.Group[]>([]);
   const run = useRef({ on: false, t: 0, z: 0, y: 0, vy: 0, speed: 0, air: false, landed: -1 });
-  const show = hasRide(level) && !ride;
+  // La moto y la barricada no se ven hasta acercarse al final de la ciudad
+  const [near, setNear] = useState(false);
+  const show = hasRide(level) && !ride && near;
   const bz = blockadeZ(level);
   const bike = parkedBike(level);
   const rampStart = bz - LAUNCH_RAMP.back;
   const rampEnd = rampStart + LAUNCH_RAMP.l;
 
   useFrame((s, delta) => {
+    const isNear = hasRide(level) && playerWorldPosition.z > parkedBike(level).z - SHOW_DISTANCE;
+    if (isNear !== near) setNear(isNear);
     if (!show) return;
     const t = s.clock.elapsedTime;
     const dt = Math.min(delta, 0.05);

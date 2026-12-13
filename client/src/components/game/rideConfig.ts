@@ -24,19 +24,15 @@ export const RIDES: Record<number, { vehicle: Vehicle; seed: number }> = {
 
 export const hasRide = (level: number) => !!RIDES[level];
 
-// Largo de cada ciudad a pie: las seis ciudades son un 30 % más largas que antes.
-// Cada una empieza donde siempre; al terminar, la moto te deja en la siguiente.
+// Recorrido a pie de cada ciudad hasta la moto: un 30 % más largo que el nivel original
+// (59). Después quedan BIKE_GAP metros de carrerilla hasta la barricada. Cada ciudad
+// empieza donde siempre; al terminar, la moto te deja en la siguiente.
 export const LONG_LEVEL = Math.round(LEVEL_LENGTH * 1.3);
+export const BIKE_GAP = 24;
 export const levelLength = (level: number) => (hasRide(level) ? LONG_LEVEL : LEVEL_LENGTH);
 export const levelStart = (level: number) => LEVEL_LENGTH * (level - 1);
-export const levelEnd = (level: number) => levelStart(level) + levelLength(level);
-
-// Dónde está el bloqueo al final de la ciudad y dónde se aparca el vehículo
-export const blockadeZ = (level: number) => levelEnd(level) - 3;
-// La moto espera lejos de la barricada, en el centro; delante de la barricada hay una
-// rampa para saltarla por encima al escapar.
-export const BIKE_GAP = 24;
-export const parkedBike = (level: number) => ({ x: 0, z: blockadeZ(level) - BIKE_GAP });
+export const parkedBike = (level: number) => ({ x: 0, z: levelStart(level) + levelLength(level) });
+export const blockadeZ = (level: number) => parkedBike(level).z + BIKE_GAP;
 export const LAUNCH_RAMP = { w: 4.6, l: 3.6, h: 1.4, back: 7.5 }; // back: distancia a la barricada
 
 export function rideNames(from: number) {
