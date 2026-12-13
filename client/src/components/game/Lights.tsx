@@ -3,25 +3,26 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { cityTheme, type CityTheme } from "./cityThemes";
 
 // Luz de atardecer; las sombras acompañan al jugador
-function SunsetLights() {
+function SunsetLights({ theme }: { theme: CityTheme }) {
   const sun = useRef<THREE.DirectionalLight>(null);
   useFrame(() => {
     const light = sun.current;
     if (!light) return;
     const { x, z } = playerWorldPosition;
-    light.position.set(x - 9, 16, z + 2);
+    light.position.set(x - 9, theme.sun.height, z + 2);
     light.target.position.set(x, 0, z + 8);
     light.target.updateMatrixWorld();
   });
   return (
     <>
-      <hemisphereLight args={["#dfe6ff", "#8a5a6a", 1.5]} />
+      <hemisphereLight args={theme.hemi} />
       <directionalLight
         ref={sun}
-        color="#ffd3a1"
-        intensity={2.1}
+        color={theme.sun.color}
+        intensity={theme.sun.intensity}
         castShadow
         shadow-mapSize-width={2048}
         shadow-mapSize-height={2048}
@@ -37,8 +38,9 @@ function SunsetLights() {
 }
 
 export function Lights() {
-  const isFirstLevel = useArcadeGame((s) => s.level === 1);
-  return isFirstLevel ? <SunsetLights /> : <DefaultLights />;
+  const level = useArcadeGame((s) => s.level);
+  const theme = cityTheme(level);
+  return theme ? <SunsetLights theme={theme} /> : <DefaultLights />;
 }
 
 function DefaultLights() {

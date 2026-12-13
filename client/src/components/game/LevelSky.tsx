@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { cityTheme } from "./cityThemes";
 
 const SKY_SEQUENCE = [
   "#f5a26c", // amanecer
@@ -22,7 +23,7 @@ export function LevelSky() {
 
   useEffect(() => {
     const idx = ((level - 1) % SKY_SEQUENCE.length + SKY_SEQUENCE.length) % SKY_SEQUENCE.length;
-    targetColor.current.set(SKY_SEQUENCE[idx]);
+    targetColor.current.set(cityTheme(level)?.sky ?? SKY_SEQUENCE[idx]);
   }, [level]);
 
   useFrame(() => {
@@ -37,7 +38,7 @@ export function LevelSky() {
   return (
     <>
       <color attach="background" args={[attachColor]} />
-      {level !== 1 && BAND_POSITIONS.map((x, idx) => (
+      {!cityTheme(level) && BAND_POSITIONS.map((x, idx) => (
         <mesh key={idx} position={[x, 20, 60]} rotation={[0, x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}> 
           <planeGeometry args={BAND_SIZE} />
           <meshStandardMaterial

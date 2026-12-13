@@ -4,9 +4,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
+import type { CityTheme } from "./cityThemes";
 
 const SEG = 30; // largo de cada tramo de calle
-const HAZE = "#f4b183";
 
 type V3 = [number, number, number];
 
@@ -66,16 +66,16 @@ function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-function makeSegment(seed: number) {
+function makeSegment(seed: number, t: CityTheme) {
   const rnd = seeded(seed);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const b = builder();
   const mid = SEG / 2;
 
   // Calzada, aceras y bordillos
-  b.box([25.8, 0.1, SEG], [0, -0.07, mid], "#565a72");
+  b.box([25.8, 0.1, SEG], [0, -0.07, mid], t.road);
   for (const s of [-1, 1]) {
-    b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], "#cbb29a");
+    b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], t.sidewalk);
     b.box([0.35, 0.14, SEG], [s * 13.05, -0.02, mid], "#f2e6d0");
     b.box([0.18, 0.02, SEG], [s * 10.6, -0.01, mid], "#f7f0df");
     for (let z = 2; z < SEG; z += 3) b.box([6.6, 0.01, 0.07], [s * 16.6, 0.005, z], "#a8917f");
@@ -89,8 +89,8 @@ function makeSegment(seed: number) {
   b.box([1.4, 0.02, 1.4], [pick([-8, -3, 3, 8]), 0, 18 + rnd() * 8], "#3b3e52", 0);
 
   // Edificios a ambos lados
-  const walls = ["#d9644a", "#e8a23d", "#4f8f8b", "#c9c0a8", "#8a5a83", "#b8483e", "#5c78a8"];
-  const awnings = ["#c4362f", "#2f7a55", "#2d5c9e", "#e0a021"];
+  const walls = t.walls;
+  const awnings = t.awnings;
   for (const s of [-1, 1]) {
     let z = 0;
     while (z < SEG - 2) {
@@ -107,7 +107,7 @@ function makeSegment(seed: number) {
       // Ventanas y balcones
       for (let y = 3.6; y < h - 0.8; y += 2) {
         for (let wz = z + 1.3; wz < z + len - 0.9; wz += 1.9) {
-          b.box([0.1, 1.15, 0.95], [front - s * 0.05, y, wz], rnd() < 0.28 ? "#ffe08a" : "#3a4a6b", 0.07);
+          b.box([0.1, 1.15, 0.95], [front - s * 0.05, y, wz], rnd() < t.litWindows ? "#ffe08a" : "#3a4a6b", 0.07);
           b.box([0.45, 0.12, 1.25], [front - s * 0.22, y - 0.68, wz], "#f2e6d0");
         }
       }
@@ -121,20 +121,28 @@ function makeSegment(seed: number) {
       const tz = base + (rnd() - 0.5) * 1.2;
       const tx = s * 14.1;
       const size = 0.85 + rnd() * 0.3;
-      const greens = ["#4f9a4a", "#5aa84f", "#478f45"];
+      const greens = t.greens;
       b.box([1.3, 0.03, 1.3], [tx, 0.01, tz], "#7a5f4a");
       b.shape(trunkGeo, [tx, 0.8 * size, tz], [size, size, size], "#6b4430", 0.05);
       b.shape(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size], pick(greens), 0.07);
       b.shape(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size], "#66b355", 0.07);
       b.shape(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size], "#72c25e", 0.07);
+      // Naranjos: naranjas asomando entre las hojas
+      if (t.oranges) {
+        for (let k = 0; k < 7; k++) {
+          const a = rnd() * Math.PI * 2;
+          const y = (1.9 + rnd() * 0.9) * size;
+          b.shape(leafGeo, [tx + Math.cos(a) * 0.95 * size, y, tz + Math.sin(a) * 0.95 * size], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
+        }
+      }
     }
   }
   return b.build();
 }
 
-export function CityLevel1() {
+export function CityLevel1({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
-  const segments = useMemo(() => [11, 24, 37, 52].map(makeSegment), []);
+  const segments = useMemo(() => [11, 24, 37, 52].map((seed) => makeSegment(seed, theme)), [theme]);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const refs = useRef<(THREE.Group | null)[]>([]);
@@ -159,7 +167,7 @@ export function CityLevel1() {
 
   return (
     <>
-      <fog attach="fog" args={[HAZE, 38, 95]} />
+      <fog attach="fog" args={[theme.sky, theme.fog[0], theme.fog[1]]} />
       {segments.map((g, i) => (
         <group key={i} ref={(el) => (refs.current[i] = el)}>
           <mesh geometry={g.fill} material={fillMat} receiveShadow />

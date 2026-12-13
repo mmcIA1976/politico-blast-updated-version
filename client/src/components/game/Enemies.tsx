@@ -5,6 +5,7 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { OctopusBody } from "./OctopusBody";
 import { ScooterRider } from "./ScooterRider";
+import { cityTheme } from "./cityThemes";
 
 // Función para calcular el color según el porcentaje de vida
 function getHealthColor(healthPercent: number): string {
@@ -29,7 +30,7 @@ function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, 
         <circleGeometry args={[1.0, 32]} />
         <meshStandardMaterial map={level >= 4 && level <= 6 ? faceTexture2 : faceTexture} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
       </mesh>
-      {level === 1 && (
+      {!!cityTheme(level) && (
         <mesh position={[0, 1.4, -0.48]} rotation={[0, Math.PI, 0]}>
           <circleGeometry args={[1.1, 32]} />
           <meshBasicMaterial color="#140d12" />
