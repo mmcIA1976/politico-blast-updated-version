@@ -34,16 +34,4 @@ export function ComicBench({ position }: { position: Pos }) {
   );
 }
 
-export function ComicCar({ position, color }: { position: Pos; color: string }) {
-  const paint = color === "#000000" ? "#3a3a48" : color;
-  return (
-    <group position={position}>
-      <Box size={[1.5, 0.5, 2.8]} at={[0, 0.45, 0]} color={paint} />
-      <Box size={[1.3, 0.5, 1.4]} at={[0, 0.95, -0.2]} color="#a9dcf5" />
-      <Box size={[1.34, 0.12, 1.1]} at={[0, 1.25, -0.2]} color={paint} />
-      {[-0.75, 0.75].map((x) => [-0.9, 0.9].map((z) => <Box key={`${x}${z}`} size={[0.22, 0.5, 0.55]} at={[x, 0.25, z]} color="#1d1a22" />))}
-      <Box size={[0.35, 0.16, 0.06]} at={[-0.45, 0.5, 1.42]} color="#fff3b0" glow />
-      <Box size={[0.35, 0.16, 0.06]} at={[0.45, 0.5, 1.42]} color="#fff3b0" glow />
-    </group>
-  );
-}
+export { ComicCar } from "./ComicCar";
