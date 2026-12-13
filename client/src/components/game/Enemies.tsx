@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
 import { OctopusBody } from "./OctopusBody";
+import { ScooterRider } from "./ScooterRider";
 
 // Función para calcular el color según el porcentaje de vida
 function getHealthColor(healthPercent: number): string {
@@ -314,67 +315,8 @@ function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }
 }
 
 function ScooterEnemy({ health, maxHealth }: { health: number; maxHealth: number }) {
-  const healthPercent = health / maxHealth;
-  const hitColor = getHealthColor(healthPercent);
-  const showHitEffect = health < maxHealth;
-  const emissiveIntensity = showHitEffect ? 0.6 : 0;
-  
-  return (
-    <group>
-      <mesh position={[0, 0.15, 0]}>
-        <boxGeometry args={[0.6, 0.1, 2.0]} />
-        <meshStandardMaterial color="#cc0000" emissive={showHitEffect ? hitColor : "#000000"} emissiveIntensity={emissiveIntensity} />
-      </mesh>
-      <mesh position={[0, 0.25, 0]}>
-        <boxGeometry args={[0.5, 0.08, 1.8]} />
-        <meshStandardMaterial color="#ffffff" />
-      </mesh>
-      <mesh position={[0, 0.1, 0.9]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.18, 0.18, 0.08, 16]} />
-        <meshStandardMaterial color="#333333" />
-      </mesh>
-      <mesh position={[0, 0.1, -0.9]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.18, 0.18, 0.08, 16]} />
-        <meshStandardMaterial color="#333333" />
-      </mesh>
-      <mesh position={[0, 0.6, 0.7]} rotation={[-0.2, 0, 0]}>
-        <boxGeometry args={[0.08, 0.7, 0.08]} />
-        <meshStandardMaterial color="#aaaaaa" />
-      </mesh>
-      <mesh position={[0, 0.95, 0.85]}>
-        <boxGeometry args={[0.5, 0.06, 0.06]} />
-        <meshStandardMaterial color="#666666" />
-      </mesh>
-      <mesh position={[0, 0.7, -0.2]}>
-        <boxGeometry args={[0.5, 0.8, 0.4]} />
-        <meshStandardMaterial color="#8B4513" emissive={showHitEffect ? hitColor : "#000000"} emissiveIntensity={emissiveIntensity} />
-      </mesh>
-      <mesh position={[0, 1.3, -0.2]}>
-        <sphereGeometry args={[0.3, 10, 10]} />
-        <meshStandardMaterial color="#8B4513" emissive={showHitEffect ? hitColor : "#000000"} emissiveIntensity={emissiveIntensity} />
-      </mesh>
-      <mesh position={[0, 1.35, -0.35]}>
-        <sphereGeometry args={[0.12, 8, 8]} />
-        <meshStandardMaterial color="#222222" />
-      </mesh>
-      <mesh position={[-0.35, 0.85, 0.1]} rotation={[0.5, 0, -0.3]}>
-        <boxGeometry args={[0.15, 0.5, 0.15]} />
-        <meshStandardMaterial color="#8B4513" />
-      </mesh>
-      <mesh position={[0.35, 0.85, 0.1]} rotation={[0.5, 0, 0.3]}>
-        <boxGeometry args={[0.15, 0.5, 0.15]} />
-        <meshStandardMaterial color="#8B4513" />
-      </mesh>
-      <mesh position={[-0.15, 0.35, -0.2]}>
-        <boxGeometry args={[0.15, 0.5, 0.15]} />
-        <meshStandardMaterial color="#8B4513" />
-      </mesh>
-      <mesh position={[0.15, 0.35, -0.2]}>
-        <boxGeometry args={[0.15, 0.5, 0.15]} />
-        <meshStandardMaterial color="#8B4513" />
-      </mesh>
-    </group>
-  );
+  const hitColor = getHealthColor(health / maxHealth);
+  return <ScooterRider hitColor={hitColor} hit={health < maxHealth} />;
 }
 
 export function Enemies() {
