@@ -149,6 +149,8 @@ export function HUD() {
                 <div><span style={{ color: "#ffdd00" }}>WASD / Flechas</span> - Mover</div>
                 <div><span style={{ color: "#ff4444" }}>Espacio</span> - Disparar</div>
                 <div><span style={{ color: "#44cc44" }}>G</span> - Lanzar granada</div>
+                <div><span style={{ color: "#7ad0f0" }}>Esc</span> - Pausa</div>
+                <div style={{ marginTop: 6 }}><span style={{ color: "#7ad0f0" }}>🎮 Mando</span> - Stick o cruceta mover · A/RT disparar · B granada · Start pausa</div>
               </div>
             )}
           </div>

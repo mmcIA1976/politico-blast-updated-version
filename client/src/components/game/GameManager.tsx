@@ -265,8 +265,12 @@ export function GameManager() {
   const enemyPhraseTimer = useRef(0);
   
   // Resetear contadores cuando el juego se reinicia
+  const prevPhase = useRef(phase);
   useEffect(() => {
-    if (phase === "playing" && level === 1) {
+    // (al volver de la pausa no se reinicia nada)
+    const fromPause = prevPhase.current === "paused";
+    prevPhase.current = phase;
+    if (phase === "playing" && level === 1 && !fromPause) {
       levelEnemiesSpawned.current = 0;
       scooterSpawnedForLevel.current = 0;
       boothSpawnedLevels.current = {};

@@ -27,6 +27,7 @@ import { SpeechManager } from "./SpeechManager";
 import { Blockade } from "./Blockade";
 import { Traffic } from "./Traffic";
 import { CityToldos } from "./CityToldos";
+import { GamepadControls } from "./GamepadControls";
 import { RideStage } from "./RideStage";
 import { RideHUD } from "./RideHUD";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -131,6 +132,7 @@ export function Game() {
         <BossHealthBar />
         <LevelTransition />
         <RideHUD />
+        <GamepadControls />
         <StartTitle />
         <MobileControls />
         <DebugControls />
