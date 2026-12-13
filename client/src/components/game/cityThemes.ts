@@ -12,6 +12,7 @@ export type CityTheme = {
   sun: { color: string; intensity: number; height: number };
   greens: string[];
   oranges?: boolean; // naranjos de Sevilla
+  monument?: { kind: "sagrada" | "giralda"; side: -1 | 1 };
 };
 
 export const CITY_THEMES: Record<number, CityTheme> = {
@@ -40,6 +41,7 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     hemi: ["#9a95e8", "#4a2f52", 1.15],
     sun: { color: "#ff9a6a", intensity: 1.5, height: 9 },
     greens: ["#3f8a52", "#4a9a5c", "#367a48"],
+    monument: { kind: "sagrada", side: -1 },
   },
   5: {
     name: "Sevilla",
@@ -54,9 +56,19 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     sun: { color: "#fff2d0", intensity: 2.3, height: 20 },
     greens: ["#2f7a3a", "#3a8a44", "#2a6e35"],
     oranges: true,
+    monument: { kind: "giralda", side: 1 },
   },
 };
 
 export function cityTheme(level: number): CityTheme | undefined {
   return CITY_THEMES[level];
+}
+
+// Plaza-rotonda con el monumento: centro en la calle, a unos 25 m del inicio del nivel
+export const MONUMENT_SEG = 30;
+export const MONUMENT_RADIUS = 9.2;
+export function monumentZone(level: number): { x: number; z: number; r: number } | null {
+  if (!CITY_THEMES[level]?.monument) return null;
+  const index = Math.floor((59 * (level - 1) + 25) / MONUMENT_SEG);
+  return { x: 0, z: index * MONUMENT_SEG + MONUMENT_SEG / 2, r: MONUMENT_RADIUS };
 }

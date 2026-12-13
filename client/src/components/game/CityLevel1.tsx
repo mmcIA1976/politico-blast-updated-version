@@ -4,7 +4,9 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
-import type { CityTheme } from "./cityThemes";
+import { MONUMENT_RADIUS, monumentZone, type CityTheme } from "./cityThemes";
+import { giralda, sagradaFamilia, scaled } from "./monuments";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 const SEG = 30; // largo de cada tramo de calle
 
@@ -61,12 +63,13 @@ function builder() {
 
 const trunkGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
 const leafGeo = new THREE.IcosahedronGeometry(1, 1);
+const disc = new THREE.CylinderGeometry(1, 1, 1, 40);
 
 function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 }
 
-function makeSegment(seed: number, t: CityTheme) {
+function makeSegment(seed: number, t: CityTheme, plaza = false) {
   const rnd = seeded(seed);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const b = builder();
@@ -85,7 +88,23 @@ function makeSegment(seed: number, t: CityTheme) {
   for (const x of [-5.3, 5.3]) for (let z = 1; z < SEG; z += 5) b.box([0.22, 0.02, 2.4], [x, -0.01, z], "#f7f0df");
   for (const x of [-0.22, 0.22]) b.box([0.18, 0.02, SEG], [x, -0.01, mid], "#ffc93c");
   // Paso de cebra y alcantarilla
-  if (seed % 2 === 0) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
+  if (seed % 2 === 0 && !plaza) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
+
+  // Plaza-rotonda en mitad de la calle con el monumento de la ciudad
+  if (plaza) {
+    const r = MONUMENT_RADIUS;
+    b.shape(disc, [0, 0.11, mid], [r, 0.22, r], "#f2e6d0", 0.03);
+    b.shape(disc, [0, 0.14, mid], [r - 0.4, 0.26, r - 0.4], "#5aa84f");
+    b.shape(disc, [0, 0.16, mid], [r - 2.2, 0.3, r - 2.2], "#e9dcc4", 0.02);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      b.shape(leafGeo, [Math.cos(a) * (r - 1.3), 0.45, mid + Math.sin(a) * (r - 1.3)], [0.32, 0.3, 0.32], i % 2 ? "#ff5a8a" : "#ffd34d", 0.03);
+    }
+    // Monumento con proporciones de cómic: ancho y bajito para que la cámara lo vea entero
+    const mb = scaled(b, 0, mid, 0.5, 0.3, 0.3);
+    if (t.monument?.kind === "sagrada") sagradaFamilia(mb, 0, mid);
+    else if (t.monument?.kind === "giralda") giralda(mb, 1.5, mid + 3);
+  }
   b.box([1.4, 0.02, 1.4], [pick([-8, -3, 3, 8]), 0, 18 + rnd() * 8], "#3b3e52", 0);
 
   // Edificios a ambos lados
@@ -143,6 +162,13 @@ function makeSegment(seed: number, t: CityTheme) {
 export function CityLevel1({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
   const segments = useMemo(() => [11, 24, 37, 52].map((seed) => makeSegment(seed, theme)), [theme]);
+  // Tramo de la plaza con el monumento: a unos 25 metros del inicio del nivel
+  const level = useArcadeGame((s) => s.level);
+  const plaza = useMemo(() => (theme.monument ? makeSegment(66, theme, true) : null), [theme]);
+  const zone = monumentZone(level);
+  const plazaIndex = zone ? Math.floor(zone.z / SEG) : -999;
+  const fills = useRef<(THREE.Mesh | null)[]>([]);
+  const inks = useRef<(THREE.Mesh | null)[]>([]);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const refs = useRef<(THREE.Group | null)[]>([]);
@@ -162,6 +188,11 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     for (let k = first; k < first + 4; k++) {
       const i = ((k % 4) + 4) % 4;
       refs.current[i]?.position.set(0, 0, k * SEG);
+      const g = plaza && k === plazaIndex ? plaza : segments[i];
+      const f = fills.current[i];
+      const n = inks.current[i];
+      if (f && f.geometry !== g.fill) f.geometry = g.fill;
+      if (n && n.geometry !== g.ink) n.geometry = g.ink;
     }
   });
 
@@ -170,8 +201,8 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
       <fog attach="fog" args={[theme.sky, theme.fog[0], theme.fog[1]]} />
       {segments.map((g, i) => (
         <group key={i} ref={(el) => (refs.current[i] = el)}>
-          <mesh geometry={g.fill} material={fillMat} receiveShadow />
-          <mesh geometry={g.ink} material={inkMat} />
+          <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
+          <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />
         </group>
       ))}
     </>

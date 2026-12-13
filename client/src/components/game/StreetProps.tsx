@@ -2,7 +2,7 @@ import React, { useMemo, useEffect } from "react";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
 import * as THREE from "three";
 import { ComicLamp, ComicBench, ComicCar } from "./ComicProps";
-import { cityTheme } from "./cityThemes";
+import { cityTheme, monumentZone } from "./cityThemes";
 
 function StreetLamp({ position }: { position: [number, number, number] }) {
   return (
@@ -613,8 +613,11 @@ export function StreetProps() {
       };
     });
     
+    // La plaza del monumento también es un obstáculo (hay que rodearla)
+    const zone = monumentZone(level);
+    if (zone) obstacles.push({ position: { x: zone.x, y: 0, z: zone.z }, size: { x: 12.4, y: 5, z: 12.4 } });
     setObstacles(obstacles);
-  }, [props, setObstacles]);
+  }, [props, setObstacles, level]);
   
   if (level < 1 || level > 14) return null;
   const isCity = !!cityTheme(level);

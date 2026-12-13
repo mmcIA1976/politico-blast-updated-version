@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
 import * as THREE from "three";
+import { monumentZone } from "./cityThemes";
 import { useArcadeGame, type Vec3, type Enemy, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { getNextLevel } from "./systems/progressionSystem";
@@ -858,6 +859,7 @@ export function GameManager() {
       });
     }
     
+    const monument = monumentZone(level);
     mutateEnemies((currentEnemies) => {
       let enemies = enemiesToSpawn.length > 0 ? [...currentEnemies, ...enemiesToSpawn] : currentEnemies;
       const enemiesToRemove: string[] = [];
@@ -1182,6 +1184,17 @@ export function GameManager() {
         
         const newShootTimer = Math.max(0, enemy.shootTimer - delta);
         
+        // Los enemigos rodean la plaza del monumento en lugar de atravesarlo
+        if (monument && enemy.type !== "boss" && enemy.type !== "toucan") {
+          const mdx = newX - monument.x;
+          const mdz = newZ - monument.z;
+          const md = Math.hypot(mdx, mdz);
+          if (md < monument.r) {
+            const k = monument.r / (md || 1);
+            newX = monument.x + (md ? mdx * k : monument.r);
+            newZ = monument.z + (md ? mdz * k : 0);
+          }
+        }
         const isAheadOfPlayer = newZ > playerPosition.z - 3;
         
         if (newShootTimer <= 0 && isAheadOfPlayer) {
