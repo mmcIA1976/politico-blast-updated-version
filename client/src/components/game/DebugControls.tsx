@@ -46,6 +46,7 @@ export function DebugControls() {
 
     window.addEventListener("keydown", handleKeyDown);
     // Solo para pruebas automáticas: colocar al jugador en un punto de la calle
+    (window as unknown as { __st?: unknown }).__st = useArcadeGame;
     (window as unknown as { __tp?: (x: number, z: number) => void }).__tp = (x, z) => {
       const st = useArcadeGame.getState();
       st.setScrollPosition(z);

@@ -2,7 +2,7 @@ import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
 import * as THREE from "three";
-import { monumentZone } from "./cityThemes";
+import { cityTheme, monumentZone } from "./cityThemes";
 import { useArcadeGame, type Vec3, type Enemy, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { getNextLevel } from "./systems/progressionSystem";
@@ -658,21 +658,37 @@ export function GameManager() {
     const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth").length;
     
     // Límite de 4 enemigos en pantalla (excepto bosses)
-    if (level >= 3 && level % 3 === 0 && !boothSpawnedLevels.current[level] && currentEnemyCount < 4) {
+    // Caseta de armadura: aparece a mitad del nivel, en el centro de la calzada (o del paseo),
+    // delante del jugador y sin nada encima que la tape
+    const boothMid = getLevelRangeStart(level) + levelLengthOf(level) * 0.45;
+    if (level >= 3 && level % 3 === 0 && !boothSpawnedLevels.current[level] && playerPosition.z > boothMid) {
       boothSpawnedLevels.current[level] = true;
       boothActive.current = true;
       bulletCounter++;
+      let bz = playerPosition.z + 16;
+      let bx = 0;
+      // En los parques hay fuentes en el centro del paseo cada 58 m (desde z = 80): la caseta
+      // va antes de la siguiente fuente si cabe; si la fuente está justo delante, va pasada
+      // la fuente y desplazada a un lado para que no quede detrás de ella
+      if (cityTheme(level)?.park) {
+        const next = 80 + Math.ceil((playerPosition.z - 80) / 58) * 58;
+        if (next - 7 >= playerPosition.z + 12) bz = Math.min(bz, next - 7);
+        else {
+          bz = next + 10;
+          bx = 6;
+        }
+      }
       enemiesToSpawn.push(
         spawnEnemyFromSeed({
           id: `booth-${level}-${bulletCounter}`,
-          position: { x: level % 2 === 0 ? -18 : 18, y: 0.5, z: playerPosition.z + 18 },
+          position: { x: bx, y: 0.5, z: bz },
           health: 4,
           maxHealth: 4,
           type: "booth",
           shootTimer: 5,
           movePattern: "straight",
           spawnTime: currentTime,
-          initialX: level % 2 === 0 ? -18 : 18,
+          initialX: bx,
         })
       );
     }
