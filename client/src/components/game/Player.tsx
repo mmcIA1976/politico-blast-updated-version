@@ -256,7 +256,7 @@ export function Player() {
     const playerScale = (level === 7 || level === 14) ? 1.4 : 1;
     meshRef.current.scale.set(playerScale, playerScale, playerScale);
     
-    const baseSpeed = 7;
+    const baseSpeed = 8.6; // algo más ágil (antes 7)
     const speedMultiplier = hasActivePowerUp("speedBoost") ? 1.4 : 1;
     const speed = baseSpeed * speedMultiplier;
     

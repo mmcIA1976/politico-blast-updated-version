@@ -138,7 +138,7 @@ function puddleColors() {
   return t;
 }
 
-const RIPPLES = 36;
+const RIPPLES = 18;
 const rippleGeo = new THREE.RingGeometry(0.82, 1, 24).rotateX(-Math.PI / 2);
 
 export function WetStreet({ quality = "high" }: { quality?: "high" | "low" }) {
@@ -151,7 +151,7 @@ export function WetStreet({ quality = "high" }: { quality?: "high" | "low" }) {
   const ripples = useRef<THREE.InstancedMesh>(null);
   const rip = useMemo(() => Array.from({ length: RIPPLES }, () => ({ x: 0, z: 0, age: 9, life: 0.9 })), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
-  const rippleMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#d8e6f2", transparent: true, opacity: 0.55, depthWrite: false }), []);
+  const rippleMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#d8e6f2", transparent: true, opacity: 0.3, depthWrite: false }), []);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);

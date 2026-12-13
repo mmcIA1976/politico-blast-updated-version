@@ -134,7 +134,7 @@ export function Soldier({ riding = false }: { riding?: boolean } = {}) {
 
     // Al retroceder, la carrera se reproduce hacia atrás para que no "patine"
     const run = current.current && actions[current.current];
-    if (run) run.timeScale = moving && dz < -Math.abs(dx) * 0.5 ? -1 : 1;
+    if (run) run.timeScale = (moving && dz < -Math.abs(dx) * 0.5 ? -1 : 1) * 1.2; // zancada acorde a la nueva velocidad
 
     // Mira siempre al frente (las balas salen hacia delante); al ir de lado gira un poco
     const side = moving ? Math.sign(dx) * (Math.abs(dx) > Math.abs(dz) * 0.3 ? 1 : 0) : 0;

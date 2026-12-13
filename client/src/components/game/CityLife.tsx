@@ -72,8 +72,8 @@ function Pilgrim({ w, refs, i }: { w: Walker; refs: React.MutableRefObject<(THRE
   );
 }
 
-const RAIN = 900;
-const SPLASHES = 160;
+const RAIN = 520;
+const SPLASHES = 70;
 
 export function CityLife() {
   const level = useArcadeGame((s) => s.level);
@@ -371,7 +371,7 @@ function SantiagoLife() {
         d[2] -= dt * 1.8;
         if (d[1] < 0) {
           // Al tocar el suelo deja una salpicadura (solo las que caen cerca de la cámara)
-          if (Math.abs(d[2] - 6) < 22 && i % 2 === 0) {
+          if (Math.abs(d[2] - 6) < 22 && i % 4 === 0) {
             const sp = splashes[nextSplash.current++ % SPLASHES];
             sp.x = cx + d[0];
             sp.z = pz + d[2];
@@ -424,11 +424,11 @@ function SantiagoLife() {
       ))}
       <instancedMesh ref={rain} args={[undefined as any, undefined as any, RAIN]} frustumCulled={false}>
         <boxGeometry args={[0.02, 0.7, 0.02]} />
-        <meshBasicMaterial color="#dce8f4" transparent opacity={0.5} depthWrite={false} />
+        <meshBasicMaterial color="#dce8f4" transparent opacity={0.26} depthWrite={false} />
       </instancedMesh>
       <instancedMesh ref={splash} args={[undefined as any, undefined as any, SPLASHES]} frustumCulled={false}>
         <cylinderGeometry args={[1, 0.6, 1, 8, 1, true]} />
-        <meshBasicMaterial color="#e6f0fa" transparent opacity={0.55} depthWrite={false} side={THREE.DoubleSide} />
+        <meshBasicMaterial color="#e6f0fa" transparent opacity={0.28} depthWrite={false} side={THREE.DoubleSide} />
       </instancedMesh>
     </>
   );
