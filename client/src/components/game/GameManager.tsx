@@ -165,6 +165,35 @@ const getMaxEnemiesForLevel = (level: number): number => {
   return reduced;
 };
 
+// Busca en la acera un sitio despejado para la caseta: lejos de las farolas (cada 20 m),
+// justo delante de un árbol del bordillo (z = 5, 15 y 25 de cada tramo de 30 m) para que
+// ninguno la tape desde la cámara, lejos de las terrazas
+// (cada 34 m, alternando lado), de las paradas de autobús y quioscos (z ≈ 20-26 del tramo)
+// y de la plaza lateral del monumento
+const BOOTH_X = 16.6;
+function boothSidewalkSpot(level: number, from: number): { x: number; z: number } {
+  const zone = monumentZone(level);
+  const near = (v: number, c: number, r: number) => Math.abs(v - c) < r;
+  for (let d = 0; d < 40; d += 0.5) {
+    const z = from + d;
+    const m20 = ((z % 20) + 20) % 20;
+    if (m20 < 2.6 || m20 > 17.4) continue;
+    const m30 = ((z % 30) + 30) % 30;
+    // Justo antes de un árbol (el árbol queda detrás de la caseta y no la tapa)
+    const beforeTree = [5, 15, 25, 35].some((t) => m30 > t - 4.4 && m30 < t - 1.8);
+    if (!beforeTree || (m30 > 18.5 && m30 < 27)) continue;
+    for (const side of [1, -1]) {
+      const k = Math.round((z + 2) / 34);
+      const tz = -2 + k * 34;
+      const tSide = k % 2 ? -1 : 1;
+      if (tSide === side && near(z, tz, 4.2)) continue;
+      if (zone && zone.x !== 0 && Math.sign(zone.x) === side && near(z, zone.z, 14)) continue;
+      return { x: side * BOOTH_X, z };
+    }
+  }
+  return { x: BOOTH_X, z: from };
+}
+
 export function GameManager() {
   const {
     phase,
@@ -667,16 +696,20 @@ export function GameManager() {
       bulletCounter++;
       let bz = playerPosition.z + 16;
       let bx = 0;
-      // En los parques hay fuentes en el centro del paseo cada 58 m (desde z = 80): la caseta
-      // va antes de la siguiente fuente si cabe; si la fuente está justo delante, va pasada
-      // la fuente y desplazada a un lado para que no quede detrás de ella
       if (cityTheme(level)?.park) {
+        // Parque: en el paseo, antes de la siguiente fuente si cabe; si la fuente está justo
+        // delante, pasada la fuente y a un lado para que no quede detrás de ella
         const next = 80 + Math.ceil((playerPosition.z - 80) / 58) * 58;
         if (next - 7 >= playerPosition.z + 12) bz = Math.min(bz, next - 7);
         else {
           bz = next + 10;
           bx = 6;
         }
+      } else {
+        // Ciudad: en la acera, en un hueco libre de farolas, árboles, terrazas, paradas y quioscos
+        const spot = boothSidewalkSpot(level, playerPosition.z + 14);
+        bx = spot.x;
+        bz = spot.z;
       }
       enemiesToSpawn.push(
         spawnEnemyFromSeed({
