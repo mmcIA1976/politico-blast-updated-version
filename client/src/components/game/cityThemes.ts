@@ -14,9 +14,9 @@ export type CityTheme = {
   oranges?: boolean; // naranjos de Sevilla
   monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
   // Niveles de parque: paseo de arena entre jardines
-  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean };
+  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean };
   bullring?: boolean; // nivel del jefe: plaza de toros
-  style?: "default" | "galicia" | "eixample" | "andalucia";
+  style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid";
   trim?: string; // cornisas y marcos de ventana
   shutters?: string; // contraventanas
   plaza?: string; // color del pavimento de la plaza
@@ -85,7 +85,8 @@ Object.assign(CITY_THEMES, {
     fog: [42, 100],
     road: "#e6cf9a",
     sidewalk: "#e6cf9a",
-    walls: ["#e8a23d", "#d9644a", "#f2d7a0", "#c9c0a8", "#b8483e", "#e9d3b0"],
+    walls: ["#b5532f", "#c8603a", "#e8d3b0", "#d9a86c", "#a84a30", "#f2e2c4"],
+    style: "madrid",
     awnings: ["#c4362f", "#2f7a55", "#2d5c9e", "#e0a021"],
     litWindows: 0.12,
     hemi: ["#ffffff", "#7a8a5a", 1.6],
@@ -93,7 +94,7 @@ Object.assign(CITY_THEMES, {
     greens: ["#3f8f3f", "#4f9a4a", "#5aa84f"],
     trim: "#f2e6d0",
     monument: { kind: "alcala", side: 1, layout: "roundabout" },
-    park: { path: "#e6cf9a", lawn: "#6cbf4a", lawnDark: "#5aa840", flowers: ["#ff4d6d", "#ffd34d", "#ffffff", "#b44dff"] },
+    park: { path: "#e6cf9a", lawn: "#6cbf4a", lawnDark: "#5aa840", flowers: ["#ff4d6d", "#ffd34d", "#ffffff", "#b44dff"], lake: -1, alameda: true, life: true },
   },
   4: {
     name: "Valencia",
@@ -161,4 +162,12 @@ export function monumentZone(level: number): { x: number; z: number; r: number }
   const z = index * MONUMENT_SEG + MONUMENT_SEG / 2;
   // En rotonda va en el centro de la calle; en plaza lateral, junto a la acera de su lado
   return m.layout === "roundabout" ? { x: 0, z, r: MONUMENT_RADIUS } : { x: m.side * SIDE_MONUMENT_X, z, r: 6.5 };
+}
+
+// Estanque grande (Retiro): el tramo siguiente al del monumento, en un lado del paseo
+export function lakeZone(level: number): { x: number; z: number; side: -1 | 1 } | null {
+  const side = CITY_THEMES[level]?.park?.lake;
+  const m = monumentZone(level);
+  if (!side || !m) return null;
+  return { x: side * 27, z: m.z + MONUMENT_SEG, side };
 }

@@ -58,7 +58,7 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
       b.box([0.08, wh + 0.25, 1.15], [out(0.02), y, wz], trim, 0.05);
       b.box([0.1, wh, 0.85], [out(0.05), y, wz], lit ? "#ffe08a" : "#3a4a6b", 0);
       if (t.shutters) for (const d of [-0.68, 0.68]) b.box([0.1, wh, 0.36], [out(0.05), y, wz + d], t.shutters, 0.03);
-      if (style === "eixample" || (style !== "andalucia" && rnd() < 0.45)) {
+      if (style === "eixample" || style === "madrid" || (style !== "andalucia" && rnd() < 0.45)) {
         // Balcón con barandilla de hierro
         b.box([0.55, 0.12, 1.4], [out(0.27), y - wh / 2 - 0.05, wz], trim, 0.04);
         b.box([0.05, 0.5, 1.4], [out(0.53), y - wh / 2 + 0.2, wz], IRON, 0);
@@ -78,6 +78,15 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
   if (style === "andalucia") {
     b.box([0.3, 0.6, L], [out(-0.15), h + 0.68, zc], wall, 0.05);
     for (let pz = z0 + 0.8; pz < z0 + len - 0.5; pz += 1.6) b.box([0.4, 0.4, 0.4], [out(-0.7), h + 0.6, pz], "#3a8a44", 0.03);
+  } else if (style === "madrid") {
+    // Mansarda de pizarra con buhardillas
+    b.box([depth - 0.6, 0.7, L], [cx + s * 0.3, h + 0.73, zc], "#4a4f5c", 0.06);
+    b.box([depth - 2, 0.8, L - 0.4], [cx + s * 0.9, h + 1.45, zc], "#3e434f", 0.05);
+    for (let dz = z0 + 1.3; dz < z0 + len - 1; dz += 2.4) {
+      b.box([0.9, 1.0, 1.0], [out(-0.7), h + 1.1, dz], trim, 0.04);
+      b.box([0.12, 0.6, 0.6], [out(-0.24), h + 1.05, dz], rnd() < t.litWindows ? "#ffe08a" : "#3a4a6b", 0);
+      b.box([1.0, 0.18, 1.15], [out(-0.7), h + 1.66, dz], "#3e434f", 0.03);
+    }
   } else if (style === "galicia") {
     // Tejado de pizarra a dos aguas (escalonado)
     b.box([depth - 1, 0.6, L], [cx, h + 0.68, zc], "#4a4f5c", 0.06);

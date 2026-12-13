@@ -18,22 +18,24 @@ export function StartTitle() {
   }, [phase]);
 
   if (!show) return null;
-  const name = cityTheme(1)?.name ?? "";
   return (
-    <div
-      style={{
-        position: "fixed",
-        top: "14%",
-        left: 0,
-        right: 0,
-        display: "flex",
-        justifyContent: "center",
-        pointerEvents: "none",
-        zIndex: 900,
-        animation: "startTitle 3s ease-out forwards",
-      }}
-    >
-      <style>{`@keyframes startTitle {
+    <div style={{ position: "fixed", top: "14%", left: 0, right: 0, display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 900 }}>
+      <ComicTitleCard level={1} name={cityTheme(1)?.name ?? ""} fadeOut />
+    </div>
+  );
+}
+
+// Cartel de cómic reutilizable: "NIVEL N" y el nombre, con un pequeño rebote al entrar
+export function ComicTitleCard({ level, name, subtitle, fadeOut }: { level: number; name: string; subtitle?: string | null; fadeOut?: boolean }) {
+  return (
+    <div style={{ animation: `${fadeOut ? "comicCardFade" : "comicCardIn"} ${fadeOut ? 3 : 2.5}s ease-out forwards` }}>
+      <style>{`@keyframes comicCardIn {
+        0% { transform: scale(0.3) rotate(-8deg); opacity: 0 }
+        14% { transform: scale(1.12) rotate(-3deg); opacity: 1 }
+        24% { transform: scale(1) rotate(-3deg) }
+        100% { transform: scale(1) rotate(-3deg) }
+      }
+      @keyframes comicCardFade {
         0% { transform: scale(0.3) rotate(-8deg); opacity: 0 }
         12% { transform: scale(1.12) rotate(-3deg); opacity: 1 }
         20% { transform: scale(1) rotate(-3deg) }
@@ -52,8 +54,11 @@ export function StartTitle() {
           color: "#140d12",
         }}
       >
-        <div style={{ fontSize: "clamp(14px, 2vw, 20px)", letterSpacing: 4 }}>NIVEL 1</div>
+        <div style={{ fontSize: "clamp(14px, 2vw, 20px)", letterSpacing: 4 }}>NIVEL {level}</div>
         <div style={{ fontSize: "clamp(26px, 5vw, 56px)", lineHeight: 1.05, textTransform: "uppercase" }}>{name}</div>
+        {subtitle && (
+          <div style={{ marginTop: 8, display: "inline-block", background: "#e8392f", color: "#fff", border: "3px solid #140d12", padding: "2px 14px", fontSize: "clamp(16px, 2.4vw, 26px)", transform: "rotate(2deg)" }}>{subtitle}</div>
+        )}
       </div>
     </div>
   );

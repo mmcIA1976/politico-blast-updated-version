@@ -11,6 +11,7 @@ import { PowerUps } from "./PowerUps";
 import { ScrollingBackground } from "./ScrollingBackground";
 import { StreetProps } from "./StreetProps";
 import { CityLife } from "./CityLife";
+import { ParkLife } from "./ParkLife";
 import { GameManager } from "./GameManager";
 import { Lights } from "./Lights";
 import { Camera } from "./Camera";
@@ -93,6 +94,7 @@ export function Game() {
             <ScrollingBackground />
             <StreetProps />
             <CityLife />
+            <ParkLife />
             <Player />
             <Bullets />
             <Grenades />

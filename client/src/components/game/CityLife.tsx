@@ -8,13 +8,13 @@ import { cityTheme } from "./cityThemes";
 
 // Vida en las calles de Santiago: peregrinos que caminan por las aceras, palomas que
 // picotean (y salen volando si te acercas) y el orballo, la lluvia fina gallega.
-const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+export const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 const mats = new Map<string, THREE.MeshToonMaterial>();
-const m = (c: string) => {
+export const m = (c: string) => {
   if (!mats.has(c)) mats.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }));
   return mats.get(c)!;
 };
-const G = {
+export const G = {
   body: new THREE.CapsuleGeometry(0.24, 0.45, 4, 10),
   leg: new THREE.CapsuleGeometry(0.09, 0.4, 3, 6).translate(0, -0.25, 0),
   head: new THREE.SphereGeometry(0.2, 12, 10),
@@ -27,10 +27,10 @@ const G = {
   pigeon: new THREE.SphereGeometry(1, 10, 8),
 };
 
-const JACKETS = ["#e8392f", "#2d5c9e", "#3cb371", "#ffb020", "#7a2fb8", "#ff7ad9", "#2a9d8f"];
-const SKINS = ["#f1c7a5", "#e0a77a", "#c68b5e", "#8d5a3b"];
+export const JACKETS = ["#e8392f", "#2d5c9e", "#3cb371", "#ffb020", "#7a2fb8", "#ff7ad9", "#2a9d8f"];
+export const SKINS = ["#f1c7a5", "#e0a77a", "#c68b5e", "#8d5a3b"];
 
-function Part({ geo, color, at, rot, scale = 1, line = 1.15 }: { geo: THREE.BufferGeometry; color: string; at: [number, number, number]; rot?: [number, number, number]; scale?: number | [number, number, number]; line?: number }) {
+export function Part({ geo, color, at, rot, scale = 1, line = 1.15 }: { geo: THREE.BufferGeometry; color: string; at: [number, number, number]; rot?: [number, number, number]; scale?: number | [number, number, number]; line?: number }) {
   const s: [number, number, number] = typeof scale === "number" ? [scale, scale, scale] : scale;
   return (
     <group position={at} rotation={rot}>

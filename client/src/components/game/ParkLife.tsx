@@ -1,0 +1,330 @@
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import * as THREE from "three";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { G, JACKETS, Part, SKINS, m } from "./CityLife";
+import { cityTheme, lakeZone, type CityTheme } from "./cityThemes";
+
+// Vida y ambiente en los parques: paseantes, corredores, ciclistas y perros; puestos de
+// helados, globos y títeres; barcas en el estanque; hojas que caen, mariposas y sombras de nubes.
+const P = {
+  wheel: new THREE.TorusGeometry(0.34, 0.05, 6, 16),
+  bar: new THREE.CylinderGeometry(0.035, 0.035, 1, 6),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  ball: new THREE.SphereGeometry(1, 12, 10),
+  cone: new THREE.ConeGeometry(1, 1, 12),
+  hull: new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+  leaf: new THREE.PlaneGeometry(0.22, 0.14),
+  wing: new THREE.CircleGeometry(0.14, 8),
+};
+
+type Kind = "walker" | "jogger" | "cyclist" | "dog";
+type Agent = { kind: Kind; x: number; z: number; dir: 1 | -1; speed: number; color: string; skin: string; phase: number };
+
+function Legs({ refs, i, color, y = 0.62 }: { refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number; color: string; y?: number }) {
+  return (
+    <>
+      {[-0.11, 0.11].map((x, k) => (
+        <group key={k} position={[x, y, 0]} ref={(el) => ((refs.current[i] ??= [])[k + 1] = el)}>
+          <Part geo={G.leg} color={color} at={[0, 0, 0]} />
+        </group>
+      ))}
+    </>
+  );
+}
+
+function Figure({ a, refs, i }: { a: Agent; refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number }) {
+  if (a.kind === "cyclist") {
+    return (
+      <group>
+        {[-0.55, 0.55].map((z) => (
+          <group key={z} position={[0, 0.36, z]} rotation={[0, Math.PI / 2, 0]}>
+            <Part geo={P.wheel} color="#1d1b22" at={[0, 0, 0]} line={1.1} />
+          </group>
+        ))}
+        <Part geo={P.bar} color={a.color} at={[0, 0.62, 0]} rot={[Math.PI / 2, 0, 0]} scale={[1, 1.1, 1]} line={1.3} />
+        <Part geo={P.bar} color="#3a3a48" at={[0, 0.85, 0.5]} scale={[1, 0.6, 1]} line={1.3} />
+        <Part geo={P.bar} color="#3a3a48" at={[0, 1.15, 0.5]} rot={[0, 0, Math.PI / 2]} scale={[1, 0.6, 1]} line={1.3} />
+        <Part geo={G.body} color={a.color} at={[0, 1.25, -0.05]} rot={[0.5, 0, 0]} scale={0.9} />
+        <Part geo={G.head} color={a.skin} at={[0, 1.75, 0.2]} />
+        <Part geo={G.head} color="#ffd400" at={[0, 1.83, 0.18]} scale={[1.08, 0.6, 1.15]} />
+      </group>
+    );
+  }
+  if (a.kind === "dog") {
+    return (
+      <group>
+        <Part geo={P.ball} color={a.color} at={[0, 0.45, 0]} scale={[0.22, 0.2, 0.42]} />
+        <Part geo={P.ball} color={a.color} at={[0, 0.65, 0.42]} scale={[0.17, 0.16, 0.2]} />
+        <Part geo={P.ball} color="#1d1b22" at={[0, 0.66, 0.6]} scale={0.05} line={0} />
+        <Part geo={P.ball} color={a.color} at={[0.1, 0.78, 0.38]} scale={[0.05, 0.1, 0.05]} />
+        <Part geo={P.ball} color={a.color} at={[-0.1, 0.78, 0.38]} scale={[0.05, 0.1, 0.05]} />
+        <group ref={(el) => ((refs.current[i] ??= [])[3] = el)} position={[0, 0.55, -0.42]}>
+          <Part geo={P.bar} color={a.color} at={[0, 0.12, -0.05]} rot={[-0.6, 0, 0]} scale={[1.2, 0.3, 1.2]} />
+        </group>
+        {[-0.28, 0.28].map((z, k) => (
+          <group key={z} position={[0, 0.3, z]} ref={(el) => ((refs.current[i] ??= [])[k + 1] = el)}>
+            <Part geo={P.bar} color={a.color} at={[0.1, -0.12, 0]} scale={[1.3, 0.28, 1.3]} />
+            <Part geo={P.bar} color={a.color} at={[-0.1, -0.12, 0]} scale={[1.3, 0.28, 1.3]} />
+          </group>
+        ))}
+      </group>
+    );
+  }
+  const jog = a.kind === "jogger";
+  return (
+    <group>
+      <Legs refs={refs} i={i} color={jog ? a.skin : "#3a3a48"} />
+      {jog && [-0.11, 0.11].map((x) => <Part key={x} geo={P.box} color="#1d1b22" at={[x, 0.55, 0]} scale={[0.2, 0.22, 0.2]} line={0} />)}
+      <Part geo={G.body} color={a.color} at={[0, 1.0, 0]} rot={[jog ? 0.2 : 0, 0, 0]} />
+      <Part geo={G.head} color={a.skin} at={[0, 1.55, jog ? 0.08 : 0.02]} />
+      <Part geo={G.head} color={jog ? "#ffffff" : ["#3a2e28", "#8a6a3a", "#c9c2b0"][Math.floor(a.phase) % 3]} at={[0, 1.62, jog ? 0.06 : -0.02]} scale={[1.02, 0.65, 1.02]} />
+    </group>
+  );
+}
+
+function Stalls({ positions }: { positions: { kind: string; x: number; z: number }[] }) {
+  const balloons = useRef<THREE.Group[]>([]);
+  const puppets = useRef<THREE.Group[]>([]);
+  useFrame((state) => {
+    const t = state.clock.elapsedTime;
+    balloons.current.forEach((g, i) => g && (g.position.y = 3.1 + Math.sin(t * 1.7 + i) * 0.12));
+    puppets.current.forEach((g, i) => g && (g.position.y = 1.75 + Math.abs(Math.sin(t * 4 + i * 1.5)) * 0.25));
+  });
+  let bi = 0;
+  let pi = 0;
+  return (
+    <>
+      {positions.map((p, k) => (
+        <group key={k} position={[p.x, 0, p.z]} rotation={[0, p.x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}>
+          {p.kind === "icecream" && (
+            <>
+              <Part geo={P.box} color="#ffffff" at={[0, 0.6, 0]} scale={[1.5, 0.8, 0.8]} line={1.06} />
+              <Part geo={P.box} color="#ff7ad9" at={[0, 0.6, 0.41]} scale={[1.5, 0.2, 0.02]} line={0} />
+              {[-0.55, 0.55].map((x) => <group key={x} position={[x, 0.2, 0]} rotation={[Math.PI / 2, 0, 0]}><Part geo={P.wheel} color="#1d1b22" at={[0, 0, 0]} scale={0.6} line={1.1} /></group>)}
+              <Part geo={P.bar} color="#888" at={[0, 1.6, 0]} scale={[1, 2, 1]} line={0} />
+              <Part geo={P.cone} color="#ff4d6d" at={[0, 2.7, 0]} scale={[1.3, 0.5, 1.3]} line={1.05} />
+              <Part geo={P.cone} color="#ffffff" at={[0, 2.72, 0]} scale={[0.7, 0.48, 0.7]} line={0} />
+              <Part geo={P.ball} color="#ffe9a8" at={[0.4, 1.15, 0.2]} scale={0.14} />
+              <Part geo={P.cone} color="#d9a86c" at={[0.4, 1.0, 0.2]} rot={[Math.PI, 0, 0]} scale={[0.12, 0.25, 0.12]} line={0} />
+            </>
+          )}
+          {p.kind === "balloons" && (
+            <>
+              <Part geo={G.body} color="#e8392f" at={[0, 1.0, 0]} />
+              <Part geo={G.head} color="#e0a77a" at={[0, 1.55, 0]} />
+              <Part geo={G.head} color="#3a3a48" at={[0, 1.65, 0]} scale={[1.05, 0.55, 1.05]} />
+              <group ref={(el) => el && (balloons.current[bi++] = el)} position={[0.3, 3.1, 0]}>
+                {["#e8392f", "#ffd400", "#2d5c9e", "#3cb371", "#ff7ad9", "#ffffff"].map((c, j) => (
+                  <group key={j}>
+                    <Part geo={P.ball} color={c} at={[Math.cos(j * 1.1) * 0.35, Math.sin(j * 2.3) * 0.25 + (j % 2) * 0.25, Math.sin(j * 1.1) * 0.35]} scale={[0.24, 0.3, 0.24]} />
+                    <Part geo={P.bar} color="#ffffff" at={[Math.cos(j * 1.1) * 0.17, -0.9, Math.sin(j * 1.1) * 0.17]} scale={[0.3, 1.5, 0.3]} line={0} />
+                  </group>
+                ))}
+              </group>
+            </>
+          )}
+          {p.kind === "puppets" && (
+            <>
+              <Part geo={P.box} color="#c4362f" at={[0, 0.9, 0]} scale={[2.2, 1.8, 0.6]} line={1.05} />
+              <Part geo={P.box} color="#ffd400" at={[0, 2.2, 0]} scale={[2.3, 0.8, 0.62]} line={1.05} />
+              <Part geo={P.box} color="#2d5c9e" at={[0, 2.75, 0]} scale={[2.4, 0.3, 0.7]} line={1.05} />
+              <Part geo={P.box} color="#1d1b22" at={[0, 2.2, 0.32]} scale={[1.6, 0.6, 0.02]} line={0} />
+              {[-0.4, 0.4].map((x, j) => (
+                <group key={j} ref={(el) => el && (puppets.current[pi++] = el)} position={[x, 1.75, 0.2]}>
+                  <Part geo={P.ball} color={j ? "#3cb371" : "#ff7ad9"} at={[0, 0, 0]} scale={[0.18, 0.22, 0.14]} />
+                  <Part geo={P.ball} color="#f1c7a5" at={[0, 0.3, 0]} scale={0.15} />
+                </group>
+              ))}
+            </>
+          )}
+        </group>
+      ))}
+    </>
+  );
+}
+
+export function ParkLife() {
+  const level = useArcadeGame((s) => s.level);
+  const theme = cityTheme(level);
+  if (!theme?.park) return null;
+  return <Park theme={theme} level={level} />;
+}
+
+function Park({ theme, level }: { theme: CityTheme; level: number }) {
+  const life = !!theme.park?.life;
+  const lake = lakeZone(level);
+
+  const agents = useMemo<Agent[]>(() => {
+    if (!life) return [];
+    const kinds: Kind[] = ["walker", "jogger", "walker", "cyclist", "walker", "dog", "jogger", "walker", "cyclist", "walker"];
+    return kinds.map((kind, i) => {
+      const side = i % 2 ? 1 : -1;
+      const x = kind === "cyclist" ? side * 10.2 : kind === "jogger" ? side * 11 : side * (11.8 + (i % 2) * 0.4);
+      return {
+        kind,
+        x,
+        z: i * 7,
+        dir: (i % 3 === 0 ? -1 : 1) as 1 | -1,
+        speed: kind === "cyclist" ? 5.5 : kind === "jogger" ? 3.2 : kind === "dog" ? 1.3 : 1.1 + (i % 3) * 0.2,
+        color: kind === "dog" ? ["#c9a25b", "#3a2e28", "#f2efe0"][i % 3] : JACKETS[(i * 3) % JACKETS.length],
+        skin: SKINS[i % SKINS.length],
+        phase: i * 1.7,
+      };
+    });
+  }, [life]);
+  const holders = useRef<(THREE.Group | null)[]>([]);
+  const parts = useRef<(THREE.Group | null)[][]>([]);
+
+  // Puestos fijos en el césped del lado derecho (el izquierdo tiene el estanque)
+  const stallBase = useMemo(() => (life ? ["icecream", "balloons", "puppets"].map((kind, i) => ({ kind, x: 15.2, z: 12 + i * 22 })) : []), [life]);
+  const stallState = useRef(stallBase.map((s) => ({ ...s })));
+  const stallRefs = useRef<(THREE.Group | null)[]>([]);
+
+  // Barcas de remo en el estanque
+  const boats = useMemo(() => (lake ? [0, 1, 2].map((i) => ({ r: 3 + i * 2.2, speed: 0.25 + i * 0.08, phase: i * 2.1, color: ["#e8392f", "#2d5c9e", "#3cb371"][i] })) : []), [lake]);
+  const boatRefs = useRef<(THREE.Group | null)[]>([]);
+  const oarRefs = useRef<(THREE.Group | null)[]>([]);
+
+  // Hojas que caen y mariposas
+  const leaves = useMemo(() => Array.from({ length: 50 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (12 + Math.random() * 4), y: Math.random() * 5, z: Math.random() * 60 - 10, s: Math.random() * 6, c: ["#e8a23d", "#d9644a", "#ffd34d", "#c8603a"][i % 4] })), []);
+  const leafRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const flies = useMemo(() => Array.from({ length: 7 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (15 + Math.random() * 6), z: i * 8, c: ["#ffd400", "#ff7ad9", "#5fe0ff", "#ffffff"][i % 4], p: i })), []);
+  const flyRefs = useRef<(THREE.Group | null)[]>([]);
+  const wingRefs = useRef<(THREE.Mesh | null)[]>([]);
+
+  // Sombras de nubes que cruzan el parque
+  const shadowTex = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d")!;
+    for (let i = 0; i < 6; i++) {
+      const x = 30 + Math.random() * 68, y = 30 + Math.random() * 68, r = 22 + Math.random() * 18;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, "rgba(0,0,0,0.5)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+    }
+    return new THREE.CanvasTexture(c);
+  }, []);
+  const clouds = useMemo(() => [0, 1, 2].map((i) => ({ x: -30 + i * 25, z: i * 25 })), []);
+  const cloudRefs = useRef<(THREE.Mesh | null)[]>([]);
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    const pz = playerWorldPosition.z;
+    const wrap = (z: number, span = 70) => (z < pz - 16 ? z + span : z > pz + 54 ? z - span : z);
+
+    agents.forEach((a, i) => {
+      a.z = wrap(a.z + a.dir * a.speed * dt);
+      const g = holders.current[i];
+      if (g) g.position.set(a.x, 0, a.z);
+      const p = parts.current[i];
+      if (!p) return;
+      const sw = Math.sin(t * a.speed * (a.kind === "dog" ? 9 : 5) + a.phase) * (a.kind === "jogger" ? 0.8 : 0.5);
+      if (p[1]) p[1].rotation.x = sw;
+      if (p[2]) p[2].rotation.x = -sw;
+      if (p[3]) p[3].rotation.y = Math.sin(t * 14) * 0.6; // cola del perro
+    });
+
+    stallState.current.forEach((s, i) => {
+      s.z = wrap(s.z, 66);
+      // Lejos de la glorieta del monumento
+      const g = stallRefs.current[i];
+      if (g) g.position.z = s.z - stallBase[i].z;
+    });
+
+    if (lake) {
+      boats.forEach((b, i) => {
+        const a = t * b.speed + b.phase;
+        const g = boatRefs.current[i];
+        if (g) {
+          g.position.set(lake.side * (25 + Math.cos(a) * b.r * 0.8), 0.05, lake.z + Math.sin(a) * b.r * 1.4);
+          g.rotation.y = -a + (lake.side > 0 ? Math.PI : 0);
+          g.rotation.z = Math.sin(t * 2 + i) * 0.04;
+        }
+        const o = oarRefs.current[i];
+        if (o) o.rotation.x = Math.sin(t * 3 + i) * 0.6;
+      });
+    }
+
+    leaves.forEach((l, i) => {
+      l.y -= dt * 0.8;
+      l.z = wrap(l.z);
+      if (l.y < 0) {
+        l.y = 4.5 + Math.random();
+        l.z = pz + Math.random() * 60 - 10;
+      }
+      const mesh = leafRefs.current[i];
+      if (mesh) {
+        mesh.position.set(l.x + Math.sin(t * 1.5 + l.s) * 0.6, l.y, l.z);
+        mesh.rotation.set(t * 2 + l.s, t * 1.3 + l.s, t + l.s);
+      }
+    });
+
+    flies.forEach((f, i) => {
+      f.z = wrap(f.z);
+      const g = flyRefs.current[i];
+      if (g) g.position.set(f.x + Math.sin(t * 0.9 + f.p) * 2, 0.8 + Math.sin(t * 2.3 + f.p) * 0.4, f.z + Math.cos(t * 0.7 + f.p) * 2);
+      const w1 = wingRefs.current[i * 2];
+      const w2 = wingRefs.current[i * 2 + 1];
+      const flap = Math.sin(t * 22 + f.p) * 0.9;
+      if (w1) w1.rotation.y = flap;
+      if (w2) w2.rotation.y = -flap;
+    });
+
+    clouds.forEach((c, i) => {
+      c.x += dt * 1.2;
+      if (c.x > 40) c.x = -40;
+      c.z = wrap(c.z, 75);
+      const mesh = cloudRefs.current[i];
+      if (mesh) mesh.position.set(c.x, 0.08, c.z);
+    });
+  });
+
+  return (
+    <>
+      {agents.map((a, i) => (
+        <group key={i} ref={(el) => (holders.current[i] = el)}>
+          <group rotation={[0, a.dir > 0 ? 0 : Math.PI, 0]}>
+            <Figure a={a} refs={parts} i={i} />
+          </group>
+        </group>
+      ))}
+      {stallBase.map((s, i) => (
+        <group key={i} ref={(el) => (stallRefs.current[i] = el)}>
+          <Stalls positions={[s]} />
+        </group>
+      ))}
+      {boats.map((b, i) => (
+        <group key={i} ref={(el) => (boatRefs.current[i] = el)}>
+          <Part geo={P.hull} color={b.color} at={[0, 0.35, 0]} rot={[Math.PI, 0, 0]} scale={[0.75, 0.4, 1.6]} line={1.08} />
+          <Part geo={P.box} color="#f2efe0" at={[0, 0.36, 0]} scale={[1.2, 0.06, 2.6]} line={0} />
+          <Part geo={G.body} color={JACKETS[(i + 2) % JACKETS.length]} at={[0, 0.75, 0]} scale={0.8} />
+          <Part geo={G.head} color={SKINS[i]} at={[0, 1.2, 0]} scale={0.9} />
+          <group ref={(el) => (oarRefs.current[i] = el)} position={[0, 0.6, 0]}>
+            <Part geo={P.bar} color="#8f6538" at={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} scale={[1, 2.6, 1]} line={1.2} />
+          </group>
+        </group>
+      ))}
+      {leaves.map((l, i) => (
+        <mesh key={i} ref={(el) => (leafRefs.current[i] = el)} geometry={P.leaf} material={m(l.c)} />
+      ))}
+      {flies.map((f, i) => (
+        <group key={i} ref={(el) => (flyRefs.current[i] = el)}>
+          <mesh ref={(el) => (wingRefs.current[i * 2] = el)} geometry={P.wing} material={m(f.c)} position={[0.12, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} />
+          <mesh ref={(el) => (wingRefs.current[i * 2 + 1] = el)} geometry={P.wing} material={m(f.c)} position={[-0.12, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} />
+        </group>
+      ))}
+      {clouds.map((c, i) => (
+        <mesh key={i} ref={(el) => (cloudRefs.current[i] = el)} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[34, 26]} />
+          <meshBasicMaterial map={shadowTex} transparent depthWrite={false} color="#1a2030" opacity={0.32} />
+        </mesh>
+      ))}
+    </>
+  );
+}

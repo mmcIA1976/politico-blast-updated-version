@@ -290,3 +290,44 @@ export function puenteVizcaya(b: Builder, x: number, z: number) {
   b.box([3, 1.4, 3], [x, 2.2, z], "#2d5c9e", 0.06);
   b.box([3.2, 0.5, 3.2], [x, 1.3, z], "#f2f2f2", 0.05);
 }
+
+// ---------- Monumento a Alfonso XII en el estanque del Retiro ----------
+// La columnata en semicírculo se abre hacia el estanque (+x local); "x, z" es el centro.
+export function alfonsoXII(b: Builder, x: number, z: number, side: number) {
+  const stone = "#e8dcc4";
+  const stoneDark = "#cfc2a6";
+  const bronze = "#5f7a5a";
+  // Plataforma con escalinata hacia el agua
+  b.box([12, 1, 20], [x, 0.5, z], stoneDark, 0.1);
+  for (let i = 0; i < 3; i++) b.box([1.2, 0.5, 8], [x - side * (6.6 + i * 1.1), 0.25 + (2 - i) * 0.25, z], stone, 0.05);
+  // Columnata en semicírculo
+  const R = 8;
+  for (let i = 0; i <= 12; i++) {
+    const a = Math.PI / 2 + (i / 12) * Math.PI;
+    const cx = x + side * Math.cos(a) * R * -1 + side * 2;
+    const cz = z + Math.sin(a) * R;
+    b.box([0.6, 6, 0.6], [cx, 4, cz], stone, 0.05);
+    b.box([1.2, 0.5, 1.2], [cx, 7.25, cz], stoneDark, 0.04);
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = Math.PI / 2 + ((i + 0.5) / 12) * Math.PI;
+    b.box([1.4, 0.6, 1.4], [x + side * Math.cos(a) * R * -1 + side * 2, 7.8, z + Math.sin(a) * R], stone, 0.04);
+  }
+  // Pedestal escalonado y columna con la estatua ecuestre
+  b.box([5, 2, 5], [x, 2, z], stone, 0.1);
+  b.box([3.6, 3, 3.6], [x, 4.5, z], stoneDark, 0.08);
+  b.shape(new THREE.CylinderGeometry(1, 1.15, 7, 12), [x, 9.5, z], [1, 1, 1], stone, 0.08);
+  b.box([2.6, 0.6, 2.6], [x, 13.3, z], stoneDark, 0.05);
+  // Caballo y jinete en bronce
+  b.shape(ball, [x, 14.6, z], [1.3, 0.7, 0.6], bronze, 0.06);
+  for (const [dx, dz] of [[-0.8, -0.3], [-0.8, 0.3], [0.8, -0.3], [0.8, 0.3]]) b.box([0.22, 0.9, 0.22], [x + dx, 13.9, z + dz], bronze, 0.03);
+  b.shape(ball, [x + 1.4, 15.2, z], [0.45, 0.6, 0.35], bronze, 0.05);
+  b.shape(ball, [x, 15.6, z], [0.35, 0.6, 0.35], bronze, 0.05);
+  b.shape(ball, [x, 16.4, z], [0.25, 0.25, 0.25], bronze, 0.04);
+  // Leones a los lados de la escalinata
+  for (const dz of [-3.6, 3.6]) {
+    b.box([1.6, 0.6, 1], [x - side * 3.2, 1.3, z + dz], stoneDark, 0.05);
+    b.shape(ball, [x - side * 3.2, 2.1, z + dz], [0.9, 0.55, 0.45], bronze, 0.05);
+    b.shape(ball, [x - side * 3.9, 2.5, z + dz], [0.45, 0.45, 0.4], bronze, 0.04);
+  }
+}

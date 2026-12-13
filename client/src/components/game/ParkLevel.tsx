@@ -8,8 +8,8 @@ import { builder, seeded } from "./cityBuilder";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TILE, grassTexture, gravelTexture, waterTexture } from "./parkTextures";
 import { building } from "./buildings";
-import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
-import { puenteVizcaya, puertaAlcala, scaled, torresSerranos } from "./monuments";
+import { MONUMENT_RADIUS, SIDE_MONUMENT_X, lakeZone, monumentZone, type CityTheme } from "./cityThemes";
+import { alfonsoXII, puenteVizcaya, puertaAlcala, scaled, torresSerranos } from "./monuments";
 
 // Niveles de parque: paseo de arena entre jardines, con la ciudad al fondo tras la verja
 const SEG = 30;
@@ -46,7 +46,7 @@ function tree(b: B, rnd: () => number, t: CityTheme, x: number, z: number) {
   }
 }
 
-function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
+function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false) {
   const p = t.park!;
   const rnd = seeded(seed);
   const b = builder();
@@ -58,20 +58,35 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
   const isPlazaSide = (s: number) => layout === "side" && s === sideOf;
   const A = 3;
   const Bz = SEG - 3;
-  const inPlaza = (s: number, z: number) => (ring && Math.abs(z - mid) < 11) || (isPlazaSide(s) && z > A && z < Bz) || (river && Math.abs(z - mid) < 5);
+  const lakeSide = lake ? p.lake ?? 0 : 0;
+  const inPlaza = (s: number, z: number) =>
+    (ring && Math.abs(z - mid) < 11) || (isPlazaSide(s) && z > A && z < Bz) || (river && Math.abs(z - mid) < 5) || (s === lakeSide && z > 1 && z < SEG - 1);
 
   // Paseo de arena con bordillo de piedra y gravilla
   b.box([25.8, 0.1, SEG], [0, -0.07, mid], p.path);
   for (const s of [-1, 1]) {
     b.box([0.35, 0.16, SEG], [s * 13.05, -0.01, mid], "#d9c7a3", 0.02);
     // Césped segado a franjas
-    b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], p.lawn);
+    if (s !== lakeSide) b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], p.lawn);
     // Farolas de parque a lo largo del paseo
     for (const lz of [5, 15, 25]) {
       if (inPlaza(s, lz)) continue;
       b.box([0.16, 3.2, 0.16], [s * 13.7, 1.6, lz], "#2c3340", 0.03);
       b.box([0.5, 0.5, 0.5], [s * 13.7, 3.4, lz], "#ffe27a", 0.04);
       b.box([0.7, 0.12, 0.7], [s * 13.7, 3.7, lz], "#2c3340", 0.03);
+    }
+    // Alameda: castaños a lo largo del paseo, entre farola y farola
+    if (p.alameda) {
+      for (const az of [0.5, 10, 20]) {
+        if (inPlaza(s, az)) continue;
+        const ax = s * 13.9;
+        b.box([1.4, 0.03, 1.4], [ax, 0.02, az], "#7a5f4a");
+        b.shape(trunk, [ax, 1.6, az], [1.3, 2, 1.3], "#5e3c28", 0.05);
+        b.shape(leaf, [ax, 4.2, az], [2.1, 1.5, 2.1], "#3f8f3f", 0.08);
+        b.shape(leaf, [ax - s * 0.9, 4.7, az + 0.6], [1.3, 1.1, 1.3], "#4f9a4a", 0.07);
+        b.shape(leaf, [ax + s * 0.5, 5.0, az - 0.7], [1.1, 0.9, 1.1], "#5aa84f", 0.07);
+        for (let k = 0; k < 4; k++) b.shape(leaf, [ax + Math.cos(k * 1.6) * 1.6, 4.3 + (k % 2) * 0.5, az + Math.sin(k * 1.6) * 1.6], [0.16, 0.22, 0.16], "#f2efe0", 0.03);
+      }
     }
     // Seto bajo con huecos y bolas de boj
     for (let z = 0.5; z < SEG; z += 7) {
@@ -102,6 +117,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
       }
     }
     // Verja de hierro y, justo detrás, la acera y las fachadas de la ciudad
+    if (s === lakeSide) continue;
     const gap = (z: number) => river && Math.abs(z - mid) < 5.2;
     for (let z = 0.3; z < SEG; z += 1.2) if (!gap(z)) b.box([0.08, 1.4, 0.08], [s * 24.4, 0.7, z], "#26232e", 0);
     for (const [zs, ze] of river ? [[0, mid - 5.2], [mid + 5.2, SEG]] : [[0, SEG]]) {
@@ -127,6 +143,21 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
       b.box([0.5, 0.9, 9.2], [s * 13.1, 0.5, mid], "#a9a393", 0.04);
       for (let zz = mid - 4; zz <= mid + 4; zz += 2) b.box([0.6, 1.1, 0.6], [s * 13.1, 0.55, zz], "#c9c2b0", 0.03);
     }
+  }
+
+  // Estanque grande del Retiro con balaustrada y el monumento a Alfonso XII
+  if (lakeSide) {
+    const s = lakeSide;
+    for (let z = 0.6; z < SEG; z += 1.2) b.box([0.22, 0.7, 0.22], [s * 13.7, 0.35, z], "#e8dcc4", 0.03);
+    b.box([0.5, 0.18, SEG], [s * 13.7, 0.78, mid], "#f2e6d0", 0.04);
+    b.box([0.6, 0.25, SEG], [s * 13.7, 0.1, mid], "#cfc2a6", 0.03);
+    b.box([30, 0.05, SEG], [s * 29, -0.06, mid], "#2f6f9f");
+    // Bordes de piedra del estanque al principio y al final del tramo
+    for (const ez of [0.4, SEG - 0.4]) {
+      b.box([27, 0.5, 0.8], [s * 27.6, 0.2, ez], "#e8dcc4", 0.04);
+      b.box([27, 0.12, 1.4], [s * 27.6, 0.48, ez], "#f2e6d0", 0.03);
+    }
+    alfonsoXII(scaled(b, s * 24, mid, 0.55, 0.42, 0), s * 24, mid, s);
   }
 
   // Glorieta con el monumento en el centro del paseo
@@ -168,7 +199,10 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
   };
   const grassParts: THREE.BufferGeometry[] = [];
   const spans: [number, number][] = river ? [[0, mid - 4.2], [mid + 4.2, SEG]] : [[0, SEG]];
-  for (const s of [-1, 1]) for (const [z0, z1] of spans) grassParts.push(plane(Math.min(s * 13.25, s * 24.4), Math.max(s * 13.25, s * 24.4), z0, z1, 0.006));
+  for (const s of [-1, 1]) {
+    if (s === lakeSide) continue;
+    for (const [z0, z1] of spans) grassParts.push(plane(Math.min(s * 13.25, s * 24.4), Math.max(s * 13.25, s * 24.4), z0, z1, 0.006));
+  }
   const ground = {
     grass: mergeGeometries(grassParts)!,
     path: plane(-12.88, 12.88, 0, SEG, -0.015),
@@ -183,10 +217,20 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
   const plaza = useMemo(() => (theme.monument ? makeParkSegment(66, theme, true) : null), [theme]);
   const zone = monumentZone(level);
   const plazaIndex = zone ? Math.floor(zone.z / SEG) : -999;
+  const lakeInfo = lakeZone(level);
+  const lakeSeg = useMemo(() => (theme.park?.lake ? makeParkSegment(77, theme, false, true) : null), [theme]);
+  const lakeIndex = lakeInfo ? Math.floor(lakeInfo.z / SEG) : -999;
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const grassMat = useMemo(() => new THREE.MeshToonMaterial({ map: grassTexture(theme.park!.lawn, theme.park!.lawnDark), gradientMap: toonRamp }), [theme]);
   const pathMat = useMemo(() => new THREE.MeshToonMaterial({ map: gravelTexture(theme.park!.path), gradientMap: toonRamp }), [theme]);
+  const lakeWater = useMemo(() => {
+    if (!theme.park?.lake) return null;
+    const w = waterTexture().clone();
+    w.repeat.set(26 / TILE, 28 / TILE);
+    w.needsUpdate = true;
+    return w;
+  }, [theme]);
   const water = useMemo(() => {
     if (!theme.park?.river) return null;
     const w = waterTexture().clone();
@@ -213,7 +257,7 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
     for (let k = first; k < first + 4; k++) {
       const i = ((k % 4) + 4) % 4;
       refs.current[i]?.position.set(0, 0, k * SEG);
-      const g = plaza && k === plazaIndex ? plaza : segments[i];
+      const g = plaza && k === plazaIndex ? plaza : lakeSeg && k === lakeIndex ? lakeSeg : segments[i];
       const f = fills.current[i];
       const n = inks.current[i];
       if (f && f.geometry !== g.fill) f.geometry = g.fill;
@@ -225,6 +269,10 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
     }
     // La corriente de la ría
     if (water) water.offset.x -= 0.0015;
+    if (lakeWater) {
+      lakeWater.offset.x = Math.sin(performance.now() / 4000) * 0.05;
+      lakeWater.offset.y += 0.0004;
+    }
   });
 
   return (
@@ -238,6 +286,12 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
           <mesh ref={(el) => (paths.current[i] = el)} geometry={g.path} material={pathMat} receiveShadow />
         </group>
       ))}
+      {lakeWater && lakeInfo && (
+        <mesh position={[lakeInfo.side * 27.5, 0.01, lakeInfo.z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[27, 28]} />
+          <meshBasicMaterial map={lakeWater} toneMapped={false} transparent opacity={0.92} />
+        </mesh>
+      )}
       {water && zone && (
         <mesh position={[0, 0.045, zone.z]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[80, 7.9]} />
