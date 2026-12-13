@@ -28,18 +28,9 @@ const PUDDLES: Puddle[] = (() => {
   let s = 4242;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
   const out: Puddle[] = [];
-  // En la calzada (sobre todo junto a los bordillos y en los baches del centro)
-  for (let i = 0; i < 9; i++) {
-    const side = rnd() < 0.5 ? -1 : 1;
-    const nearCurb = rnd() < 0.55;
-    out.push({
-      x: nearCurb ? side * (10.2 + rnd() * 1.8) : (rnd() - 0.5) * 16,
-      z: 3 + rnd() * (TILE_L - 6),
-      rx: 0.9 + rnd() * 1.6,
-      rz: 1.2 + rnd() * 2.6,
-      rot: (rnd() - 0.5) * 0.6,
-    });
-  }
+  // Sin charcos en la calzada: solo se consume la secuencia aleatoria para que los de
+  // las aceras queden donde estaban
+  for (let i = 0; i < 9; i++) for (let k = 0; k < 6; k++) rnd();
   // En las aceras
   for (let i = 0; i < 5; i++) {
     const side = rnd() < 0.5 ? -1 : 1;
