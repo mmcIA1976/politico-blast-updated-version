@@ -2,8 +2,9 @@ import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 
-// Durante los primeros segundos tras aparecer una caseta: flecha roja rebotando encima,
+// Cuando la caseta entra en tu campo de visión: unos segundos de flecha roja rebotando encima,
 // y anillo rojo en el suelo a su alrededor.
 const SHOW_FOR = 6;
 const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
@@ -29,10 +30,15 @@ export function BoothIndicator() {
   const booth = useArcadeGame((s) => s.enemies.find((e) => e.type === "booth" && !e.dying));
   const over = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
+  // La flecha sale unos segundos cuando la caseta entra en tu campo de visión
+  const seenAt = useRef<{ id: string; t: number } | null>(null);
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    const age = booth ? t - booth.spawnTime : 99;
+    if (booth && seenAt.current?.id !== booth.id && booth.position.z - playerWorldPosition.z < 32 && booth.position.z > playerWorldPosition.z - 4) {
+      seenAt.current = { id: booth.id, t };
+    }
+    const age = booth && seenAt.current?.id === booth.id ? t - seenAt.current.t : 99;
     const on = !!booth && age < SHOW_FOR;
     const fade = on ? Math.min(1, (SHOW_FOR - age) / 1) : 0;
     red.opacity = fade;

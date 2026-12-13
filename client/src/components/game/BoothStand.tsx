@@ -55,24 +55,8 @@ export function BoothStand({ health, maxHealth, hitColor }: { health: number; ma
   const balloons = useRef<THREE.Group>(null);
   // Cuanto más dañada, más se tuerce el tejado
   const damage = 1 - health / maxHealth;
-  // Aparición: la caseta brota del suelo con un rebote, entre una nube de polvo
-  const root = useRef<THREE.Group>(null);
-  const dust = useRef<THREE.Group>(null);
-  const born = useRef(-1);
   useFrame((state) => {
     const t = state.clock.elapsedTime;
-    if (born.current < 0) born.current = t;
-    const a = t - born.current;
-    if (root.current) {
-      const k = a >= 0.7 ? 1 : a < 0.45 ? (a / 0.45) * 1.15 : 1.15 - ((a - 0.45) / 0.25) * 0.15;
-      root.current.scale.set(k, k, k);
-    }
-    if (dust.current) {
-      dust.current.visible = a < 1.1;
-      const d = Math.min(1, a / 1.1);
-      dust.current.scale.setScalar(1 + d * 2.2);
-      dust.current.children.forEach((c) => (((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - d)));
-    }
     if (flag.current) flag.current.rotation.y = Math.sin(t * 3) * 0.35;
     if (shield.current) {
       shield.current.rotation.y = t * 2;
@@ -84,15 +68,7 @@ export function BoothStand({ health, maxHealth, hitColor }: { health: number; ma
 
   return (
     <group>
-      <group ref={dust}>
-        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-          <mesh key={i} position={[Math.cos((i / 8) * Math.PI * 2) * 1.6, 0.35, Math.sin((i / 8) * Math.PI * 2) * 1.6]} scale={0.5 + (i % 3) * 0.15}>
-            <icosahedronGeometry args={[1, 1]} />
-            <meshBasicMaterial color="#e9dcc4" transparent opacity={0.75} depthWrite={false} />
-          </mesh>
-        ))}
-      </group>
-      <group ref={root} scale={0}>
+      <group>
       {/* Tarima y mostrador a rayas */}
       <P geo={G.box} mat={mats.wood} at={[0, 0.12, 0]} scale={[3.2, 0.24, 2.6]} />
       <P geo={G.box} mat={mats.red} at={[0, 0.8, -0.65]} scale={[2.9, 1.1, 0.9]} />
