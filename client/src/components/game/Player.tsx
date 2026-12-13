@@ -2,7 +2,7 @@ import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls, Html } from "@react-three/drei";
 import * as THREE from "three";
-import { Commando } from "./Commando";
+import { Soldier } from "./Soldier";
 import { useArcadeGame, type Vec3, type ActivePowerUp } from "@/lib/stores/useArcadeGame";
 import { updatePlayerWorldPosition, updatePlayerWorldDirection } from "@/lib/stores/playerPositionRef";
 
@@ -323,7 +323,7 @@ export function Player() {
   return (
     <>
       <group ref={meshRef} position={[0, 0.5, 0]}>
-        <Commando />
+        <Soldier />
       </group>
       
       {activePowerUps.map((pu) => (
