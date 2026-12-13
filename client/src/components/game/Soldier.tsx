@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useAnimations, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { muzzleOffset, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 
@@ -44,6 +44,10 @@ export function Soldier() {
   const lastBullet = useRef<unknown>(null);
   const shootTimer = useRef(0);
   const tilt = useRef(0);
+  const flash = useRef<THREE.Group>(null);
+  const flashTime = useRef(0);
+  const gun = useMemo(() => model.getObjectByName(WEAPON) ?? null, [model]);
+  const gunBox = useMemo(() => new THREE.Box3(), []);
 
   const play = (name: Clip) => {
     if (current.current === name) return;
@@ -75,7 +79,10 @@ export function Soldier() {
     const bullets = useArcadeGame.getState().bullets;
     const mine = bullets.filter((b) => b.fromPlayer);
     const newest = mine.length ? mine[mine.length - 1].id : null;
-    if (newest !== null && newest !== lastBullet.current) shootTimer.current = 0.6;
+    if (newest !== null && newest !== lastBullet.current) {
+      shootTimer.current = 0.6;
+      flashTime.current = 0.06;
+    }
     lastBullet.current = newest;
     shootTimer.current = Math.max(0, shootTimer.current - dt);
     const shooting = shootTimer.current > 0;
@@ -90,14 +97,51 @@ export function Soldier() {
     const side = moving ? Math.sign(dx) * (Math.abs(dx) > Math.abs(dz) * 0.3 ? 1 : 0) : 0;
     tilt.current += (side * 0.35 - tilt.current) * Math.min(1, dt * 10);
     if (lean.current) lean.current.rotation.y = tilt.current;
+
+    // Boca del fusil: el extremo más adelantado del arma
+    if (gun) {
+      gunBox.setFromObject(gun);
+      if (!gunBox.isEmpty()) {
+        const target = new THREE.Vector3(
+          (gunBox.min.x + gunBox.max.x) / 2 - playerWorldPosition.x,
+          (gunBox.min.y + gunBox.max.y) / 2 - playerWorldPosition.y,
+          gunBox.max.z - playerWorldPosition.z,
+        );
+        muzzleOffset.lerp(target, Math.min(1, dt * 20));
+      }
+    }
+
+    // Fogonazo
+    flashTime.current = Math.max(0, flashTime.current - dt);
+    if (flash.current) {
+      const on = flashTime.current > 0;
+      flash.current.visible = on;
+      if (on) {
+        flash.current.position.copy(muzzleOffset);
+        flash.current.rotation.z = Math.random() * Math.PI;
+        flash.current.scale.setScalar(0.8 + Math.random() * 0.6);
+      }
+    }
   });
 
   return (
-    <group ref={lean}>
-      <group ref={holder} position={[0, offsetY, 0]} scale={scale}>
-        <primitive object={model} />
+    <>
+      <group ref={lean}>
+        <group ref={holder} position={[0, offsetY, 0]} scale={scale}>
+          <primitive object={model} />
+        </group>
       </group>
-    </group>
+      <group ref={flash} visible={false}>
+        <mesh rotation={[-Math.PI / 2.6, 0, 0]}>
+          <circleGeometry args={[0.32, 6]} />
+          <meshBasicMaterial color="#ffd23a" side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
+        <mesh rotation={[-Math.PI / 2.6, 0, 0.5]} position={[0, 0.01, 0]}>
+          <circleGeometry args={[0.17, 6]} />
+          <meshBasicMaterial color="#ffffff" side={THREE.DoubleSide} toneMapped={false} />
+        </mesh>
+      </group>
+    </>
   );
 }
 

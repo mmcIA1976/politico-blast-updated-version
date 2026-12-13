@@ -10,3 +10,7 @@ export function updatePlayerWorldPosition(x: number, y: number, z: number) {
 export function updatePlayerWorldDirection(x: number, y: number, z: number) {
   playerWorldDirection.set(x, y, z);
 }
+
+// Distancia del centro del jugador a la boca del fusil (la actualiza el soldado cada fotograma).
+// Solo se usa para dibujar las balas saliendo del cañón; la lógica de impactos no cambia.
+export const muzzleOffset = new THREE.Vector3(0.3, 0.6, 0.6);

@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame, type Bullet, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { muzzleOffset } from "@/lib/stores/playerPositionRef";
 
 const PLAYER_BULLET_COLORS: Record<PlayerBulletStyle, string> = {
   default: "#ff1b2d",
@@ -70,6 +71,7 @@ function EnemyBullet({ bullet }: { bullet: Bullet }) {
 }
 
 export function Bullets() {
+  const muzzleGroup = useRef<THREE.Group>(null);
   const bullets = useArcadeGame(s => s.bullets);
   const updateBullets = useArcadeGame(s => s.updateBullets);
   const isLevelTransitioning = useArcadeGame(s => s.isLevelTransitioning);
@@ -96,6 +98,7 @@ export function Bullets() {
   };
   
   useFrame((_, rawDelta) => {
+    muzzleGroup.current?.position.set(muzzleOffset.x, muzzleOffset.y, Math.max(0, muzzleOffset.z - 0.5));
     // Pausar durante transiciones de nivel
     if (isLevelTransitioning) return;
     
@@ -180,6 +183,8 @@ export function Bullets() {
   
   return (
     <group>
+      {/* Las balas del jugador se dibujan desplazadas hasta la boca del fusil */}
+      <group ref={muzzleGroup}>
       {PLAYER_STYLES.map((style) => (
         <instancedMesh
           key={style}
@@ -196,6 +201,7 @@ export function Bullets() {
           />
         </instancedMesh>
       ))}
+      </group>
       {enemyBullets.map((bullet) => (
         <group key={bullet.id} position={[bullet.position.x, bullet.position.y, bullet.position.z]}>
           <EnemyBullet bullet={bullet} />
