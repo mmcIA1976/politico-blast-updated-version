@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useArcadeGame, type Bullet, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { muzzleOffset } from "@/lib/stores/playerPositionRef";
@@ -13,7 +14,55 @@ const PLAYER_BULLET_COLORS: Record<PlayerBulletStyle, string> = {
   rapid: "#ffb020",
 };
 const PLAYER_BULLET_SCALE: Record<PlayerBulletStyle, number> = { default: 1, triple: 1, power: 1.7, rapid: 0.85 };
-const tracerGeo = new THREE.CapsuleGeometry(0.11, 0.75, 4, 8).rotateX(Math.PI / 2);
+
+// Trazadora de shooter moderno: núcleo blanco incandescente, halo de color y estela que se desvanece.
+// Todo con mezcla aditiva para que brille. La estela sale hacia atrás (-z local).
+const TRAIL_LEN = 3.4;
+function trailTexture() {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 32;
+  const g = c.getContext("2d")!;
+  for (let y = 0; y < 32; y++) {
+    const v = 1 - Math.abs(y - 15.5) / 16;
+    const grad = g.createLinearGradient(0, 0, 256, 0);
+    grad.addColorStop(0, "rgba(255,255,255,0)");
+    grad.addColorStop(0.7, `rgba(255,255,255,${0.55 * v * v})`);
+    grad.addColorStop(0.95, `rgba(255,255,255,${v * v})`);
+    grad.addColorStop(1, `rgba(255,255,255,${v})`);
+    g.fillStyle = grad;
+    g.fillRect(0, y, 256, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.35, "rgba(255,255,255,0.55)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+// Dos planos cruzados (horizontal y vertical) para que la estela se vea desde la cámara alta
+const trailGeo = mergeGeometries([
+  new THREE.PlaneGeometry(TRAIL_LEN, 0.5).rotateX(-Math.PI / 2).rotateY(Math.PI / 2).translate(0, 0, -TRAIL_LEN / 2),
+  new THREE.PlaneGeometry(TRAIL_LEN, 0.5).rotateY(Math.PI / 2).translate(0, 0, -TRAIL_LEN / 2),
+])!;
+const glowGeo = new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2);
+const coreGeo = new THREE.CapsuleGeometry(0.07, 0.5, 3, 8).rotateX(Math.PI / 2);
+let textures: { trail: THREE.Texture; glow: THREE.Texture } | null = null;
+const getTextures = () => (textures ??= { trail: trailTexture(), glow: glowTexture() });
+const additive = (map: THREE.Texture, color: string) =>
+  new THREE.MeshBasicMaterial({ map, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+const coreMat = new THREE.MeshBasicMaterial({ color: "#fffbe8", toneMapped: false });
 
 // Bala enemiga genérica: orbe morado con núcleo claro y contorno, bien distinta de las del jugador
 const orbInk = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
@@ -106,6 +155,14 @@ export function Bullets() {
     power: refPower,
     rapid: refRapid,
   };
+  const trailRefs = useRef<Partial<Record<PlayerBulletStyle, THREE.InstancedMesh | null>>>({});
+  const glowRefs = useRef<Partial<Record<PlayerBulletStyle, THREE.InstancedMesh | null>>>({});
+  const layerMats = useMemo(() => {
+    const t = getTextures();
+    const out = {} as Record<PlayerBulletStyle, { trail: THREE.Material; glow: THREE.Material }>;
+    for (const st of PLAYER_STYLES) out[st] = { trail: additive(t.trail, PLAYER_BULLET_COLORS[st]), glow: additive(t.glow, PLAYER_BULLET_COLORS[st]) };
+    return out;
+  }, []);
   
   useFrame((_, rawDelta) => {
     muzzleGroup.current?.position.set(muzzleOffset.x, muzzleOffset.y, Math.max(0, muzzleOffset.z - 0.5));
@@ -169,24 +226,40 @@ export function Bullets() {
     
     PLAYER_STYLES.forEach((style) => {
       const mesh = refs[style].current;
-      if (!mesh) return;
+      const trail = trailRefs.current[style];
+      const glow = glowRefs.current[style];
+      if (!mesh || !trail || !glow) return;
       const bucket = playerBuckets[style];
       const count = Math.min(bucket.length, MAX_PLAYER_BULLETS_PER_STYLE);
+      const k = PLAYER_BULLET_SCALE[style];
       for (let i = 0; i < count; i++) {
         const b = bucket[i];
+        const yaw = Math.atan2(b.direction.x, b.direction.z);
+        // La estela crece al salir del cañón para no atravesar al soldado
+        const travelled = Math.max(0.05, Math.min(1, (b.position.z - playerWorldPosition.z) / TRAIL_LEN));
         dummy.position.set(b.position.x, b.position.y, b.position.z);
-        dummy.rotation.set(0, Math.atan2(b.direction.x, b.direction.z), 0);
-        dummy.scale.setScalar(PLAYER_BULLET_SCALE[style]);
+        dummy.rotation.set(0, yaw, 0);
+        dummy.scale.setScalar(k);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
+        dummy.scale.set(k, k, k * travelled);
+        dummy.updateMatrix();
+        trail.setMatrixAt(i, dummy.matrix);
+        dummy.scale.setScalar(k);
+        dummy.updateMatrix();
+        glow.setMatrixAt(i, dummy.matrix);
       }
+      dummy.position.set(0, -999, 0);
+      dummy.scale.set(0, 0, 0);
+      dummy.updateMatrix();
       for (let i = count; i < MAX_PLAYER_BULLETS_PER_STYLE; i++) {
-        dummy.position.set(0, -999, 0);
-        dummy.scale.set(0, 0, 0);
-        dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
+        trail.setMatrixAt(i, dummy.matrix);
+        glow.setMatrixAt(i, dummy.matrix);
       }
       mesh.instanceMatrix.needsUpdate = true;
+      trail.instanceMatrix.needsUpdate = true;
+      glow.instanceMatrix.needsUpdate = true;
     });
   }, [bullets, dummy, playerBuckets]);
   
@@ -197,15 +270,11 @@ export function Bullets() {
       {/* Las balas del jugador se dibujan desplazadas hasta la boca del fusil */}
       <group ref={muzzleGroup}>
       {PLAYER_STYLES.map((style) => (
-        <instancedMesh
-          key={style}
-          ref={refs[style]}
-          args={[undefined as any, undefined as any, MAX_PLAYER_BULLETS_PER_STYLE]}
-          frustumCulled={false}
-        >
-          <primitive object={tracerGeo} attach="geometry" />
-          <meshBasicMaterial color={PLAYER_BULLET_COLORS[style]} toneMapped={false} />
-        </instancedMesh>
+        <group key={style}>
+          <instancedMesh ref={(el) => (trailRefs.current[style] = el)} args={[trailGeo, layerMats[style].trail, MAX_PLAYER_BULLETS_PER_STYLE]} frustumCulled={false} renderOrder={5} />
+          <instancedMesh ref={(el) => (glowRefs.current[style] = el)} args={[glowGeo, layerMats[style].glow, MAX_PLAYER_BULLETS_PER_STYLE]} frustumCulled={false} renderOrder={6} />
+          <instancedMesh ref={refs[style]} args={[coreGeo, coreMat, MAX_PLAYER_BULLETS_PER_STYLE]} frustumCulled={false} renderOrder={7} />
+        </group>
       ))}
       </group>
       {enemyBullets.map((bullet) => (

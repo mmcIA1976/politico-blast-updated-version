@@ -459,7 +459,7 @@ export function StreetProps() {
       
       const carColors = ['#ff0000', '#0000ff', '#ffff00', '#ffffff', '#000000', '#00ff00'];
       for (let z = -5; z < maxZ; z += 40) {
-        const side = z % 80 === 5 ? -12 : 12;
+        const side = z % 80 === 5 ? -11.6 : 11.6;
         const colorIndex = Math.floor(z / 40) % carColors.length;
         items.push({ type: 'car', position: [side, 0, z], color: carColors[colorIndex] });
       }
@@ -586,7 +586,7 @@ export function StreetProps() {
           size = { x: 1.2, y: 1, z: 0.6 };
           break;
         case 'car':
-          size = { x: 1.5, y: 1, z: 3 };
+          size = { x: 2.2, y: 1, z: 4.4 }; // coches a escala real
           break;
         case 'planter':
           size = { x: 1, y: 1.2, z: 1 };

@@ -156,8 +156,9 @@ export function ComicCar({ position, color, model }: { position: Pos; color: str
     return k === 1 ? "taxi" : k === 3 ? "van" : "sedan";
   }, [position, model]);
   const flip = position[0] > 0 ? Math.PI : 0; // los de la derecha miran al otro lado, como en la realidad
+  // Escala real: frente al soldado y los peatones (≈1,8 m) un coche mide ≈4,4 m
   return (
-    <group position={position} rotation={[0, flip, 0]}>
+    <group position={position} rotation={[0, flip, 0]} scale={1.45}>
       {kind === "taxi" ? <Taxi /> : kind === "van" ? <Van paint={paint} /> : <Sedan paint={paint} />}
     </group>
   );
