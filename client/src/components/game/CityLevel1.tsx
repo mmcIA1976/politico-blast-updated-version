@@ -8,7 +8,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { TILE, asphaltTexture, panotTexture, slabTexture } from "./parkTextures";
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
 import { building } from "./buildings";
-import { casaBatllo, flowerStall, laPedrera, palm, trencadisBench } from "./gaudi";
+import { casaBatllo, flowerStall, laPedrera, palm } from "./gaudi";
 import { levelStart } from "./rideConfig";
 import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -62,7 +62,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
   // Paso de cebra y alcantarilla
   if (seed % 2 === 0 && !plaza) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
 
-  // Eixample: cruces con calles laterales y chaflanes, carril bici, bancos de trencadís y quioscos de flores
+  // Eixample: cruces con calles laterales, carril bici y quioscos de flores
   const eixample = t.style === "eixample";
   const crossing = eixample && seed % 2 === 0 && !plaza && !landmark;
   if (eixample) {
@@ -77,7 +77,6 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
         for (const zz of [5.2, 10.8]) for (let x = 21.4; x < 22.8; x += 0.5) b.box([0.3, 0.025, 1.6], [s * x, 0.012, zz], "#f7f0df");
       }
     }
-    if (!plaza && seed % 3 === 1) trencadisBench(b, rnd, (seed % 2 ? 1 : -1) * 17.6, 13.5);
     if (!plaza && seed % 4 === 0) flowerStall(b, rnd, 17.6, 22.5);
   }
 
