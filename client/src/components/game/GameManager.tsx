@@ -140,13 +140,14 @@ const releaseAllEnemies = () => {
 const DEBRIS_SHARDS_PER_ENEMY = 2; // Reducido de 4 a 2 para mejor rendimiento
 
 // Max enemies per level (not boss levels)
+// Ciudades un 30 % más largas: un 30 % más de enemigos
 const BASE_MAX_ENEMIES: Record<number, number> = {
   1: 13,
-  2: 15,
-  3: 18,
-  4: 20,
-  5: 22,
-  6: 25,
+  2: 20,
+  3: 23,
+  4: 26,
+  5: 29,
+  6: 33,
   8: 15,
   9: 18,
   10: 20,
@@ -239,8 +240,8 @@ export function GameManager() {
     if (phase !== "playing") return;
     
     // Pausar el juego durante transiciones de nivel
-    const { isLevelTransitioning } = useArcadeGame.getState();
-    if (isLevelTransitioning) return;
+    const { isLevelTransitioning, launching } = useArcadeGame.getState();
+    if (isLevelTransitioning || launching) return;
     
     const delta = Math.min(rawDelta, 0.05);
     const currentTime = state.clock.getElapsedTime();

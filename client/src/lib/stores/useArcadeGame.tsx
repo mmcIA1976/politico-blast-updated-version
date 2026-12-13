@@ -129,6 +129,9 @@ interface ArcadeGameState {
   // Minifase en vehículo entre ciudades (null = se juega a pie)
   ride: { from: number } | null;
   setRide: (ride: { from: number } | null) => void;
+  // Arranque en moto y salto de la barricada (el soldado a pie se oculta)
+  launching: boolean;
+  setLaunching: (v: boolean) => void;
   
   setPhase: (phase: GamePhase) => void;
   setTouchControl: (control: keyof TouchControls, value: boolean) => void;
@@ -203,6 +206,8 @@ export const useArcadeGame = create<ArcadeGameState>()(
     armorUpAmount: 0,
     ride: null,
     setRide: (ride) => set({ ride }),
+    launching: false,
+    setLaunching: (launching) => set({ launching }),
     
     setPhase: (phase) => set({ phase }),
     
@@ -378,6 +383,7 @@ export const useArcadeGame = create<ArcadeGameState>()(
       showArmorUpEffect: false,
       armorUpAmount: 0,
       ride: null,
+      launching: false,
     }),
     
     clearBattlefield: () => set({

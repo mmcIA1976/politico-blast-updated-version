@@ -227,6 +227,7 @@ export function Player() {
   const lives = useArcadeGame(s => s.lives);
   const level = useArcadeGame(s => s.level);
   const isLevelTransitioning = useArcadeGame(s => s.isLevelTransitioning);
+  const launching = useArcadeGame(s => s.launching);
   const setPlayerPosition = useArcadeGame(s => s.setPlayerPosition);
   const setPlayerDirection = useArcadeGame(s => s.setPlayerDirection);
   const hasActivePowerUp = useArcadeGame(s => s.hasActivePowerUp);
@@ -244,7 +245,7 @@ export function Player() {
   }, [playerPosition.z, lives]);
   
   useFrame((state, delta) => {
-    if (phase !== "playing" || !meshRef.current || isLevelTransitioning) return;
+    if (phase !== "playing" || !meshRef.current || isLevelTransitioning || launching) return;
     
     const dt = Math.min(delta, 0.05);
     
@@ -337,7 +338,7 @@ export function Player() {
   
   return (
     <>
-      <group ref={meshRef} position={[0, 0.5, 0]}>
+      <group ref={meshRef} position={[0, 0.5, 0]} visible={!launching}>
         <Soldier />
       </group>
       
