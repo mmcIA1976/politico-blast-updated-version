@@ -3,7 +3,7 @@ import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { Ink, toonRamp } from "./comic";
+import { OctopusBody } from "./OctopusBody";
 
 // Función para calcular el color según el porcentaje de vida
 function getHealthColor(healthPercent: number): string {
@@ -23,15 +23,7 @@ function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, 
   
   return (
     <>
-      <mesh position={[0, 0.5, 0]} castShadow>
-        <boxGeometry args={[0.7, 1, 0.7]} />
-        {level === 1 ? (
-          <meshToonMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} gradientMap={toonRamp} />
-        ) : (
-          <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
-        )}
-        {level === 1 && <Ink width={0.07} />}
-      </mesh>
+      <OctopusBody color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
       <mesh position={[0, 1.4, -0.5]} rotation={[0, Math.PI, 0]}>
         <circleGeometry args={[1.0, 32]} />
         <meshStandardMaterial map={level >= 4 && level <= 6 ? faceTexture2 : faceTexture} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
