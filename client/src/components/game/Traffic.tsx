@@ -1,0 +1,235 @@
+import { useRef, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Billboard, Text } from "@react-three/drei";
+import * as THREE from "three";
+import scoreFont from "@fontsource/inter/files/inter-latin-800-normal.woff?url";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { useAudio } from "@/lib/stores/useAudio";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { ComicCar } from "./ComicCar";
+import { Motorbike } from "./Motorbike";
+import { Part, G, m } from "./CityLife";
+import { cityTheme, monumentZone } from "./cityThemes";
+import { hasRide, parkedBike } from "./rideConfig";
+import { downArrow } from "./BoothIndicator";
+
+// Tráfico en las ciudades asfaltadas: unos pocos coches y motos circulan por la calle.
+// Si te atropellan pierdes una vida (o una carga de armadura). Si chocan con un enemigo,
+// el vehículo da un volantazo y sigue, pero el enemigo no muere.
+const SLOTS = 3;
+const ONCOMING = [4, 8]; // carriles que vienen de frente (a la izquierda de la pantalla)
+const SAME_WAY = [-4, -8]; // carriles que van en tu sentido (te adelantan por detrás)
+const WARN_TIME = 1.3;
+const HIT_COOLDOWN = 1.6;
+const COLORS = ["#e8392f", "#2f6fe8", "#ffc83a", "#f2f2ee", "#3cc46a", "#7a2fb8"];
+const MODELS = ["sedan", "taxi", "van"] as const;
+type Kind = "sedan" | "taxi" | "van" | "moto";
+
+type Car = {
+  on: boolean; kind: Kind; color: string; lane: number; x: number; z: number; dir: 1 | -1; speed: number;
+  vx: number; yaw: number; bumpT: number; bonk: number;
+};
+
+const SIZE: Record<Kind, { w: number; l: number }> = {
+  sedan: { w: 1.25, l: 2.2 },
+  taxi: { w: 1.25, l: 2.2 },
+  van: { w: 1.35, l: 2.3 },
+  moto: { w: 0.5, l: 1.15 },
+};
+
+const warnMat = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false });
+const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+
+function Rider({ jacket }: { jacket: string }) {
+  return (
+    <group position={[0, 0.95, -0.35]}>
+      <Part geo={G.body} color={jacket} at={[0, 0.45, 0.05]} rot={[0.35, 0, 0]} />
+      <Part geo={G.leg} color="#2c2c38" at={[-0.16, 0.25, 0.25]} rot={[1.3, 0, 0]} />
+      <Part geo={G.leg} color="#2c2c38" at={[0.16, 0.25, 0.25]} rot={[1.3, 0, 0]} />
+      <Part geo={G.leg} color={jacket} at={[-0.3, 0.78, 0.25]} rot={[1.2, 0, 0.2]} scale={0.85} />
+      <Part geo={G.leg} color={jacket} at={[0.3, 0.78, 0.25]} rot={[1.2, 0, -0.2]} scale={0.85} />
+      <Part geo={G.head} color="#f2f2ee" at={[0, 1.05, 0.15]} scale={1.25} />
+      <mesh geometry={G.head} material={m("#1e1b22")} position={[0, 1.05, 0.3]} scale={[0.95, 0.5, 0.9]} />
+    </group>
+  );
+}
+
+export function Traffic() {
+  const level = useArcadeGame((s) => s.level);
+  const theme = cityTheme(level);
+  const active = hasRide(level) && !!theme && !theme.park && !theme.bullring;
+  const { playPlayerDamage, playHit } = useAudio();
+
+  const cars = useRef<Car[]>(Array.from({ length: SLOTS }, () => ({ on: false, kind: "sedan", color: COLORS[0], lane: 4, x: 4, z: 0, dir: -1, speed: 9, vx: 0, yaw: 0, bumpT: -9, bonk: 0 })));
+  const [looks, setLooks] = useState<{ kind: Kind; color: string }[]>(() => cars.current.map((c) => ({ kind: c.kind, color: c.color })));
+  const groups = useRef<(THREE.Group | null)[]>([]);
+  const yaws = useRef<(THREE.Group | null)[]>([]);
+  const bonks = useRef<(THREE.Group | null)[]>([]);
+  const wheels = useRef<THREE.Group[][]>(Array.from({ length: SLOTS }, () => []));
+  const warn = useRef<THREE.Group>(null);
+  const timer = useRef(4);
+  const pending = useRef<{ t: number; lane: number; kind: Kind; color: string } | null>(null);
+  const lastHit = useRef(-9);
+
+  const spawn = (slot: number, c: Partial<Car>) => {
+    const car = cars.current[slot];
+    Object.assign(car, { on: true, vx: 0, yaw: 0, bumpT: -9, bonk: 0 }, c);
+    car.x = car.lane;
+    setLooks((l) => l.map((v, i) => (i === slot ? { kind: car.kind, color: car.color } : v)));
+  };
+
+  useFrame((state, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const st = useArcadeGame.getState();
+    const t = state.clock.elapsedTime;
+    const playing = active && st.phase === "playing" && !st.isLevelTransitioning && !st.launching;
+    const px = playerWorldPosition.x;
+    const pz = playerWorldPosition.z;
+    const nearEnd = pz > parkedBike(level).z - 45;
+
+    if (!playing) {
+      cars.current.forEach((c, i) => {
+        if (!active) c.on = false;
+        if (groups.current[i]) groups.current[i]!.visible = c.on;
+      });
+      if (warn.current) warn.current.visible = false;
+      return;
+    }
+
+    // ---- Aparición: de frente casi siempre; a veces por detrás, con aviso ----
+    timer.current -= dt;
+    const free = cars.current.findIndex((c) => !c.on);
+    if (pending.current) {
+      pending.current.t -= dt;
+      if (pending.current.t <= 0) {
+        const p = pending.current;
+        pending.current = null;
+        if (free >= 0) spawn(free, { kind: p.kind, color: p.color, lane: p.lane, z: pz - 17, dir: 1, speed: p.kind === "moto" ? 14 : 12.5 });
+      }
+    } else if (timer.current <= 0 && free >= 0 && !nearEnd) {
+      timer.current = (level === 1 ? 6.5 : 5) + Math.random() * 3;
+      const kind: Kind = Math.random() < 0.3 ? "moto" : MODELS[Math.floor(Math.random() * MODELS.length)];
+      const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+      if (Math.random() < 0.25) {
+        pending.current = { t: WARN_TIME, lane: SAME_WAY[Math.floor(Math.random() * 2)], kind, color };
+      } else {
+        const lane = ONCOMING[Math.floor(Math.random() * 2)];
+        spawn(free, { kind, color, lane, z: pz + 46, dir: -1, speed: kind === "moto" ? 12 + Math.random() * 2 : 8 + Math.random() * 3 });
+      }
+    }
+
+    // Aviso de que viene uno por detrás
+    if (warn.current) {
+      const p = pending.current;
+      warn.current.visible = !!p;
+      if (p) {
+        warn.current.position.set(p.lane, 0, pz - 2.5 + Math.sin(t * 12) * 0.3);
+      }
+    }
+
+    // ---- Movimiento y choques ----
+    const zone = monumentZone(level);
+    const enemies = st.enemies;
+    cars.current.forEach((c, i) => {
+      const g = groups.current[i];
+      if (!c.on) {
+        if (g) g.visible = false;
+        return;
+      }
+      c.z += c.dir * c.speed * dt;
+      // Carril, rodeando la rotonda del monumento si la hay
+      let target = c.lane;
+      if (zone && zone.x === 0) {
+        const dz = c.z - zone.z;
+        const R = zone.r + 2.2;
+        if (Math.abs(dz) < R) target = Math.sign(c.lane) * Math.max(Math.abs(c.lane), Math.sqrt(R * R - dz * dz));
+      }
+      c.x += (target - c.x) * Math.min(1, dt * 2.5) + c.vx * dt;
+      c.vx *= Math.pow(0.08, dt);
+      c.yaw *= Math.pow(0.05, dt);
+      c.bonk = Math.max(0, c.bonk - dt);
+      const size = SIZE[c.kind];
+
+      // Contra un enemigo: volantazo, el enemigo sigue vivo
+      if (t - c.bumpT > 0.8) {
+        for (const e of enemies) {
+          if (e.dying || e.type === "booth" || e.type === "boss") continue;
+          if (Math.abs(e.position.x - c.x) < size.w + 0.6 && Math.abs(e.position.z - c.z) < size.l + 0.5) {
+            const side = Math.sign(c.x - e.position.x) || 1;
+            c.vx = side * 7;
+            c.yaw = side * 0.55 * c.dir;
+            c.bumpT = t;
+            c.bonk = 0.7;
+            playHit();
+            break;
+          }
+        }
+      }
+
+      // Atropello
+      if (t - lastHit.current > HIT_COOLDOWN && Math.abs(px - c.x) < size.w + 0.4 && Math.abs(pz - c.z) < size.l + 0.4) {
+        lastHit.current = t;
+        playPlayerDamage();
+        if (!st.consumeArmorCharge()) st.loseLife();
+        c.vx = (Math.sign(c.x - px) || 1) * 5;
+        c.yaw = 0.4;
+        c.bonk = 0.7;
+      }
+
+      if (Math.abs(c.z - pz) > 62 || c.z > parkedBike(level).z - 8) c.on = false;
+
+      if (g) {
+        g.visible = c.on;
+        g.position.set(c.x, 0, c.z);
+        g.rotation.y = (c.dir > 0 ? 0 : Math.PI) + c.yaw;
+      }
+      const y = yaws.current[i];
+      if (y) y.rotation.z = c.kind === "moto" ? -c.vx * 0.04 : Math.sin(t * 40) * c.bonk * 0.05;
+      wheels.current[i].forEach((w) => w && (w.rotation.x += (c.speed * dt) / 0.46));
+      const b = bonks.current[i];
+      if (b) {
+        b.visible = c.bonk > 0;
+        b.scale.setScalar(0.6 + (0.7 - c.bonk) * 1.2);
+      }
+    });
+  });
+
+  if (!active) return null;
+  return (
+    <>
+      {looks.map((l, i) => (
+        <group key={i} ref={(el) => (groups.current[i] = el)} visible={false}>
+          <group ref={(el) => (yaws.current[i] = el)}>
+            {l.kind === "moto" ? (
+              <>
+                <Motorbike ref={{ current: wheels.current[i] }} color={l.color} />
+                <Rider jacket={l.color === "#f2f2ee" ? "#2d5c9e" : "#3a3a48"} />
+              </>
+            ) : (
+              <ComicCar position={[0, 0, 0]} color={l.color} model={l.kind} />
+            )}
+          </group>
+          <group ref={(el) => (bonks.current[i] = el)} visible={false}>
+            <Billboard position={[0, 3.2, 0]}>
+              <Text font={scoreFont} fontSize={0.8} color="#ffd23a" outlineWidth={0.08} outlineColor="#140d12" anchorX="center" anchorY="middle">
+                ¡PUM!
+              </Text>
+            </Billboard>
+          </group>
+        </group>
+      ))}
+      {/* Aviso: viene un vehículo por detrás */}
+      <group ref={warn} visible={false}>
+        <group rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.1, 0]} scale={1.1}>
+          <mesh geometry={downArrow} material={warnMat} />
+          <mesh geometry={downArrow} material={inkMat} scale={1.12} />
+        </group>
+        <Billboard position={[0, 2.2, 0]}>
+          <Text font={scoreFont} fontSize={0.75} color="#ff2a2a" outlineWidth={0.08} outlineColor="#140d12" anchorX="center" anchorY="middle">
+            ¡PIII!
+          </Text>
+        </Billboard>
+      </group>
+    </>
+  );
+}
