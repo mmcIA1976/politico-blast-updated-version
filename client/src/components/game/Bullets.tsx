@@ -17,7 +17,7 @@ const PLAYER_BULLET_SCALE: Record<PlayerBulletStyle, number> = { default: 1, tri
 
 // Trazadora de shooter moderno: núcleo blanco incandescente, halo de color y estela que se desvanece.
 // Todo con mezcla aditiva para que brille. La estela sale hacia atrás (-z local).
-const TRAIL_LEN = 3.4;
+const TRAIL_LEN = 2.2;
 function trailTexture() {
   const c = document.createElement("canvas");
   c.width = 256;
@@ -235,8 +235,12 @@ export function Bullets() {
       for (let i = 0; i < count; i++) {
         const b = bucket[i];
         const yaw = Math.atan2(b.direction.x, b.direction.z);
-        // La estela crece al salir del cañón para no atravesar al soldado
-        const travelled = Math.max(0.05, Math.min(1, (b.position.z - playerWorldPosition.z) / TRAIL_LEN));
+        // Estela fugaz: crece al salir del cañón y a los pocos metros se encoge
+        // hasta quedar en una colita, de modo que solo se ve el proyectil
+        const d = b.position.z - playerWorldPosition.z;
+        const grow = Math.min(1, Math.max(0.05, d / 1.2));
+        const fade = Math.min(1, Math.max(0.12, 1 - (d - 2) / 4));
+        const travelled = grow * fade;
         dummy.position.set(b.position.x, b.position.y, b.position.z);
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.setScalar(k);
