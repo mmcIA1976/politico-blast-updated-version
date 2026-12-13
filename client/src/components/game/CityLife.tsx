@@ -154,7 +154,7 @@ function BarcelonaLife() {
     for (let i = 0; i < 10; i++) {
       const side = i % 2 ? 1 : -1;
       out.push({
-        x: side * (15.6 + (i % 3) * 1.1),
+        x: side * (15.4 + (i % 3) * 0.9),
         z: i * 7,
         dir: i % 3 === 0 ? -1 : 1,
         speed: 0.9 + (i % 4) * 0.2,
@@ -290,7 +290,7 @@ function SantiagoLife() {
     for (let i = 0; i < 9; i++) {
       const side = i % 2 ? 1 : -1;
       out.push({
-        x: side * (16 + (i % 3) * 1.2),
+        x: side * (15.6 + (i % 3) * 0.9),
         z: i * 7,
         dir: i % 3 === 0 ? -1 : 1,
         speed: 1.1 + (i % 4) * 0.25,

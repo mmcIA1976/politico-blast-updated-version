@@ -2,7 +2,7 @@ import { BIKE_GAP, blockadeZ, hasRide } from "./rideConfig";
 import React, { useMemo, useEffect } from "react";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
 import * as THREE from "three";
-import { ComicLamp, ComicBench, ComicCar, ComicPlanter, ComicFountain, ComicParkBench } from "./ComicProps";
+import { ComicLamp, ComicBench, ComicCar, ComicPlanter, ComicFountain, ComicParkBench, ComicTerrace } from "./ComicProps";
 import { cityTheme, monumentZone } from "./cityThemes";
 
 function StreetLamp({ position }: { position: [number, number, number] }) {
@@ -410,10 +410,11 @@ export function StreetProps() {
   
   const props = useMemo(() => {
     let items: Array<{ 
-      type: 'lamp' | 'bench' | 'car' | 'planter' | 'fountain' | 'parkbench' | 'bigfountain' | 'zoocage' | 'zoorock' | 'zoopond' | 'tropicalplant' | 'zooanimal' | 'bossarenatree' | 'redflag'; 
+      type: 'lamp' | 'bench' | 'terrace' | 'car' | 'planter' | 'fountain' | 'parkbench' | 'bigfountain' | 'zoocage' | 'zoorock' | 'zoopond' | 'tropicalplant' | 'zooanimal' | 'bossarenatree' | 'redflag'; 
       position: [number, number, number]; 
       color?: string;
       animalType?: 'lion' | 'penguin' | 'elephant';
+      seed?: number;
     }> = [];
     
     const maxZ = (level === 7 || level === 14) ? 340 : 600;
@@ -465,9 +466,10 @@ export function StreetProps() {
         items.push({ type: 'car', position: [side, 0, z], color: carColors[colorIndex] });
       }
       
-      for (let z = -2; z < maxZ; z += 48) {
-        const side = z % 96 === 8 ? -13 : 13;
-        items.push({ type: 'bench', position: [side, 0, z] });
+      // Terrazas de bar junto a las fachadas, en vez de bancos sueltos en la acera
+      for (let z = -2, k = 0; z < maxZ; z += 34, k++) {
+        const side = k % 2 ? -18.6 : 18.6;
+        items.push({ type: 'terrace', position: [side, 0, z], seed: k });
       }
     } else if (level === 2 || level === 4 || level === 6) {
       for (let z = -10; z < maxZ; z += 24) {
@@ -591,6 +593,9 @@ export function StreetProps() {
         case 'bench':
           size = { x: 1.2, y: 1, z: 0.6 };
           break;
+        case 'terrace':
+          size = { x: 1.6, y: 1, z: 3.6 };
+          break;
         case 'car':
           size = { x: 2.2, y: 1, z: 4.4 }; // coches a escala real
           break;
@@ -647,6 +652,8 @@ export function StreetProps() {
       {props.map((prop, index) => {
         if (isCity && prop.type === 'lamp') {
           return <ComicLamp key={`lamp-${index}`} position={prop.position} variant={cityTheme(level)?.style === "eixample" ? "modernista" : undefined} />;
+        } else if (isCity && prop.type === 'terrace') {
+          return <ComicTerrace key={`terrace-${index}`} position={prop.position} seed={prop.seed ?? index} />;
         } else if (isCity && prop.type === 'bench') {
           return <ComicBench key={`bench-${index}`} position={prop.position} />;
         } else if (isPark && prop.type === 'planter') {
