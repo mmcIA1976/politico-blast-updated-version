@@ -3,54 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame, type Vec3 } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-
-function PowerUpMesh({ type }: { type: "tripleShot" | "speedBoost" | "powerShot" | "rapidFire" | "grenade" }) {
-  const meshRef = useRef<THREE.Mesh>(null);
-  
-  useFrame((state, delta) => {
-    if (meshRef.current) {
-      meshRef.current.rotation.y += delta * 2;
-    }
-  });
-  
-  const getColor = () => {
-    if (type === "tripleShot") return "#ff0000";
-    if (type === "speedBoost") return "#00ff00";
-    if (type === "rapidFire") return "#ffff00";
-    if (type === "grenade") return "#2d5016";
-    return "#ff6600";
-  };
-  
-  if (type === "grenade") {
-    return (
-      <group ref={meshRef as any}>
-        <mesh castShadow>
-          <sphereGeometry args={[0.3, 12, 12]} />
-          <meshStandardMaterial 
-            color="#2d5016"
-            emissive="#2d5016"
-            emissiveIntensity={0.3}
-          />
-        </mesh>
-        <mesh position={[0, 0.25, 0]}>
-          <cylinderGeometry args={[0.1, 0.1, 0.2, 8]} />
-          <meshStandardMaterial color="#444444" />
-        </mesh>
-      </group>
-    );
-  }
-  
-  return (
-    <mesh ref={meshRef} rotation={[0, Math.PI / 4, 0]}>
-      <boxGeometry args={[0.6, 0.6, 0.6]} />
-      <meshStandardMaterial 
-        color={getColor()}
-        emissive={getColor()}
-        emissiveIntensity={0.5}
-      />
-    </mesh>
-  );
-}
+import { ComicPowerUp, PowerUpFontWarmup } from "./ComicPowerUp";
 
 function vec3Distance(a: Vec3, b: Vec3): number {
   const dx = a.x - b.x;
@@ -183,33 +136,13 @@ export function PowerUps() {
   
   return (
     <group>
+      <PowerUpFontWarmup />
       {powerUps.map((powerUp) => (
         <group 
           key={powerUp.id} 
           position={[powerUp.position.x, powerUp.position.y, powerUp.position.z]}
         >
-          <PowerUpMesh type={powerUp.type} />
-          
-          <mesh position={[0, 0.5, 0]}>
-            <sphereGeometry args={[0.2, 8, 8]} />
-            <meshStandardMaterial 
-              color={
-                powerUp.type === "tripleShot" ? "#ffff00" : 
-                powerUp.type === "speedBoost" ? "#ffffff" : 
-                powerUp.type === "rapidFire" ? "#ff00ff" :
-                powerUp.type === "grenade" ? "#88ff88" :
-                "#ff9900"
-              }
-              emissive={
-                powerUp.type === "tripleShot" ? "#ffff00" : 
-                powerUp.type === "speedBoost" ? "#ffffff" : 
-                powerUp.type === "rapidFire" ? "#ff00ff" :
-                powerUp.type === "grenade" ? "#88ff88" :
-                "#ff9900"
-              }
-              emissiveIntensity={0.8}
-            />
-          </mesh>
+          <ComicPowerUp kind={powerUp.type} />
         </group>
       ))}
     </group>
