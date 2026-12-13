@@ -557,6 +557,11 @@ export function StreetProps() {
       }
     }
     
+    // En la plaza lateral del monumento no hay farolas ni bancos de acera
+    const zone = monumentZone(level);
+    if (zone && zone.x !== 0) {
+      return items.filter((it) => !(Math.sign(it.position[0]) === Math.sign(zone.x) && Math.abs(it.position[2] - zone.z) < 12));
+    }
     return items;
   }, [level]);
   
@@ -615,7 +620,7 @@ export function StreetProps() {
     
     // La plaza del monumento también es un obstáculo (hay que rodearla)
     const zone = monumentZone(level);
-    if (zone) obstacles.push({ position: { x: zone.x, y: 0, z: zone.z }, size: { x: 12.4, y: 5, z: 12.4 } });
+    if (zone) obstacles.push({ position: { x: zone.x, y: 0, z: zone.z }, size: zone.x === 0 ? { x: 12.4, y: 5, z: 12.4 } : { x: 10, y: 5, z: 13 } });
     setObstacles(obstacles);
   }, [props, setObstacles, level]);
   

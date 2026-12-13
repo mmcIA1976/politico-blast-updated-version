@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
-import { MONUMENT_RADIUS, monumentZone, type CityTheme } from "./cityThemes";
+import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
+import { building } from "./buildings";
 import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
@@ -96,8 +97,14 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
     b.box([0.07, 0.01, SEG], [s * 16.6, 0.005, mid], "#a8917f");
   }
   // Líneas de carril
-  for (const x of [-5.3, 5.3]) for (let z = 1; z < SEG; z += 5) b.box([0.22, 0.02, 2.4], [x, -0.01, z], "#f7f0df");
-  for (const x of [-0.22, 0.22]) b.box([0.18, 0.02, SEG], [x, -0.01, mid], "#ffc93c");
+  const layout = plaza ? t.monument?.layout : undefined;
+  const ring = layout === "roundabout";
+  const inRing = (z: number) => ring && Math.abs(z - mid) < 11.8;
+  for (const x of [-5.3, 5.3]) for (let z = 1; z < SEG; z += 5) if (!inRing(z)) b.box([0.22, 0.02, 2.4], [x, -0.01, z], "#f7f0df");
+  if (!ring) for (const x of [-0.22, 0.22]) b.box([0.18, 0.02, SEG], [x, -0.01, mid], "#ffc93c");
+  else
+    for (const x of [-0.22, 0.22])
+      for (const zz of [1.6, SEG - 1.6]) b.box([0.18, 0.02, 3.2], [x, -0.01, zz], "#ffc93c");
   // Paso de cebra y alcantarilla
   if (seed % 2 === 0 && !plaza) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
 
@@ -109,8 +116,8 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
     }
   }
 
-  // Plaza-rotonda en mitad de la calle con el monumento de la ciudad
-  if (plaza) {
+  // Rotonda de verdad: isla ajardinada, marcas circulares, ceda el paso e isletas
+  if (ring) {
     const r = MONUMENT_RADIUS;
     b.shape(disc, [0, 0.11, mid], [r, 0.22, r], "#f2e6d0", 0.03);
     b.shape(disc, [0, 0.14, mid], [r - 0.4, 0.26, r - 0.4], "#5aa84f");
@@ -119,45 +126,81 @@ function makeSegment(seed: number, t: CityTheme, plaza = false) {
       const a = (i / 18) * Math.PI * 2;
       b.shape(leafGeo, [Math.cos(a) * (r - 1.3), 0.45, mid + Math.sin(a) * (r - 1.3)], [0.32, 0.3, 0.32], i % 2 ? "#ff5a8a" : "#ffd34d", 0.03);
     }
-    // Monumento con proporciones de cómic: ancho y bajito para que la cámara lo vea entero
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2;
+      if (i % 2) continue;
+      b.shape(new THREE.BoxGeometry(0.2, 0.02, 1.1).rotateY(-a), [Math.cos(a) * 11.2, -0.005, mid + Math.sin(a) * 11.2], [1, 1, 1], "#f7f0df");
+    }
+    for (const zz of [mid - 11.9, mid + 11.9]) {
+      for (let x = 0.6; x < 12.6; x += 1.1) for (const sx of [-1, 1]) b.box([0.6, 0.02, 0.22], [sx * x, -0.004, zz], "#f7f0df");
+      b.box([0.9, 0.22, 2.4], [0, 0.11, zz + (zz < mid ? -1 : 1)], "#f2e6d0", 0.04);
+    }
     const mb = scaled(b, 0, mid, 0.5, 0.3, 0.3);
     if (t.monument?.kind === "sagrada") sagradaFamilia(mb, 0, mid);
     else if (t.monument?.kind === "giralda") giralda(mb, 1.5, mid + 3);
     else if (t.monument?.kind === "santiago") santiago(mb, 0, mid + 1);
   }
+
   b.box([1.4, 0.02, 1.4], [pick([-8, -3, 3, 8]), 0, 18 + rnd() * 8], "#3b3e52", 0);
 
-  // Edificios a ambos lados
-  const walls = t.walls;
-  const awnings = t.awnings;
-  for (const s of [-1, 1]) {
-    let z = 0;
-    while (z < SEG - 2) {
-      const len = Math.min(6 + Math.floor(rnd() * 5), SEG - z);
-      const h = 5 + rnd() * 6;
-      const x = s * 24;
-      const front = s * 20;
-      const zc = z + len / 2;
-      b.box([8, h, len - 0.3], [x, h / 2, zc], pick(walls), 0.14);
-      b.box([8.4, 0.35, len - 0.1], [x, h + 0.17, zc], "#f2e6d0", 0.1);
-      // Local en planta baja con toldo
-      b.box([0.12, 2, len - 1.4], [front - s * 0.05, 1, zc], "#2b2438", 0.06);
-      b.box([1.2, 0.22, len - 1], [front - s * 0.6, 2.35, zc], pick(awnings), 0.08);
-      // Ventanas y balcones
-      for (let y = 3.6; y < h - 0.8; y += 2) {
-        for (let wz = z + 1.3; wz < z + len - 0.9; wz += 1.9) {
-          b.box([0.1, 1.15, 0.95], [front - s * 0.05, y, wz], rnd() < t.litWindows ? "#ffe08a" : "#3a4a6b", 0.07);
-          b.box([0.45, 0.12, 1.25], [front - s * 0.22, y - 0.68, wz], "#f2e6d0");
-        }
-      }
-      if (rnd() < 0.6) b.box([2, 0.9, 1.6], [x - s * 2, h + 0.8, zc], "#8c8c99", 0.1);
+  // Edificios a ambos lados, dejando hueco para la plaza del monumento
+  const PLAZA_A = layout === "roundabout" ? 5.5 : 3;
+  const PLAZA_B = SEG - PLAZA_A;
+  const fill = (s: number, zs: number, ze: number, front = 20) => {
+    let z = zs;
+    while (z < ze - 1.5) {
+      const len = Math.min(6 + Math.floor(rnd() * 5), ze - z);
+      building(b, rnd, t, s, z, len, 5 + rnd() * 6, front);
       z += len;
+    }
+  };
+  for (const s of [-1, 1]) {
+    const isPlaza = layout === "roundabout" || (layout === "side" && s === t.monument?.side);
+    if (!isPlaza) fill(s, 0, SEG);
+    else {
+      fill(s, 0, PLAZA_A);
+      fill(s, PLAZA_B, SEG);
+      // Suelo de la plaza con cuadrícula de losas
+      b.box([27, 0.12, PLAZA_B - PLAZA_A], [s * 26.4, -0.04, mid], t.plaza ?? "#e9dcc4");
+      for (let gz = PLAZA_A + 1.5; gz < PLAZA_B; gz += 3) b.box([26, 0.01, 0.08], [s * 26.5, 0.025, gz], "#cbb79a");
+      for (let gx = 16; gx < 40; gx += 3) b.box([0.08, 0.01, PLAZA_B - PLAZA_A], [s * gx, 0.025, mid], "#cbb79a");
+      // Fachadas de fondo, retranqueadas, para que la plaza siga dentro de la ciudad
+      fill(s, PLAZA_A, PLAZA_B, 34);
+      if (layout === "roundabout") {
+        // Jardincillos con bancos y árboles
+        for (const zz of [mid - 4, mid + 4]) {
+          b.box([5, 0.25, 3], [s * 27, 0.12, zz], "#5aa84f", 0.04);
+          b.shape(trunkGeo, [s * 27, 0.8, zz], [1, 1, 1], "#6b4430", 0.05);
+          b.shape(leafGeo, [s * 27, 2.3, zz], [1.2, 1.1, 1.2], t.greens[0], 0.07);
+          b.box([0.5, 0.45, 2], [s * 24.2, 0.3, zz], "#b06a32", 0.04);
+        }
+      } else {
+        // Plaza lateral: monumento junto a la acera, farolas fernandinas y bancos
+        const mx = s * SIDE_MONUMENT_X;
+        const mb = scaled(b, mx, mid, 0.5, 0.3, 0.12);
+        if (t.monument?.kind === "giralda") {
+          giralda(mb, mx + s * 2, mid + 3);
+          // Naranjos alrededor, como en el Patio de los Naranjos
+          for (const [dx, dz] of [[-6, -8], [-6, 8], [7, -9], [7, 9]] as const) {
+            const tx = mx + s * dx;
+            b.shape(trunkGeo, [tx, 0.8, mid + dz], [1, 1, 1], "#6b4430", 0.05);
+            b.shape(leafGeo, [tx, 2.1, mid + dz], [1.1, 1, 1.1], "#2f7a3a", 0.07);
+            for (let k = 0; k < 6; k++) b.shape(leafGeo, [tx + Math.cos(k) * 0.95, 2 + (k % 3) * 0.3, mid + dz + Math.sin(k) * 0.95], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
+          }
+        } else if (t.monument?.kind === "santiago") santiago(mb, mx, mid + 1);
+        else if (t.monument?.kind === "sagrada") sagradaFamilia(mb, mx, mid);
+        // Bancos de piedra frente al monumento
+        for (const zz of [PLAZA_A + 2, PLAZA_B - 2]) b.box([0.6, 0.45, 2.4], [s * 16.6, 0.25, zz], "#c9c2b0", 0.05);
+      }
     }
     // Árboles en alcorque junto al bordillo (x≈13), dejando libre la acera para los peatones.
     // Van en z = 5, 15 y 25 de cada tramo: las farolas caen siempre en múltiplos de 10,
     // así que los árboles quedan intercalados entre ellas.
     for (const base of [5, 15, 25]) {
       const tz = base + (rnd() - 0.5) * 1.2;
+      // En las plazas no hay árboles junto al bordillo: dejan ver el monumento
+      const plazaSide = layout === "roundabout" || (layout === "side" && s === t.monument?.side);
+      if (plazaSide && tz > PLAZA_A && tz < PLAZA_B) continue;
       const tx = s * 14.1;
       const size = 0.85 + rnd() * 0.3;
       const greens = t.greens;

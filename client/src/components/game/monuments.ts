@@ -39,6 +39,7 @@ export function sagradaFamilia(b: Builder, x: number, z: number) {
   const tower = (tx: number, tz: number, h: number, i: number) => {
     b.shape(cyl8(0.55, 1.25, h), [tx, h / 2, tz], [1, 1, 1], stone, 0.1);
     for (let y = 3; y < h - 3; y += 2.2) b.box([0.25, 1.2, 0.25], [tx, y, tz - 1.0 + y * 0.02], "#4a3b30", 0);
+    for (const a of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) b.box([0.18, h * 0.8, 0.18], [tx + Math.cos(a) * 0.95, h * 0.42, tz + Math.sin(a) * 0.95], stoneDark, 0);
     b.shape(ball, [tx, h + 0.7, tz], [0.75, 1.1, 0.75], mosaic[i % mosaic.length], 0.06);
     b.shape(ball, [tx, h + 1.6, tz], [0.4, 0.4, 0.4], mosaic[(i + 2) % mosaic.length], 0.05);
     b.box([0.12, 0.9, 0.12], [tx, h + 2.3, tz], "#ffffff", 0.03);
@@ -47,7 +48,13 @@ export function sagradaFamilia(b: Builder, x: number, z: number) {
   [-4.2, -1.5, 1.5, 4.2].forEach((dx, i) => tower(x + dx, z + 10.5, i === 1 || i === 2 ? 20 : 17.5, i + 1));
   // Portada con pórtico
   b.box([7, 6, 1.2], [x, 3, z - 10.6], stoneDark, 0.1);
-  for (const dx of [-2.2, 0, 2.2]) b.box([1.4, 3.6, 0.3], [x + dx, 1.8, z - 11.25], "#4a3b30", 0.05);
+  for (const dx of [-2.2, 0, 2.2]) {
+    b.box([1.4, 3.6, 0.3], [x + dx, 1.8, z - 11.25], "#4a3b30", 0.05);
+    b.shape(cone, [x + dx, 7, z - 11.2], [1.1, 3.4, 0.5], stoneDark, 0.06);
+  }
+  // El ciprés verde de la fachada del Nacimiento, con palomas blancas
+  b.shape(cone, [x, 9.5, z - 11.4], [1.2, 5, 1.2], "#2f7a3a", 0.07);
+  for (const [dx, dy] of [[-0.6, 8.6], [0.5, 9.8], [-0.2, 11]]) b.shape(ball, [x + dx, dy, z - 12.3], [0.25, 0.2, 0.25], "#ffffff", 0.04);
 
   // Torre central, la más alta, con la estrella
   b.shape(cyl8(0.8, 2.2, 32), [x, 16, z], [1, 1, 1], stone, 0.12);
@@ -86,6 +93,9 @@ export function giralda(b: Builder, x: number, z: number) {
   // Catedral: bloque gótico con contrafuertes y pináculos
   b.box([12, 10, 16], [x + 2.5, 5, z + 3], "#e8d7b0", 0.15);
   b.box([8, 4, 14], [x + 2.5, 12, z + 3], "#dcc79a", 0.12);
+  for (let mz = z - 4.5; mz <= z + 10.5; mz += 1.5) for (const s of [-1, 1]) b.box([0.6, 0.7, 0.6], [x + 2.5 + s * 5.8, 10.35, mz], "#e8d7b0", 0.04);
+  b.shape(new THREE.CylinderGeometry(1.4, 1.4, 0.3, 16).rotateX(Math.PI / 2), [x + 2.5, 7, z - 5.1], [1, 1, 1], "#5b6fa8", 0.02);
+  b.box([2.4, 4, 0.4], [x + 2.5, 2, z - 5.05], "#4a2f25", 0.05);
   for (let i = 0; i < 5; i++) {
     for (const s of [-1, 1]) {
       const bx = x + 2.5 + s * 6.4;
@@ -146,6 +156,7 @@ export function santiago(b: Builder, x: number, z: number) {
   for (const dx of [-1.1, 0, 1.1]) b.box([0.18, 11, 0.35], [x + dx, 12, f - 0.05], graniteDark, 0);
   for (const y of [9, 13, 16]) b.box([4.4, 0.18, 0.35], [x, y, f - 0.05], graniteDark, 0);
   b.box([3, 3.6, 0.4], [x, 4.5, f - 0.1], "#3a3530", 0.06); // pórtico
+  for (const [dx, dy] of [[-3.8, 6], [3.6, 9], [-3.2, 17], [2.9, 19], [-4.2, 13]]) b.box([1.4, 1, 0.12], [x + dx, dy, f - 0.02], "#c9a25b", 0);
   // Remate con frontón y el apóstol
   b.box([7, 5, 5], [x, 22.5, f + 3], granite, 0.12);
   b.box([4, 3.5, 4], [x, 26.7, f + 3], graniteDark, 0.1);
