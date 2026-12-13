@@ -562,6 +562,9 @@ export function StreetProps() {
     
     // La plaza de toros no lleva farolas, bancos ni fuentes en el ruedo
     if (cityTheme(level)?.bullring) return [];
+    // Junto a la ría no hay nada más allá del muelle
+    const ria = cityTheme(level)?.park?.ria;
+    if (ria) items = items.filter((it) => !(Math.sign(it.position[0]) === ria && Math.abs(it.position[0]) > 12.5));
     // Nada de coches ni mobiliario encima de la barricada del final ni de la moto aparcada
     if (hasRide(level)) {
       const bz = blockadeZ(level);
@@ -657,9 +660,9 @@ export function StreetProps() {
         } else if (isCity && prop.type === 'bench') {
           return <ComicBench key={`bench-${index}`} position={prop.position} />;
         } else if (isPark && prop.type === 'planter') {
-          return <ComicPlanter key={`planter-${index}`} position={prop.position} />;
+          return <ComicPlanter key={`planter-${index}`} position={prop.position} variant={cityTheme(level)?.park?.turia ? "naranjo" : cityTheme(level)?.park?.ria ? "hortensias" : undefined} />;
         } else if (isPark && prop.type === 'fountain') {
-          return <ComicFountain key={`fountain-${index}`} position={prop.position} />;
+          return <ComicFountain key={`fountain-${index}`} position={prop.position} variant={cityTheme(level)?.park?.ria ? "escultura" : undefined} />;
         } else if (isPark && prop.type === 'parkbench') {
           return <ComicParkBench key={`parkbench-${index}`} position={prop.position} />;
         } else if (isCity && prop.type === 'car') {

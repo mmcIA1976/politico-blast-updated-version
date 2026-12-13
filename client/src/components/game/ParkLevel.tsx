@@ -129,7 +129,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       tree(b, rnd, t, tx, tz);
     }
     // Estanque con patos de vez en cuando
-    if (seed % 3 === s + 1 && !inPlaza(s, 22)) {
+    if (seed % 3 === s + 1 && !inPlaza(s, 22) && !p.turia && !p.ria) {
       const px = s * 21.2;
       b.shape(disc, [px, 0.02, 22], [2.9, 0.1, 2.4], "#e8dcc4", 0.03);
       b.shape(disc, [px, 0.05, 22], [2.5, 0.1, 2], "#4aa3df");
@@ -191,9 +191,12 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
 
   // Ría (Bilbao): el agua cruza el parque y el paseo pasa por un puentecito
   if (river) {
-    b.box([80, 0.06, 8], [0, -0.0, mid], "#3f7fb8");
-    for (let i = 0; i < 26; i++) b.box([0.9 + rnd(), 0.01, 0.1], [(rnd() - 0.5) * 70, 0.035, mid - 3.4 + rnd() * 6.8], "#9fd3f5");
-    for (const zz of [mid - 4.1, mid + 4.1]) b.box([80, 0.5, 0.35], [0, 0.1, zz], "#a9a393", 0.03);
+    // Con la ría al lado, el afluente desemboca en ella: las orillas acaban en el muelle
+    const rx0 = riaSide ? (riaSide < 0 ? -13.6 : -40) : -40;
+    const rx1 = riaSide ? (riaSide < 0 ? 40 : 13.6) : 40;
+    b.box([rx1 - rx0, 0.06, 8], [(rx0 + rx1) / 2, -0.0, mid], "#3f7fb8");
+    for (let i = 0; i < 26; i++) b.box([0.9 + rnd(), 0.01, 0.1], [rx0 + rnd() * (rx1 - rx0), 0.035, mid - 3.4 + rnd() * 6.8], "#9fd3f5");
+    for (const zz of [mid - 4.1, mid + 4.1]) b.box([rx1 - rx0, 0.5, 0.35], [(rx0 + rx1) / 2, 0.1, zz], "#a9a393", 0.03);
     b.box([25.8, 0.16, 9.2], [0, 0.06, mid], p.path, 0.04);
     for (const s of [-1, 1]) {
       b.box([0.5, 0.9, 9.2], [s * 13.1, 0.5, mid], "#a9a393", 0.04);
@@ -356,7 +359,7 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
       {ria && (
         <mesh position={[theme.park!.ria! * 33, -0.35, levelStart(level) + 170]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[38, 420]} />
-          <meshBasicMaterial map={ria} toneMapped={false} color="#a8c4bc" />
+          <meshBasicMaterial map={ria} toneMapped={false} color="#9cb8a8" />
         </mesh>
       )}
       {segments.map((g, i) => (
@@ -374,8 +377,8 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
         </mesh>
       )}
       {water && zone && (
-        <mesh position={[0, 0.045, zone.z]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[80, 7.9]} />
+        <mesh position={[theme.park?.ria ? -theme.park.ria * 13.2 : 0, 0.045, zone.z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[theme.park?.ria ? 53.6 : 80, 7.9]} />
           <meshBasicMaterial map={water} toneMapped={false} />
         </mesh>
       )}

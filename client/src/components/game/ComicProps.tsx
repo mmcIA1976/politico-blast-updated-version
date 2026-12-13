@@ -87,8 +87,35 @@ function PP({ geo, color, at, scale, line = 0.05, glow = 0 }: { geo: THREE.Buffe
   );
 }
 
-export function ComicPlanter({ position }: { position: Pos }) {
+export function ComicPlanter({ position, variant }: { position: Pos; variant?: "naranjo" | "hortensias" }) {
   const flowers = ["#ff4d6d", "#ffd34d", "#b44dff", "#ffffff", "#ff8a1a"];
+  if (variant === "naranjo") {
+    // Maceta de barro con un naranjo pequeño (Valencia)
+    return (
+      <group position={position}>
+        <PP geo={PG.bowl} color="#c8653d" at={[0, 0.4, 0]} scale={[0.6, 0.8, 0.6]} />
+        <PP geo={PG.cyl} color="#e2894f" at={[0, 0.82, 0]} scale={[0.66, 0.08, 0.66]} line={0.03} />
+        <PP geo={PG.cyl} color="#6b4430" at={[0, 1.3, 0]} scale={[0.08, 0.9, 0.08]} line={0.03} />
+        <PP geo={PG.ball} color="#2f7a3a" at={[0, 2.0, 0]} scale={[0.75, 0.65, 0.75]} />
+        {[0, 1, 2, 3, 4].map((k) => (
+          <PP key={k} geo={PG.ball} color="#ff8a1a" at={[Math.cos(k * 1.3) * 0.62, 1.9 + (k % 2) * 0.3, Math.sin(k * 1.3) * 0.62]} scale={[0.12, 0.12, 0.12]} line={0.03} />
+        ))}
+      </group>
+    );
+  }
+  if (variant === "hortensias") {
+    // Jardinera de piedra con hortensias azules y rosas (Bilbao)
+    return (
+      <group position={position}>
+        <PP geo={PG.box} color="#a9a393" at={[0, 0.35, 0]} scale={[1.6, 0.7, 1.0]} />
+        <PP geo={PG.box} color="#c9c2b0" at={[0, 0.72, 0]} scale={[1.7, 0.08, 1.1]} line={0.03} />
+        <PP geo={PG.ball} color="#3f7a3f" at={[0, 0.95, 0]} scale={[0.7, 0.3, 0.42]} line={0.03} />
+        {[[-0.45, 0.05], [0, -0.15], [0.45, 0.08], [-0.2, 0.2], [0.25, 0.25]].map(([x, z], i) => (
+          <PP key={i} geo={PG.ball} color={i % 2 ? "#9a7ae0" : "#6a9ae8"} at={[x, 1.15, z]} scale={[0.26, 0.22, 0.26]} line={0.03} />
+        ))}
+      </group>
+    );
+  }
   return (
     <group position={position}>
       <PP geo={PG.box} color="#c8653d" at={[0, 0.32, 0]} scale={[1.05, 0.64, 1.05]} />
@@ -163,7 +190,26 @@ function fountainTextures() {
   return fountainTex;
 }
 
-export function ComicFountain({ position }: { position: Pos }) {
+// Escultura de acero oxidado sobre peana de piedra (Bilbao), en lugar de fuente
+function RustSculpture({ position }: { position: Pos }) {
+  const arc = useMemo(() => new THREE.TorusGeometry(1.3, 0.22, 8, 20, Math.PI * 1.3), []);
+  return (
+    <group position={position}>
+      <PP geo={PG.cyl} color="#a9a393" at={[0, 0.3, 0]} scale={[2.2, 0.6, 2.2]} />
+      <PP geo={PG.cyl} color="#c9c2b0" at={[0, 0.63, 0]} scale={[2.3, 0.08, 2.3]} line={0.03} />
+      {[0, 1, 2].map((k) => (
+        <group key={k} position={[0, 2.0 + k * 0.4, 0]} rotation={[k * 0.9, k * 1.4, 0.3 + k * 0.5]}>
+          <mesh geometry={arc} material={pm(k % 2 ? "#8a3f1e" : "#a84f24")} castShadow />
+          <mesh geometry={arc} material={parkInk} scale={1.06} />
+        </group>
+      ))}
+      <PP geo={PG.box} color="#8a3f1e" at={[0, 1.2, 0]} scale={[0.35, 1.2, 0.35]} />
+    </group>
+  );
+}
+
+export function ComicFountain({ position, variant }: { position: Pos; variant?: "escultura" }) {
+  if (variant === "escultura") return <RustSculpture position={position} />;
   const tex = useMemo(() => {
     const t = fountainTextures();
     const stream = t.stream.clone();

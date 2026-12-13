@@ -69,7 +69,7 @@ export function zubizuri(b: Builder, s: number, mid: number, x0 = 14, x1 = 52) {
     const t = (i + 0.5) / N;
     const x = s * (x0 + (x1 - x0) * t);
     const z = mid + Math.sin(t * Math.PI) * 3; // tablero en curva
-    const y = 0.9 + Math.sin(t * Math.PI) * 0.8;
+    const y = 1.2 + Math.sin(t * Math.PI) * 3.2; // alto sobre el agua para que pasen los barcos
     const len = (x1 - x0) / N + 0.1;
     b.box([len, 0.25, 3], [x, y, z], "#e8f4f8", 0.03); // pavés de cristal
     b.box([len, 0.5, 0.1], [x, y + 0.4, z - 1.5], "#ffffff", 0);

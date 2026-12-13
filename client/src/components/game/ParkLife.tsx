@@ -2,6 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Billboard } from "@react-three/drei";
+import { Gabarra, Trainera } from "./Boats";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { G, JACKETS, Part, SKINS, m } from "./CityLife";
@@ -509,14 +510,14 @@ function Mascleta() {
 function RiaLife({ side }: { side: -1 | 1 }) {
   const boats = useMemo(
     () => [
-      { kind: "gabarra", x: side * 30, z: 10, dir: 1, speed: 2.2 },
+      { kind: "gabarra", x: side * 33, z: 10, dir: 1, speed: 2.2 },
       { kind: "trainera", x: side * 22, z: 40, dir: -1, speed: 4.5 },
-      { kind: "gabarra", x: side * 40, z: 60, dir: -1, speed: 1.8 },
+      { kind: "gabarra", x: side * 43, z: 60, dir: -1, speed: 1.8 },
     ],
     [side],
   );
   const refs = useRef<(THREE.Group | null)[]>([]);
-  const oars = useRef<(THREE.Group | null)[]>([]);
+  const oarSets = useMemo(() => boats.map(() => ({ current: [] as (THREE.Group | null)[] })), [boats]);
   const gulls = useMemo(() => [0, 1, 2, 3].map((i) => ({ cx: side * (8 + i * 4), cz: 8 + i * 10, r: 5 + i, y: 9 + (i % 3), sp: 0.4 + i * 0.07, ph: i * 1.9 })), [side]);
   const gullRefs = useRef<(THREE.Group | null)[]>([]);
   const wingRefs = useRef<(THREE.Mesh | null)[][]>([]);
@@ -530,11 +531,12 @@ function RiaLife({ side }: { side: -1 | 1 }) {
       if (b.z > pz + 65) b.z -= 90;
       const g = refs.current[i];
       if (g) {
-        g.position.set(b.x, -0.25 + Math.sin(t * 1.5 + i) * 0.05, b.z);
+        g.position.set(b.x, -0.3 + Math.sin(t * 1.5 + i) * 0.05, b.z);
         g.rotation.set(0, b.dir > 0 ? 0 : Math.PI, Math.sin(t * 1.2 + i) * 0.03);
       }
     });
-    oars.current.forEach((o, k) => o && (o.rotation.x = Math.sin(t * 6 + k * 0.1) * 0.5));
+    // Paladas acompasadas: los remos barren hacia popa y vuelven
+    oarSets.forEach((set) => set.current.forEach((o, k) => o && (o.rotation.y = (k % 2 ? 0 : Math.PI) + (k % 2 ? 1 : -1) * Math.sin(t * 4) * 0.45)));
     gulls.forEach((g, i) => {
       const a = t * g.sp + g.ph;
       const gr = gullRefs.current[i];
@@ -546,33 +548,11 @@ function RiaLife({ side }: { side: -1 | 1 }) {
       (wingRefs.current[i] || []).forEach((w, k) => w && (w.rotation.z = k ? -flap : flap));
     });
   });
-  let oi = 0;
   return (
     <>
       {boats.map((b, i) => (
         <group key={i} ref={(el) => (refs.current[i] = el)}>
-          {b.kind === "gabarra" ? (
-            <>
-              <Part geo={P.box} color="#c4362f" at={[0, 0.3, 0]} scale={[3.2, 0.8, 9]} line={1.03} />
-              <Part geo={P.box} color="#1e1b22" at={[0, 0.72, 0]} scale={[3.25, 0.1, 9.05]} line={0} />
-              <Part geo={P.box} color="#f2efe0" at={[0, 1.3, -2.6]} scale={[2.2, 1.2, 2.2]} line={1.05} />
-              <Part geo={P.box} color="#2d5c9e" at={[0, 1.5, -1.48]} scale={[1.8, 0.4, 0.04]} line={0} />
-              <Part geo={P.bar} color="#3a3a48" at={[0, 2.4, -2.6]} scale={[2, 1.2, 2]} line={0} />
-            </>
-          ) : (
-            <>
-              <Part geo={P.hull} color="#2d5c9e" at={[0, 0.3, 0]} rot={[Math.PI, 0, 0]} scale={[0.7, 0.35, 5.5]} line={1.05} />
-              {Array.from({ length: 6 }, (_, k) => (
-                <group key={k} position={[0, 0.3, -2.5 + k * 1.0]}>
-                  <Part geo={G.body} color="#ffd34d" at={[0, 0.45, 0]} scale={0.7} />
-                  <Part geo={G.head} color={SKINS[k % SKINS.length]} at={[0, 0.85, 0]} scale={0.75} />
-                  <group ref={(el) => (oars.current[oi++] = el)} position={[0, 0.4, 0]}>
-                    <Part geo={P.bar} color="#8f6538" at={[k % 2 ? 0.9 : -0.9, 0, 0]} rot={[0, 0, Math.PI / 2 + (k % 2 ? -0.25 : 0.25)]} scale={[1, 2.2, 1]} line={1.2} />
-                  </group>
-                </group>
-              ))}
-            </>
-          )}
+          {b.kind === "gabarra" ? <Gabarra /> : <Trainera ref={oarSets[i]} />}
         </group>
       ))}
       {gulls.map((g, i) => (
