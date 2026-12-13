@@ -5,6 +5,8 @@ import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 import { builder, seeded } from "./cityBuilder";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { TILE, grassTexture, gravelTexture, waterTexture } from "./parkTextures";
 import { building } from "./buildings";
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
 import { puenteVizcaya, puertaAlcala, scaled, torresSerranos } from "./monuments";
@@ -60,12 +62,10 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
 
   // Paseo de arena con bordillo de piedra y gravilla
   b.box([25.8, 0.1, SEG], [0, -0.07, mid], p.path);
-  for (let i = 0; i < 30; i++) b.box([0.16, 0.02, 0.16], [(rnd() - 0.5) * 24, -0.01, rnd() * SEG], "#c9b07a");
   for (const s of [-1, 1]) {
     b.box([0.35, 0.16, SEG], [s * 13.05, -0.01, mid], "#d9c7a3", 0.02);
     // Césped segado a franjas
     b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], p.lawn);
-    for (let z = 1.5; z < SEG; z += 6) b.box([16.6, 0.01, 3], [s * 21.7, 0.005, z], p.lawnDark);
     // Farolas de parque a lo largo del paseo
     for (const lz of [5, 15, 25]) {
       if (inPlaza(s, lz)) continue;
@@ -154,7 +154,26 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false) {
     if (t.monument?.kind === "serranos") torresSerranos(scaled(b, mx, mid, 0.5, 0.42, 0.06), mx, mid);
     else if (t.monument?.kind === "vizcaya") puenteVizcaya(scaled(b, mx, mid, 0.55, 0.52, 0), mx, mid);
   }
-  return b.build();
+  // Suelo con textura: paseo y césped (UV en metros / TILE para que empalme entre tramos)
+  const plane = (x0: number, x1: number, z0: number, z1: number, y: number) => {
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
+    const pos = g.attributes.position;
+    const uv = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) {
+      uv[i * 2] = pos.getX(i) / TILE;
+      uv[i * 2 + 1] = pos.getZ(i) / TILE;
+    }
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    return g;
+  };
+  const grassParts: THREE.BufferGeometry[] = [];
+  const spans: [number, number][] = river ? [[0, mid - 4.2], [mid + 4.2, SEG]] : [[0, SEG]];
+  for (const s of [-1, 1]) for (const [z0, z1] of spans) grassParts.push(plane(Math.min(s * 13.25, s * 24.4), Math.max(s * 13.25, s * 24.4), z0, z1, 0.006));
+  const ground = {
+    grass: mergeGeometries(grassParts)!,
+    path: plane(-12.88, 12.88, 0, SEG, -0.015),
+  };
+  return { ...b.build(), ...ground };
 }
 
 export function ParkLevel({ theme }: { theme: CityTheme }) {
@@ -166,6 +185,17 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
   const plazaIndex = zone ? Math.floor(zone.z / SEG) : -999;
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
+  const grassMat = useMemo(() => new THREE.MeshToonMaterial({ map: grassTexture(theme.park!.lawn, theme.park!.lawnDark), gradientMap: toonRamp }), [theme]);
+  const pathMat = useMemo(() => new THREE.MeshToonMaterial({ map: gravelTexture(theme.park!.path), gradientMap: toonRamp }), [theme]);
+  const water = useMemo(() => {
+    if (!theme.park?.river) return null;
+    const w = waterTexture().clone();
+    w.repeat.set(80 / TILE, 7.9 / TILE);
+    w.needsUpdate = true;
+    return w;
+  }, [theme]);
+  const grasses = useRef<(THREE.Mesh | null)[]>([]);
+  const paths = useRef<(THREE.Mesh | null)[]>([]);
   const refs = useRef<(THREE.Group | null)[]>([]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
@@ -188,7 +218,13 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
       const n = inks.current[i];
       if (f && f.geometry !== g.fill) f.geometry = g.fill;
       if (n && n.geometry !== g.ink) n.geometry = g.ink;
+      const gr = grasses.current[i];
+      const pa = paths.current[i];
+      if (gr && gr.geometry !== g.grass) gr.geometry = g.grass;
+      if (pa && pa.geometry !== g.path) pa.geometry = g.path;
     }
+    // La corriente de la ría
+    if (water) water.offset.x -= 0.0015;
   });
 
   return (
@@ -198,8 +234,16 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
         <group key={i} ref={(el) => (refs.current[i] = el)}>
           <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
           <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />
+          <mesh ref={(el) => (grasses.current[i] = el)} geometry={g.grass} material={grassMat} receiveShadow />
+          <mesh ref={(el) => (paths.current[i] = el)} geometry={g.path} material={pathMat} receiveShadow />
         </group>
       ))}
+      {water && zone && (
+        <mesh position={[0, 0.045, zone.z]} rotation={[-Math.PI / 2, 0, 0]}>
+          <planeGeometry args={[80, 7.9]} />
+          <meshBasicMaterial map={water} toneMapped={false} />
+        </mesh>
+      )}
     </>
   );
 }
