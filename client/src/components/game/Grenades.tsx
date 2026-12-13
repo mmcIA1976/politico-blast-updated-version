@@ -37,11 +37,6 @@ function GrenadeModel({ position, exploding, explosionProgress }: {
             opacity={opacity}
           />
         </mesh>
-        <pointLight 
-          color="#ff6600" 
-          intensity={opacity * 50} 
-          distance={15}
-        />
       </group>
     );
   }

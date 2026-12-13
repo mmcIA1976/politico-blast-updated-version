@@ -2,10 +2,16 @@ import { useRef, useMemo } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
+import { CityLevel1 } from "./CityLevel1";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 
 export function ScrollingBackground() {
+  const isFirstLevel = useArcadeGame((s) => s.level === 1);
+  return isFirstLevel ? <CityLevel1 /> : <TexturedGround />;
+}
+
+function TexturedGround() {
   const groupRef = useRef<THREE.Group>(null);
   const { level } = useArcadeGame();
   

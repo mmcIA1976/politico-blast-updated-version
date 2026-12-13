@@ -1,6 +1,10 @@
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { Text, Billboard } from "@react-three/drei";
 import { useMemo } from "react";
+import scoreFont from "@fontsource/inter/files/inter-latin-800-normal.woff?url";
+
+// Todos los caracteres que pueden aparecer; así la fuente se prepara una sola vez al inicio
+const SCORE_CHARS = "+-0123456789 ARMOx2POWERUP!";
 
 const MAX_VISIBLE_POPUPS = 15;
 
@@ -15,6 +19,8 @@ export function FloatingScores() {
 
   return (
     <group>
+      {/* Texto invisible que fuerza la carga de la fuente durante la carga inicial */}
+      <Text font={scoreFont} characters={SCORE_CHARS} visible={false}>0</Text>
       {visiblePopups.map((popup) => {
         const progress = 1 - popup.lifetime / popup.maxLifetime;
         const opacity = progress < 0.7 ? 1 : 1 - ((progress - 0.7) / 0.3);
@@ -39,7 +45,8 @@ export function FloatingScores() {
               color={textColor}
               anchorX="center"
               anchorY="middle"
-              fontWeight="bold"
+              font={scoreFont}
+              characters={SCORE_CHARS}
               outlineWidth={isPowerUpText ? 0.1 : 0.06}
               outlineColor="#000000"
               fillOpacity={opacity}

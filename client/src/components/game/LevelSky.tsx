@@ -37,7 +37,7 @@ export function LevelSky() {
   return (
     <>
       <color attach="background" args={[attachColor]} />
-      {BAND_POSITIONS.map((x, idx) => (
+      {level !== 1 && BAND_POSITIONS.map((x, idx) => (
         <mesh key={idx} position={[x, 20, 60]} rotation={[0, x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}> 
           <planeGeometry args={BAND_SIZE} />
           <meshStandardMaterial

@@ -3,6 +3,7 @@ import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
+import { Ink, toonRamp } from "./comic";
 
 // Función para calcular el color según el porcentaje de vida
 function getHealthColor(healthPercent: number): string {
@@ -24,14 +25,22 @@ function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, 
     <>
       <mesh position={[0, 0.5, 0]} castShadow>
         <boxGeometry args={[0.7, 1, 0.7]} />
-        <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
+        {level === 1 ? (
+          <meshToonMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} gradientMap={toonRamp} />
+        ) : (
+          <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
+        )}
+        {level === 1 && <Ink width={0.07} />}
       </mesh>
       <mesh position={[0, 1.4, -0.5]} rotation={[0, Math.PI, 0]}>
         <circleGeometry args={[1.0, 32]} />
         <meshStandardMaterial map={level >= 4 && level <= 6 ? faceTexture2 : faceTexture} emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
       </mesh>
-      {(isSpecial || showHitEffect) && (
-        <pointLight position={[0, 1, 0]} intensity={showHitEffect ? 3 : 2} distance={4} color={showHitEffect ? hitColor : "#ffd700"} />
+      {level === 1 && (
+        <mesh position={[0, 1.4, -0.48]} rotation={[0, Math.PI, 0]}>
+          <circleGeometry args={[1.1, 32]} />
+          <meshBasicMaterial color="#140d12" />
+        </mesh>
       )}
     </>
   );
@@ -77,9 +86,6 @@ function BossEnemy({ bossFaceTexture, enraged, enragedProgress, enrageMode }: { 
         <coneGeometry args={[0.25, 0.6, 8]} />
         <meshStandardMaterial color="#ffd700" emissive="#ffd700" emissiveIntensity={enraged ? 1.5 : 0.5} />
       </mesh>
-      {enraged && (
-        <pointLight position={[0, 2, 0]} intensity={5} distance={10} color="#ff0000" />
-      )}
     </group>
   );
 }
@@ -124,9 +130,6 @@ function GorillaEnemy({ faceTexture, isSpecial, health, maxHealth }: { faceTextu
         <boxGeometry args={[0.3, 0.5, 0.3]} />
         <meshStandardMaterial color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
       </mesh>
-      {(isSpecial || showHitEffect) && (
-        <pointLight position={[0, 1, 0]} intensity={showHitEffect ? 3 : 2} distance={4} color={showHitEffect ? hitColor : "#ffd700"} />
-      )}
     </>
   );
 }
@@ -174,9 +177,6 @@ function PenguinEnemy({ faceTexture, isSpecial, health, maxHealth }: { faceTextu
         <boxGeometry args={[0.2, 0.3, 0.25]} />
         <meshStandardMaterial color="#ff8c00" emissive={emissiveColor} emissiveIntensity={emissiveIntensity * 0.3} />
       </mesh>
-      {(isSpecial || showHitEffect) && (
-        <pointLight position={[0, 1, 0]} intensity={showHitEffect ? 3 : 2} distance={4} color={showHitEffect ? hitColor : "#ffd700"} />
-      )}
     </>
   );
 }
@@ -243,9 +243,6 @@ function ToucanEnemy({ faceTexture, enraged, enragedProgress }: { faceTexture: T
   return (
     <group>
       {renderToucanBody(false)}
-      {enraged && (
-        <pointLight position={[0, 2, 0]} intensity={5} distance={10} color="#ff0000" />
-      )}
       {ghostPositions.map((pos, i) => (
         <group key={i} position={[pos.x, 0, pos.z]}>
           {renderToucanBody(true, pos.opacity)}
@@ -281,9 +278,6 @@ function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }
         <boxGeometry args={[2.7, 0.4, 2.2]} />
         <meshStandardMaterial color="#b71c1c" emissive={showHitEffect ? hitColor : "#000000"} emissiveIntensity={emissiveIntensity} />
       </mesh>
-      {showHitEffect && (
-        <pointLight position={[0, 1.5, 0]} intensity={4} distance={6} color={hitColor} />
-      )}
       <mesh position={[0, 2.2, 0]}>
         <planeGeometry args={[3, 1.2]} />
         <meshStandardMaterial color="#a30000" />
@@ -322,8 +316,6 @@ function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }
             side={THREE.DoubleSide}
           />
         </mesh>
-        {/* Luz para hacer la bandera más visible */}
-        <pointLight position={[0, 0, 0]} intensity={1.5} distance={3} color="#ff0000" />
       </group>
     </group>
   );
@@ -369,9 +361,6 @@ function ScooterEnemy({ health, maxHealth }: { health: number; maxHealth: number
         <sphereGeometry args={[0.3, 10, 10]} />
         <meshStandardMaterial color="#8B4513" emissive={showHitEffect ? hitColor : "#000000"} emissiveIntensity={emissiveIntensity} />
       </mesh>
-      {showHitEffect && (
-        <pointLight position={[0, 0.7, 0]} intensity={3} distance={4} color={hitColor} />
-      )}
       <mesh position={[0, 1.35, -0.35]}>
         <sphereGeometry args={[0.12, 8, 8]} />
         <meshStandardMaterial color="#222222" />

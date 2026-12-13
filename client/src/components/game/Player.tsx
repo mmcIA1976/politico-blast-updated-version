@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls, Html } from "@react-three/drei";
 import * as THREE from "three";
+import { Ink } from "./comic";
 import { useArcadeGame, type Vec3, type ActivePowerUp } from "@/lib/stores/useArcadeGame";
 import { updatePlayerWorldPosition, updatePlayerWorldDirection } from "@/lib/stores/playerPositionRef";
 
@@ -142,7 +143,7 @@ function PowerUpHalo({ powerUp, playerMeshRef }: { powerUp: ActivePowerUp; playe
   const color = POWER_UP_COLORS[powerUp.type] || DEFAULT_COLOR;
 
   useFrame((state, delta) => {
-    if (!groupRef.current || !lightRef.current || !ringRef.current) return;
+    if (!groupRef.current || !ringRef.current) return;
 
     if (playerMeshRef.current) {
       groupRef.current.position.copy(playerMeshRef.current.position);
@@ -154,7 +155,6 @@ function PowerUpHalo({ powerUp, playerMeshRef }: { powerUp: ActivePowerUp; playe
     const ratio = Math.max(0, Math.min(1, remaining / total));
 
     if (ratio <= 0) {
-      lightRef.current.visible = false;
       ringRef.current.visible = false;
       return;
     }
@@ -168,9 +168,6 @@ function PowerUpHalo({ powerUp, playerMeshRef }: { powerUp: ActivePowerUp; playe
       intensity = ratio * blink;
     }
 
-    lightRef.current.color.copy(color);
-    lightRef.current.intensity = intensity * 2.5;
-    lightRef.current.visible = true;
 
     const mat = ringRef.current.material as THREE.MeshStandardMaterial;
     mat.emissive.copy(color);
@@ -183,13 +180,6 @@ function PowerUpHalo({ powerUp, playerMeshRef }: { powerUp: ActivePowerUp; playe
 
   return (
     <group ref={groupRef}>
-      <pointLight
-        ref={lightRef}
-        position={[0, 0.5, 0]}
-        distance={6}
-        decay={2}
-        visible={false}
-      />
       <mesh ref={ringRef} position={[0, config.yOffset, 0]} visible={false}>
         <torusGeometry args={[config.radius, 0.08, 8, 32]} />
         <meshStandardMaterial
@@ -335,10 +325,12 @@ export function Player() {
       <mesh ref={meshRef} position={[0, 0.5, 0]} castShadow>
         <boxGeometry args={[0.8, 1, 0.8]} />
         <meshStandardMaterial color="#1e40af" />
+        {level === 1 && <Ink width={0.07} />}
         
         <mesh position={[0, 0.6, 0]}>
           <sphereGeometry args={[0.3, 16, 16]} />
           <meshStandardMaterial color="#ffcc99" />
+          {level === 1 && <Ink width={0.05} />}
         </mesh>
         
         <mesh position={[-0.3, 0, 0.3]} rotation={[0, 0, Math.PI / 6]}>

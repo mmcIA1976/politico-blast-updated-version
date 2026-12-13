@@ -21,6 +21,14 @@ import { DebugControls } from "./DebugControls";
 import { PerfOverlay } from "./PerfOverlay";
 import { SpeechManager } from "./SpeechManager";
 import { LevelSky } from "./LevelSky";
+import * as THREE from "three";
+
+// Evita tirones: al desmontar un enemigo, bala o efecto, React desechaba su material
+// y three.js tiraba el shader en cuanto no quedaba ninguno igual. El siguiente que
+// aparecía obligaba a recompilarlo en plena partida. Un material no ocupa memoria
+// de la tarjeta (las texturas y geometrías se siguen liberando), así que conservamos
+// los shaders compilados durante toda la sesión.
+THREE.Material.prototype.dispose = function () {};
 
 enum Controls {
   forward = "forward",
@@ -86,7 +94,9 @@ export function Game() {
             <Bullets />
             <Grenades />
             <Debris />
-            <FloatingScores />
+            <Suspense fallback={null}>
+              <FloatingScores />
+            </Suspense>
             <Enemies />
             <PowerUps />
             <GameManager />

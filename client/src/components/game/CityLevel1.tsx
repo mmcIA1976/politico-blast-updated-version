@@ -1,0 +1,137 @@
+import { useEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { toonRamp } from "./comic";
+
+const SEG = 30; // largo de cada tramo de calle
+const HAZE = "#f4b183";
+
+type V3 = [number, number, number];
+
+// Junta muchas cajas de colores en una sola malla (una llamada de dibujo)
+function builder() {
+  const fill: THREE.BufferGeometry[] = [];
+  const ink: THREE.BufferGeometry[] = [];
+  return {
+    box(size: V3, pos: V3, color: string, outline = 0) {
+      const g = new THREE.BoxGeometry(...size);
+      g.translate(...pos);
+      const c = new THREE.Color(color);
+      const n = g.attributes.position.count;
+      const colors = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      fill.push(g);
+      if (outline) {
+        const o = new THREE.BoxGeometry(size[0] + outline * 2, size[1] + outline * 2, size[2] + outline * 2);
+        o.translate(...pos);
+        ink.push(o);
+      }
+    },
+    build() {
+      return { fill: mergeGeometries(fill)!, ink: mergeGeometries(ink)! };
+    },
+  };
+}
+
+function seeded(seed: number) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+function makeSegment(seed: number) {
+  const rnd = seeded(seed);
+  const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
+  const b = builder();
+  const mid = SEG / 2;
+
+  // Calzada, aceras y bordillos
+  b.box([25.8, 0.1, SEG], [0, -0.07, mid], "#565a72");
+  for (const s of [-1, 1]) {
+    b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], "#cbb29a");
+    b.box([0.35, 0.14, SEG], [s * 13.05, -0.02, mid], "#f2e6d0");
+    b.box([0.18, 0.02, SEG], [s * 10.6, -0.01, mid], "#f7f0df");
+    for (let z = 2; z < SEG; z += 3) b.box([6.6, 0.01, 0.07], [s * 16.6, 0.005, z], "#a8917f");
+    b.box([0.07, 0.01, SEG], [s * 16.6, 0.005, mid], "#a8917f");
+  }
+  // Líneas de carril
+  for (const x of [-5.3, 5.3]) for (let z = 1; z < SEG; z += 5) b.box([0.22, 0.02, 2.4], [x, -0.01, z], "#f7f0df");
+  for (const x of [-0.22, 0.22]) b.box([0.18, 0.02, SEG], [x, -0.01, mid], "#ffc93c");
+  // Paso de cebra y alcantarilla
+  if (seed % 2 === 0) for (let x = -11.5; x <= 11.5; x += 2) b.box([1, 0.02, 3.6], [x, -0.005, 8], "#f7f0df");
+  b.box([1.4, 0.02, 1.4], [pick([-8, -3, 3, 8]), 0, 18 + rnd() * 8], "#3b3e52", 0);
+
+  // Edificios a ambos lados
+  const walls = ["#d9644a", "#e8a23d", "#4f8f8b", "#c9c0a8", "#8a5a83", "#b8483e", "#5c78a8"];
+  const awnings = ["#c4362f", "#2f7a55", "#2d5c9e", "#e0a021"];
+  for (const s of [-1, 1]) {
+    let z = 0;
+    while (z < SEG - 2) {
+      const len = Math.min(6 + Math.floor(rnd() * 5), SEG - z);
+      const h = 5 + rnd() * 6;
+      const x = s * 24;
+      const front = s * 20;
+      const zc = z + len / 2;
+      b.box([8, h, len - 0.3], [x, h / 2, zc], pick(walls), 0.14);
+      b.box([8.4, 0.35, len - 0.1], [x, h + 0.17, zc], "#f2e6d0", 0.1);
+      // Local en planta baja con toldo
+      b.box([0.12, 2, len - 1.4], [front - s * 0.05, 1, zc], "#2b2438", 0.06);
+      b.box([1.2, 0.22, len - 1], [front - s * 0.6, 2.35, zc], pick(awnings), 0.08);
+      // Ventanas y balcones
+      for (let y = 3.6; y < h - 0.8; y += 2) {
+        for (let wz = z + 1.3; wz < z + len - 0.9; wz += 1.9) {
+          b.box([0.1, 1.15, 0.95], [front - s * 0.05, y, wz], rnd() < 0.28 ? "#ffe08a" : "#3a4a6b", 0.07);
+          b.box([0.45, 0.12, 1.25], [front - s * 0.22, y - 0.68, wz], "#f2e6d0");
+        }
+      }
+      if (rnd() < 0.6) b.box([2, 0.9, 1.6], [x - s * 2, h + 0.8, zc], "#8c8c99", 0.1);
+      z += len;
+    }
+    // Árboles
+    for (let tz = 5 + rnd() * 3; tz < SEG; tz += 10) {
+      b.box([0.3, 1.5, 0.3], [s * 18.2, 0.75, tz], "#6b4430", 0.07);
+      b.box([1.8, 1.3, 1.8], [s * 18.2, 2.1, tz], "#4f9a4a", 0.1);
+      b.box([1.1, 0.7, 1.1], [s * 18.2, 3.05, tz], "#66b355", 0.09);
+    }
+  }
+  return b.build();
+}
+
+export function CityLevel1() {
+  const gl = useThree((s) => s.gl);
+  const segments = useMemo(() => [11, 24, 37, 52].map(makeSegment), []);
+  const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
+  const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
+  const refs = useRef<(THREE.Group | null)[]>([]);
+
+  // Sin mapeo de tonos los colores quedan vivos, como en la portada
+  useEffect(() => {
+    const previous = gl.toneMapping;
+    gl.toneMapping = THREE.NoToneMapping;
+    return () => {
+      gl.toneMapping = previous;
+    };
+  }, [gl]);
+
+  // Los tramos se reciclan delante del jugador
+  useFrame(() => {
+    const first = Math.floor(playerWorldPosition.z / SEG) - 1;
+    for (let k = first; k < first + 4; k++) {
+      const i = ((k % 4) + 4) % 4;
+      refs.current[i]?.position.set(0, 0, k * SEG);
+    }
+  });
+
+  return (
+    <>
+      <fog attach="fog" args={[HAZE, 38, 95]} />
+      {segments.map((g, i) => (
+        <group key={i} ref={(el) => (refs.current[i] = el)}>
+          <mesh geometry={g.fill} material={fillMat} receiveShadow />
+          <mesh geometry={g.ink} material={inkMat} />
+        </group>
+      ))}
+    </>
+  );
+}

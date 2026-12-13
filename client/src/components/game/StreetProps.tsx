@@ -1,6 +1,7 @@
 import React, { useMemo, useEffect } from "react";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
 import * as THREE from "three";
+import { ComicLamp, ComicBench, ComicCar } from "./ComicProps";
 
 function StreetLamp({ position }: { position: [number, number, number] }) {
   return (
@@ -619,7 +620,13 @@ export function StreetProps() {
   return (
     <group>
       {props.map((prop, index) => {
-        if (prop.type === 'lamp') {
+        if (level === 1 && prop.type === 'lamp') {
+          return <ComicLamp key={`lamp-${index}`} position={prop.position} />;
+        } else if (level === 1 && prop.type === 'bench') {
+          return <ComicBench key={`bench-${index}`} position={prop.position} />;
+        } else if (level === 1 && prop.type === 'car') {
+          return <ComicCar key={`car-${index}`} position={prop.position} color={prop.color || '#ff0000'} />;
+        } else if (prop.type === 'lamp') {
           return <StreetLamp key={`lamp-${index}`} position={prop.position} />;
         } else if (prop.type === 'bench') {
           return <Bench key={`bench-${index}`} position={prop.position} />;
