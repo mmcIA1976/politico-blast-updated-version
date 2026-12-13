@@ -18,6 +18,25 @@ function builder() {
     box(size: V3, pos: V3, color: string, outline = 0) {
       const g = new THREE.BoxGeometry(...size);
       g.translate(...pos);
+      g.deleteAttribute("uv");
+      const c = new THREE.Color(color);
+      const n = g.attributes.position.count;
+      const colors = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) c.toArray(colors, i * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      fill.push(g.toNonIndexed());
+      if (outline) {
+        const o = new THREE.BoxGeometry(size[0] + outline * 2, size[1] + outline * 2, size[2] + outline * 2);
+        o.translate(...pos);
+        o.deleteAttribute("uv");
+        ink.push(o.toNonIndexed());
+      }
+    },
+    shape(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string, outline = 0) {
+      const g = geometry.clone().toNonIndexed();
+      g.scale(...scale);
+      g.translate(...pos);
+      g.deleteAttribute("uv");
       const c = new THREE.Color(color);
       const n = g.attributes.position.count;
       const colors = new Float32Array(n * 3);
@@ -25,8 +44,12 @@ function builder() {
       g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       fill.push(g);
       if (outline) {
-        const o = new THREE.BoxGeometry(size[0] + outline * 2, size[1] + outline * 2, size[2] + outline * 2);
+        const o = geometry.clone().toNonIndexed();
+        o.deleteAttribute("uv");
+        o.deleteAttribute("normal");
+        o.scale(scale[0] + outline * 2, scale[1] + outline * 2, scale[2] + outline * 2);
         o.translate(...pos);
+        o.computeVertexNormals();
         ink.push(o);
       }
     },
@@ -35,6 +58,9 @@ function builder() {
     },
   };
 }
+
+const trunkGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
+const leafGeo = new THREE.IcosahedronGeometry(1, 1);
 
 function seeded(seed: number) {
   return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -88,11 +114,16 @@ function makeSegment(seed: number) {
       if (rnd() < 0.6) b.box([2, 0.9, 1.6], [x - s * 2, h + 0.8, zc], "#8c8c99", 0.1);
       z += len;
     }
-    // Árboles
-    for (let tz = 5 + rnd() * 3; tz < SEG; tz += 10) {
-      b.box([0.3, 1.5, 0.3], [s * 18.2, 0.75, tz], "#6b4430", 0.07);
-      b.box([1.8, 1.3, 1.8], [s * 18.2, 2.1, tz], "#4f9a4a", 0.1);
-      b.box([1.1, 0.7, 1.1], [s * 18.2, 3.05, tz], "#66b355", 0.09);
+    // Árboles en alcorque, a media acera: lejos de toldos (x≈19) y farolas (x=15)
+    for (let tz = 4 + rnd() * 3; tz < SEG - 1; tz += 9 + rnd() * 3) {
+      const tx = s * 16.9;
+      const size = 0.85 + rnd() * 0.3;
+      const greens = ["#4f9a4a", "#5aa84f", "#478f45"];
+      b.box([1.3, 0.03, 1.3], [tx, 0.01, tz], "#7a5f4a");
+      b.shape(trunkGeo, [tx, 0.8 * size, tz], [size, size, size], "#6b4430", 0.05);
+      b.shape(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size], pick(greens), 0.07);
+      b.shape(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size], "#66b355", 0.07);
+      b.shape(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size], "#72c25e", 0.07);
     }
   }
   return b.build();
