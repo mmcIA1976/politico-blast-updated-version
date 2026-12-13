@@ -293,10 +293,14 @@ export const useAudio = create<AudioState>((set, get) => ({
     get().enqueueSpeech(request);
   },
   
+  // Antes era una voz sintetizada diciendo "¡¡BOOM!!" muy grave (sonaba a "pomm"):
+  // ahora suena la explosión de verdad
   playGrenadeExplosion: () => {
-    const { isMuted, enqueueSpeech } = get();
-    if (isMuted) return;
-    enqueueSpeech({ text: "¡¡BOOM!!", rate: 0.6, pitch: 0.4, volume: 1.0 });
+    const { explosionSound, isMuted } = get();
+    if (isMuted || !explosionSound) return;
+    const soundClone = explosionSound.cloneNode() as HTMLAudioElement;
+    soundClone.volume = 0.6;
+    soundClone.play().catch(() => {});
   },
   
   playGrenadePickup: () => {
