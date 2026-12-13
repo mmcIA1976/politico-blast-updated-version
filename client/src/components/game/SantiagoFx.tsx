@@ -1,0 +1,225 @@
+import { useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { MeshReflectorMaterial } from "@react-three/drei";
+import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, Vignette } from "@react-three/postprocessing";
+import * as THREE from "three";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+
+// Santiago, parte 1: luz y posprocesado (brillo, color de día de orballo y viñeta) y calles mojadas con charcos que reflejan de verdad la ciudad.
+
+// ---------- Posprocesado ----------
+export function SantiagoPostFX() {
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.72} luminanceSmoothing={0.25} radius={0.7} />
+      <HueSaturation saturation={-0.1} hue={-0.02} />
+      <BrightnessContrast brightness={-0.02} contrast={0.1} />
+      <Vignette darkness={0.42} offset={0.28} eskil={false} />
+    </EffectComposer>
+  );
+}
+
+// ---------- Charcos ----------
+// Mapa de charcos en un tramo de 40 x 60 m (x de -20 a 20); se repite a lo largo de la calle
+const TILE_W = 40;
+const TILE_L = 60;
+type Puddle = { x: number; z: number; rx: number; rz: number; rot: number };
+const PUDDLES: Puddle[] = (() => {
+  let s = 4242;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const out: Puddle[] = [];
+  // En la calzada (sobre todo junto a los bordillos y en los baches del centro)
+  for (let i = 0; i < 9; i++) {
+    const side = rnd() < 0.5 ? -1 : 1;
+    const nearCurb = rnd() < 0.55;
+    out.push({
+      x: nearCurb ? side * (10.2 + rnd() * 1.8) : (rnd() - 0.5) * 16,
+      z: 3 + rnd() * (TILE_L - 6),
+      rx: 0.9 + rnd() * 1.6,
+      rz: 1.2 + rnd() * 2.6,
+      rot: (rnd() - 0.5) * 0.6,
+    });
+  }
+  // En las aceras
+  for (let i = 0; i < 5; i++) {
+    const side = rnd() < 0.5 ? -1 : 1;
+    out.push({ x: side * (14.8 + rnd() * 3.5), z: 3 + rnd() * (TILE_L - 6), rx: 0.6 + rnd() * 0.9, rz: 0.8 + rnd() * 1.4, rot: rnd() * 3 });
+  }
+  return out;
+})();
+
+function puddleMask(halo = false) {
+  const W = 320;
+  const H = 480;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, W, H);
+  const px = (x: number) => ((x + TILE_W / 2) / TILE_W) * W;
+  // (con el plano tumbado, la v de la textura crece hacia -z: la fila r cae en z = r/H del tramo)
+  const pz = (z: number) => (z / TILE_L) * H;
+  let s = 77;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (const p of PUDDLES) {
+    // Forma irregular: varias elipses solapadas con borde suave
+    for (let k = 0; k < 3; k++) {
+      const ox = (rnd() - 0.5) * p.rx * 0.5;
+      const oz = (rnd() - 0.5) * p.rz * 0.5;
+      const grow = halo ? 1.45 : 1;
+      const rx = (p.rx * (0.75 + rnd() * 0.35) * grow * W) / TILE_W;
+      const rz = (p.rz * (0.75 + rnd() * 0.35) * grow * H) / TILE_L;
+      const cx = px(p.x + ox);
+      const cz = pz(p.z + oz);
+      g.save();
+      g.translate(cx, cz);
+      g.rotate(p.rot);
+      g.scale(1, rz / rx);
+      const grad = g.createRadialGradient(0, 0, rx * (halo ? 0.2 : 0.86), 0, 0, rx);
+      grad.addColorStop(0, "rgba(255,255,255,1)");
+      grad.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(0, 0, rx, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 3);
+  return t;
+}
+
+// Color de los charcos en clave de cómic: reflejo del cielo gris azulado, borde algo más
+// oscuro y un par de brillos blancos en cada uno
+function puddleColors() {
+  const W = 320;
+  const H = 480;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#6f8299";
+  g.fillRect(0, 0, W, H);
+  const px = (x: number) => ((x + TILE_W / 2) / TILE_W) * W;
+  const pz = (z: number) => (z / TILE_L) * H;
+  let s = 91;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  for (const p of PUDDLES) {
+    const cx = px(p.x);
+    const cz = pz(p.z);
+    const rx = (p.rx * W) / TILE_W;
+    const rz = (p.rz * H) / TILE_L;
+    // Centro más claro (cielo) hacia el borde más oscuro
+    g.save();
+    g.translate(cx, cz);
+    g.rotate(p.rot);
+    g.scale(1, rz / rx);
+    const grad = g.createRadialGradient(-rx * 0.2, -rx * 0.2, 0, 0, 0, rx * 1.1);
+    grad.addColorStop(0, "#c3ccd6");
+    grad.addColorStop(0.6, "#9aa7b6");
+    grad.addColorStop(1, "#5e6979");
+    g.fillStyle = grad;
+    g.beginPath();
+    g.arc(0, 0, rx * 1.1, 0, Math.PI * 2);
+    g.fill();
+    // Brillos blancos
+    g.strokeStyle = "rgba(255,255,255,0.9)";
+    g.lineCap = "round";
+    for (let k = 0; k < 2; k++) {
+      g.lineWidth = 2 + rnd() * 2;
+      const r = rx * (0.35 + k * 0.2);
+      const a0 = Math.PI * (1.05 + rnd() * 0.2);
+      g.beginPath();
+      g.arc(-rx * 0.1, -rx * 0.05, r, a0, a0 + 0.6 + rnd() * 0.4);
+      g.stroke();
+    }
+    g.restore();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.ClampToEdgeWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 3);
+  return t;
+}
+
+const RIPPLES = 36;
+const rippleGeo = new THREE.RingGeometry(0.82, 1, 24).rotateX(-Math.PI / 2);
+
+export function WetStreet({ quality = "high" }: { quality?: "high" | "low" }) {
+  const mask = useMemo(() => puddleMask(), []);
+  const colors = useMemo(() => puddleColors(), []);
+  // Cerco de asfalto mojado, más oscuro, alrededor de cada charco
+  const halo = useMemo(() => puddleMask(true), []);
+  const halo2 = useRef<THREE.Mesh>(null);
+  const plane = useRef<THREE.Mesh>(null);
+  const ripples = useRef<THREE.InstancedMesh>(null);
+  const rip = useMemo(() => Array.from({ length: RIPPLES }, () => ({ x: 0, z: 0, age: 9, life: 0.9 })), []);
+  const dummy = useMemo(() => new THREE.Object3D(), []);
+  const rippleMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#d8e6f2", transparent: true, opacity: 0.55, depthWrite: false }), []);
+
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const pz = playerWorldPosition.z;
+    // El plano sigue al jugador a saltos de un tramo entero, así los charcos no se mueven
+    const base = Math.floor(pz / TILE_L) * TILE_L;
+    if (plane.current) plane.current.position.z = base + TILE_L / 2; // cubre de base-60 a base+120
+    if (halo2.current) halo2.current.position.z = base + TILE_L / 2;
+    // Gotas que caen en los charcos: anillos que se abren y se desvanecen
+    const im = ripples.current;
+    if (!im) return;
+    rip.forEach((r, i) => {
+      r.age += dt;
+      if (r.age > r.life) {
+        const p = PUDDLES[Math.floor(Math.random() * PUDDLES.length)];
+        const tile = base + (Math.random() < 0.6 ? 0 : TILE_L);
+        r.x = p.x + (Math.random() - 0.5) * p.rx * 0.9;
+        r.z = tile + p.z + (Math.random() - 0.5) * p.rz * 0.9;
+        r.age = -Math.random() * 0.6;
+        r.life = 0.6 + Math.random() * 0.5;
+      }
+      const u = Math.max(0, r.age / r.life);
+      dummy.position.set(r.x, 0.03, r.z);
+      dummy.scale.setScalar(r.age < 0 ? 0.0001 : 0.08 + u * 0.55);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    });
+    im.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <>
+      <mesh ref={halo2} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} renderOrder={1}>
+        <planeGeometry args={[TILE_W, TILE_L * 3]} />
+        <meshBasicMaterial alphaMap={halo} transparent depthWrite={false} color="#141826" opacity={0.42} />
+      </mesh>
+      <mesh ref={plane} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} renderOrder={2}>
+        <planeGeometry args={[TILE_W, TILE_L * 3]} />
+        {quality === "high" ? (
+          <MeshReflectorMaterial
+            map={colors}
+            alphaMap={mask}
+            transparent
+            depthWrite={false}
+            resolution={512}
+            mirror={0.85}
+            mixStrength={1.6}
+            mixBlur={0.1}
+            blur={[40, 12]}
+            mixContrast={1.1}
+            roughness={0.1}
+            metalness={0.2}
+            color="#ffffff"
+          />
+        ) : (
+          <meshBasicMaterial map={colors} alphaMap={mask} transparent depthWrite={false} />
+        )}
+      </mesh>
+      <instancedMesh ref={ripples} args={[rippleGeo, rippleMat, RIPPLES]} frustumCulled={false} />
+    </>
+  );
+}

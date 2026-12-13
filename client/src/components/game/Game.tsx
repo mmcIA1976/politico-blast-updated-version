@@ -29,6 +29,7 @@ import { Traffic } from "./Traffic";
 import { CityToldos } from "./CityToldos";
 import { GamepadControls } from "./GamepadControls";
 import { SpeedTransition } from "./SpeedTransition";
+import { SantiagoPostFX, WetStreet } from "./SantiagoFx";
 import { RideStage } from "./RideStage";
 import { RideHUD } from "./RideHUD";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -69,6 +70,8 @@ const isMobileDevice = () => {
 export function Game() {
   const isMobile = useMemo(() => isMobileDevice(), []);
   const riding = useArcadeGame((s) => !!s.ride);
+  const level = useArcadeGame((s) => s.level);
+  const santiago = level === 1 && !riding;
   
   const dpr = useMemo(() => {
     if (isMobile) return [1, 1.5] as [number, number];
@@ -119,6 +122,7 @@ export function Game() {
                 <Enemies />
                 <BoothIndicator />
                 <Blockade />
+                {santiago && <WetStreet quality={isMobile ? "low" : "high"} />}
                 <Traffic />
                 <CityToldos />
                 <PowerUps />
@@ -127,6 +131,7 @@ export function Game() {
               </>
             )}
           </Suspense>
+          {santiago && !isMobile && <SantiagoPostFX />}
         </Canvas>
         
         <HUD />

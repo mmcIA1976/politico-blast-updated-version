@@ -167,17 +167,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
     b.box([0.8, 0.22, 0.22], [x, 4.7, z], "#b5ae9d", 0.03);
   }
 
-  // Charcos de orballo, con un brillo
-  if (t.camino) {
-    for (let i = 0; i < 4; i++) {
-      const onRoad = i < 2;
-      const px = onRoad ? (rnd() - 0.5) * 20 : (rnd() < 0.5 ? -1 : 1) * (15.5 + rnd() * 3);
-      const pz = 2 + rnd() * 26;
-      const r = 0.6 + rnd() * 0.9;
-      b.shape(disc, [px, onRoad ? -0.002 : 0.012, pz], [r * 1.4, 0.01, r], "#7d8fa6", 0);
-      b.shape(disc, [px - r * 0.3, onRoad ? 0.0 : 0.014, pz + r * 0.2], [r * 0.5, 0.01, r * 0.18], "#d8e6f2", 0);
-    }
-  }
+  // (los charcos de orballo ya no van aquí: ahora son charcos con reflejos, en SantiagoFx)
 
   // Edificios a ambos lados, dejando hueco para la plaza del monumento
   const PLAZA_A = layout === "roundabout" ? 5.5 : 3;

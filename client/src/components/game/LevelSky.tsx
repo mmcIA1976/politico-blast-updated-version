@@ -16,8 +16,10 @@ const BAND_SIZE: [number, number] = [220, 45];
 
 export function LevelSky() {
   const level = useArcadeGame((state) => state.level);
-  const currentColor = useRef(new THREE.Color(SKY_SEQUENCE[0]));
-  const targetColor = useRef(new THREE.Color(SKY_SEQUENCE[0]));
+  // Empieza ya con el cielo del nivel (antes arrancaba naranja y tardaba en cambiar)
+  const startColor = cityTheme(level)?.sky ?? SKY_SEQUENCE[0];
+  const currentColor = useRef(new THREE.Color(startColor));
+  const targetColor = useRef(new THREE.Color(startColor));
   const attachColor = useMemo(() => currentColor.current.clone(), []);
   const bandMaterials = useRef<THREE.MeshStandardMaterial[]>([]);
 

@@ -72,7 +72,8 @@ function Pilgrim({ w, refs, i }: { w: Walker; refs: React.MutableRefObject<(THRE
   );
 }
 
-const RAIN = 700;
+const RAIN = 900;
+const SPLASHES = 160;
 
 export function CityLife() {
   const level = useArcadeGame((s) => s.level);
@@ -315,6 +316,10 @@ function SantiagoLife() {
   const rain = useRef<THREE.InstancedMesh>(null);
   const drops = useMemo(() => Array.from({ length: RAIN }, () => [Math.random() * 60 - 30, Math.random() * 16, Math.random() * 60 - 15]), []);
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  // Salpicaduras donde caen las gotas
+  const splash = useRef<THREE.InstancedMesh>(null);
+  const splashes = useMemo(() => Array.from({ length: SPLASHES }, () => ({ x: 0, z: 0, age: 9 })), []);
+  const nextSplash = useRef(0);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -359,18 +364,42 @@ function SantiagoLife() {
     const r = rain.current;
     if (r) {
       const cx = playerWorldPosition.x;
+      dummy.rotation.set(0.12, 0, 0.18); // el viento inclina el orballo
       drops.forEach((d, i) => {
-        d[1] -= dt * 14;
+        d[1] -= dt * 16;
+        d[0] -= dt * 2.6;
+        d[2] -= dt * 1.8;
         if (d[1] < 0) {
+          // Al tocar el suelo deja una salpicadura (solo las que caen cerca de la cámara)
+          if (Math.abs(d[2] - 6) < 22 && i % 2 === 0) {
+            const sp = splashes[nextSplash.current++ % SPLASHES];
+            sp.x = cx + d[0];
+            sp.z = pz + d[2];
+            sp.age = 0;
+          }
           d[1] += 16;
-          d[0] = Math.random() * 60 - 30;
-          d[2] = Math.random() * 60 - 15;
+          d[0] = Math.random() * 60 - 26;
+          d[2] = Math.random() * 60 - 13;
         }
         dummy.position.set(cx + d[0], d[1], pz + d[2]);
         dummy.updateMatrix();
         r.setMatrixAt(i, dummy.matrix);
       });
       r.instanceMatrix.needsUpdate = true;
+      dummy.rotation.set(0, 0, 0);
+    }
+    const sp = splash.current;
+    if (sp) {
+      splashes.forEach((s, i) => {
+        s.age += dt;
+        const u = s.age / 0.28;
+        dummy.position.set(s.x, 0.04, s.z);
+        dummy.scale.set(u < 1 ? 0.05 + u * 0.32 : 0.0001, u < 1 ? 0.6 * (1 - u) + 0.1 : 0.0001, u < 1 ? 0.05 + u * 0.32 : 0.0001);
+        dummy.updateMatrix();
+        sp.setMatrixAt(i, dummy.matrix);
+      });
+      sp.instanceMatrix.needsUpdate = true;
+      dummy.scale.set(1, 1, 1);
     }
   });
 
@@ -394,8 +423,12 @@ function SantiagoLife() {
         </group>
       ))}
       <instancedMesh ref={rain} args={[undefined as any, undefined as any, RAIN]} frustumCulled={false}>
-        <boxGeometry args={[0.025, 0.55, 0.025]} />
-        <meshBasicMaterial color="#d8e6f2" transparent opacity={0.45} depthWrite={false} />
+        <boxGeometry args={[0.02, 0.7, 0.02]} />
+        <meshBasicMaterial color="#dce8f4" transparent opacity={0.5} depthWrite={false} />
+      </instancedMesh>
+      <instancedMesh ref={splash} args={[undefined as any, undefined as any, SPLASHES]} frustumCulled={false}>
+        <cylinderGeometry args={[1, 0.6, 1, 8, 1, true]} />
+        <meshBasicMaterial color="#e6f0fa" transparent opacity={0.55} depthWrite={false} side={THREE.DoubleSide} />
       </instancedMesh>
     </>
   );
