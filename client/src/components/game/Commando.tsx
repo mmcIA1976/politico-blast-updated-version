@@ -54,20 +54,17 @@ export function Commando() {
     const dist = Math.hypot(dx, dz);
     const moving = dist > 0.002 && dist < 2;
 
-    // Gira suavemente hacia donde camina
-    if (moving) {
-      const target = Math.atan2(dx, dz);
-      let diff = target - yaw.current;
-      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      yaw.current += diff * Math.min(1, dt * 14);
-    }
+    // Siempre mira al frente, porque las balas salen siempre hacia delante.
+    // Al moverse de lado solo se inclina un poco hacia ese lado.
+    const lateral = moving ? Math.sign(dx) : 0;
+    yaw.current += (lateral * 0.25 - yaw.current) * Math.min(1, dt * 10);
 
     // Zancada: piernas y brazo libre se balancean
     stride.current += ((moving ? 1 : 0) - stride.current) * Math.min(1, dt * 10);
     walk.current += dt * 11 * stride.current;
     const swing = Math.sin(walk.current) * 0.7 * stride.current;
     const t = state.clock.elapsedTime;
-    if (root.current) root.current.rotation.y = yaw.current;
+    if (root.current) root.current.rotation.z = -yaw.current * 0.6;
     if (legL.current) legL.current.rotation.x = swing;
     if (legR.current) legR.current.rotation.x = -swing;
     if (armL.current) armL.current.rotation.x = -swing * 0.8;
