@@ -7,6 +7,7 @@ import { OctopusBody } from "./OctopusBody";
 import { PhotoHead } from "./PhotoHead";
 import { CentipedeBody, CrabBody } from "./CreatureBodies";
 import { ScooterRider } from "./ScooterRider";
+import { BoothStand } from "./BoothStand";
 import { cityTheme } from "./cityThemes";
 
 // Función para calcular el color según el porcentaje de vida
@@ -223,72 +224,7 @@ function ToucanEnemy({ faceTexture, enraged, enragedProgress }: { faceTexture: T
 }
 
 function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }) {
-  const flagRef = useRef<THREE.Group>(null);
-  const healthPercent = health / maxHealth;
-  const hitColor = getHealthColor(healthPercent);
-  const showHitEffect = health < maxHealth;
-  const emissiveIntensity = showHitEffect ? 0.6 : 0;
-  
-  useFrame((state) => {
-    if (flagRef.current) {
-      // Animación de ondulación de la bandera
-      const time = state.clock.getElapsedTime();
-      flagRef.current.rotation.z = Math.sin(time * 3) * 0.3;
-    }
-  });
-  
-  return (
-    <group>
-      {/* Estructura de la caseta */}
-      <mesh position={[0, 0.6, 0]} castShadow>
-        <boxGeometry args={[2.5, 1.2, 2.0]} />
-        <meshStandardMaterial color="#e53935" emissive={showHitEffect ? hitColor : "#000000"} emissiveIntensity={emissiveIntensity} />
-      </mesh>
-      <mesh position={[0, 1.4, 0]} castShadow>
-        <boxGeometry args={[2.7, 0.4, 2.2]} />
-        <meshStandardMaterial color="#b71c1c" emissive={showHitEffect ? hitColor : "#000000"} emissiveIntensity={emissiveIntensity} />
-      </mesh>
-      <mesh position={[0, 2.2, 0]}>
-        <planeGeometry args={[3, 1.2]} />
-        <meshStandardMaterial color="#a30000" />
-      </mesh>
-      <mesh position={[0, 2.25, 0.01]}>
-        <circleGeometry args={[0.4, 24]} />
-        <meshStandardMaterial color="#ff1744" />
-      </mesh>
-      <mesh position={[-0.5, 2.25, 0.02]}>
-        <circleGeometry args={[0.2, 24]} />
-        <meshStandardMaterial color="#ffffff" />
-      </mesh>
-      <mesh position={[0.5, 2.25, 0.02]}>
-        <circleGeometry args={[0.2, 24]} />
-        <meshStandardMaterial color="#ffffff" />
-      </mesh>
-      <mesh position={[0, 0.1, 0]}> 
-        <boxGeometry args={[2.6, 0.2, 2.1]} />
-        <meshStandardMaterial color="#5d4037" />
-      </mesh>
-      
-      {/* Asta de la bandera */}
-      <mesh position={[0, 2.5, 0]}>
-        <cylinderGeometry args={[0.05, 0.05, 1.5, 8]} />
-        <meshStandardMaterial color="#8B4513" />
-      </mesh>
-      
-      {/* Bandera roja ondeando */}
-      <group ref={flagRef} position={[0.4, 3.0, 0]}>
-        <mesh>
-          <planeGeometry args={[0.8, 0.5]} />
-          <meshStandardMaterial 
-            color="#ff0000" 
-            emissive="#ff0000"
-            emissiveIntensity={0.5}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      </group>
-    </group>
-  );
+  return <BoothStand health={health} maxHealth={maxHealth} hitColor={getHealthColor(health / maxHealth)} />;
 }
 
 function ScooterEnemy({ health, maxHealth }: { health: number; maxHealth: number }) {

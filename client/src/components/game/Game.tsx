@@ -7,6 +7,7 @@ import { Grenades } from "./Grenades";
 import { Debris } from "./Debris";
 import { FloatingScores } from "./FloatingScores";
 import { Enemies } from "./Enemies";
+import { BoothIndicator } from "./BoothIndicator";
 import { PowerUps } from "./PowerUps";
 import { ScrollingBackground } from "./ScrollingBackground";
 import { StreetProps } from "./StreetProps";
@@ -103,6 +104,7 @@ export function Game() {
               <FloatingScores />
             </Suspense>
             <Enemies />
+            <BoothIndicator />
             <PowerUps />
             <GameManager />
             <Camera />
