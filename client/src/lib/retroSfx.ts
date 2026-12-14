@@ -15,7 +15,7 @@ function audio() {
     const W = window as unknown as { webkitAudioContext?: typeof AudioContext };
     ctx = new (window.AudioContext || W.webkitAudioContext!)();
     master = ctx.createGain();
-    master.gain.value = 1.5;
+    master.gain.value = 1.3;
     // Compresor suave para que muchos disparos a la vez no saturen
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
@@ -96,7 +96,7 @@ function bus(c: AudioContext) {
   const conv = c.createConvolver();
   conv.buffer = ir;
   const wet = c.createGain();
-  wet.gain.value = 0.22;
+  wet.gain.value = 0.15;
   reverb = c.createGain();
   reverb.connect(conv).connect(wet).connect(master!);
   return reverb;
@@ -150,27 +150,26 @@ function band(c: AudioContext, buf: AudioBuffer, freq0: number, freq1: number, q
   s.stop(t + dur + 0.02);
 }
 
-// Disparo del jugador: bláster moderno con chasquido de ataque, cuerpo de sierra filtrada en
-// estéreo que cae de tono, golpe grave y cola de aire con reverberación
+// Disparo del jugador: bláster suave y con cuerpo (sin agudos chillones): sierra filtrada en
+// estéreo que cae de tono, golpe grave y una cola corta de reverberación
 export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
   const c = audio();
   if (!c) return;
   const j = jitter(0.04);
-  band(c, white!, 5000, 3000, 0.8, 0.012, 0.35, false); // chasquido
   if (style === "power") {
-    laser(c, 700 * j, 90, 5200, 300, 0.32, 0.2, 9);
-    thump(c, 120, 35, 0.22, 0.55);
-    band(c, white!, 1800, 300, 1.2, 0.35, 0.18);
+    laser(c, 380 * j, 55, 1500, 220, 0.3, 0.16, 2);
+    thump(c, 95, 32, 0.22, 0.5);
+    band(c, white!, 700, 220, 1, 0.3, 0.1);
     return;
   }
-  const dur = style === "rapid" ? 0.09 : 0.14;
-  laser(c, (style === "rapid" ? 1300 : 1050) * j, 240, 7000, 700, dur, 0.13, 8);
-  thump(c, 160, 48, 0.08, 0.32);
-  band(c, white!, 2600, 900, 1.5, dur * 1.3, 0.08);
+  const dur = style === "rapid" ? 0.085 : 0.12;
+  laser(c, (style === "rapid" ? 720 : 600) * j, 150, 2300, 380, dur, 0.12, 2);
+  thump(c, 115, 42, 0.09, 0.34);
+  band(c, white!, 1100, 350, 1, dur * 1.2, 0.05);
 }
 
-// Disparo enemigo: pulso de plasma con modulación FM (timbre metálico) que cae, filtrado
-// para que quede por debajo de tus disparos
+// Disparo enemigo: pulso de plasma grave y redondo (FM suave) que cae de tono, por debajo
+// de tus disparos
 let lastEnemy = -1;
 export function sfxEnemyShot() {
   const c = audio();
@@ -181,33 +180,31 @@ export function sfxEnemyShot() {
   const j = jitter(0.06);
   const car = c.createOscillator();
   car.type = "sine";
-  car.frequency.setValueAtTime(420 * j, t);
-  car.frequency.exponentialRampToValueAtTime(95 * j, t + 0.26);
+  car.frequency.setValueAtTime(300 * j, t);
+  car.frequency.exponentialRampToValueAtTime(80 * j, t + 0.24);
   const mod = c.createOscillator();
-  mod.frequency.setValueAtTime(630 * j, t);
-  mod.frequency.exponentialRampToValueAtTime(140 * j, t + 0.26);
+  mod.frequency.setValueAtTime(150 * j, t);
   const idx = c.createGain();
-  idx.gain.setValueAtTime(900, t);
-  idx.gain.exponentialRampToValueAtTime(20, t + 0.26);
+  idx.gain.setValueAtTime(260, t);
+  idx.gain.exponentialRampToValueAtTime(10, t + 0.24);
   mod.connect(idx).connect(car.frequency);
   const f = c.createBiquadFilter();
   f.type = "lowpass";
-  f.frequency.value = 2600;
+  f.frequency.value = 1300;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.16, t + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+  g.gain.exponentialRampToValueAtTime(0.16, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
   car.connect(f).connect(g);
   g.connect(master!);
   g.connect(bus(c));
   car.start(t);
   mod.start(t);
-  car.stop(t + 0.3);
-  mod.stop(t + 0.3);
-  band(c, white!, 900, 300, 1, 0.2, 0.05);
+  car.stop(t + 0.28);
+  mod.stop(t + 0.28);
 }
 
-// Acierto en un enemigo: impacto seco con un "ping" metálico resonante y golpe grave
+// Acierto en un enemigo: golpe sordo y corto (ruido grave filtrado y un bombo)
 let lastHit = -1;
 export function sfxEnemyHit() {
   const c = audio();
@@ -215,9 +212,9 @@ export function sfxEnemyHit() {
   if (c.currentTime - lastHit < 0.04) return;
   lastHit = c.currentTime;
   const j = jitter(0.08);
-  band(c, white!, 3200, 1200, 0.9, 0.06, 0.4, false);
-  band(c, white!, 1900 * j, 1700 * j, 14, 0.16, 0.5);
-  thump(c, 140, 45, 0.1, 0.4);
+  band(c, white!, 900 * j, 300, 1.2, 0.09, 0.28, false);
+  band(c, white!, 520 * j, 440 * j, 4, 0.12, 0.22);
+  thump(c, 120, 40, 0.11, 0.42);
 }
 
 // Te han dado: arpegio descendente de cuadrada con ruido, el clásico "¡ay!" de recreativa
