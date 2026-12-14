@@ -1277,7 +1277,7 @@ export function GameManager() {
             // La bala sale de delante de la boca, donde se cargó la bola de energía
             enemyBulletsToAdd.push({
               id: bulletId,
-              position: { x: enemy.position.x + (dirX / mag) * 0.9, y: enemy.position.y, z: enemy.position.z + (dirZ / mag) * 0.9 },
+              position: { x: enemy.position.x + (dirX / mag) * 0.9, y: enemy.position.y + 0.9, z: enemy.position.z + (dirZ / mag) * 0.9 },
               direction: { x: dirX / mag, y: 0, z: dirZ / mag },
               speed: enemy.type === "gorilla" ? 19 : 16, // antes 10 y 8: iban demasiado lentas
               fromPlayer: false,

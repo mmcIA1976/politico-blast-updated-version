@@ -77,21 +77,17 @@ export function liveOffset(b: Bullet, now: number) {
   return Math.min(now - t0, 0.08) * b.speed;
 }
 
-// Orbe de energía morado: núcleo blanco, capa de color con contorno, halo que late y estela
-// de plasma hacia atrás, con un anillo que gira alrededor
+// Rayo de plasma magenta: núcleo blanco alargado, funda brillante, halo que late y estela
 const orbInk = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
-const orbMat = new THREE.MeshBasicMaterial({ color: "#b44dff", toneMapped: false });
 const orbCore = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
-const orbGeo = new THREE.IcosahedronGeometry(0.24, 2);
-const ringGeo = new THREE.TorusGeometry(0.36, 0.035, 6, 24);
-const ringMat = new THREE.MeshBasicMaterial({ color: "#f0b8ff", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-let enemyMats: { glow: THREE.Material; trail: THREE.Material; hot: THREE.Material; banana: THREE.Material; rose: THREE.Material } | null = null;
+let enemyMats: { glow: THREE.Material; trail: THREE.Material; sheath: THREE.Material; hot: THREE.Material; banana: THREE.Material; rose: THREE.Material } | null = null;
 const getEnemyMats = () => {
   if (enemyMats) return enemyMats;
   const t = getTextures();
   return (enemyMats = {
-    glow: additive(t.glow, "#c25cff"),
-    trail: additive(t.trail, "#a03cff"),
+    glow: additive(t.glow, "#d64cff"),
+    trail: additive(t.trail, "#d23cff"),
+    sheath: new THREE.MeshBasicMaterial({ color: "#e040ff", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
     hot: additive(t.glow, "#ffffff"),
     banana: additive(t.trail, "#ffd23a"),
     rose: additive(t.trail, "#ff2a6a"),
@@ -112,7 +108,6 @@ function EnemyBullet({ bullet }: { bullet: Bullet }) {
   const root = useRef<THREE.Group>(null);
   const spin = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
-  const ring = useRef<THREE.Mesh>(null);
   const m = getEnemyMats();
   const kind = bullet.id.startsWith("banana") ? "banana" : bullet.id.startsWith("rose") ? "rose" : "orb";
   const seed = useMemo(() => Math.random() * 10, []);
@@ -129,25 +124,20 @@ function EnemyBullet({ bullet }: { bullet: Bullet }) {
     g.rotation.y = Math.atan2(b.direction.x, b.direction.z);
     const t = state.clock.elapsedTime + seed;
     if (glow.current) glow.current.scale.setScalar(1 + Math.sin(t * 22) * 0.18);
-    if (ring.current) {
-      ring.current.rotation.x = t * 9;
-      ring.current.rotation.y = t * 6;
-    }
     if (spin.current) spin.current.rotation.z = t * (kind === "banana" ? 14 : 6);
   });
 
   return (
-    <group ref={root} scale={kind === "orb" ? 1.3 : 1}>
+    <group ref={root} scale={kind === "orb" ? 1.15 : 1}>
       {/* Estela hacia atrás (la bala mira a +z local) */}
-      <mesh geometry={trailGeo} material={kind === "orb" ? m.trail : kind === "banana" ? m.banana : m.rose} scale={kind === "orb" ? [1.3, 1, 1.1] : [0.9, 1, 0.7]} renderOrder={5} />
+      <mesh geometry={trailGeo} material={kind === "orb" ? m.trail : kind === "banana" ? m.banana : m.rose} scale={kind === "orb" ? [1.5, 1, 1.25] : [0.9, 1, 0.7]} renderOrder={5} />
       <mesh ref={glow} geometry={glowGeo} material={m.glow} scale={1.9} renderOrder={6} />
       {kind === "orb" && (
+        // Rayo de plasma: núcleo blanco alargado dentro de una funda magenta que brilla
         <>
-          <mesh geometry={glowGeo} material={m.hot} scale={0.8} renderOrder={7} />
-          <mesh geometry={orbGeo} material={orbInk} scale={1.22} />
-          <mesh geometry={orbGeo} material={orbMat} />
-          <mesh geometry={orbGeo} material={orbCore} scale={0.5} />
-          <mesh ref={ring} geometry={ringGeo} material={ringMat} />
+          <mesh geometry={glowGeo} material={m.hot} scale={[0.7, 1, 1.3]} renderOrder={7} />
+          <mesh geometry={coreGeo} material={m.sheath} scale={[2.6, 2.6, 1.25]} renderOrder={8} />
+          <mesh geometry={coreGeo} material={orbCore} scale={[1.1, 1.1, 1.05]} renderOrder={9} />
         </>
       )}
       {kind === "banana" && (
