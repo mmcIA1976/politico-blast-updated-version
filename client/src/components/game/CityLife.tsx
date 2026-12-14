@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
-import { cityTheme } from "./cityThemes";
+import { cityTheme, monumentZone } from "./cityThemes";
 
 // Vida en las calles de Santiago: peregrinos que caminan por las aceras, palomas que
 // picotean (y salen volando si te acercas) y el orballo, la lluvia fina gallega.
@@ -42,34 +42,180 @@ export function Part({ geo, color, at, rot, scale = 1, line = 1.15 }: { geo: THR
 
 type Walker = { x: number; z: number; dir: 1 | -1; speed: number; jacket: string; skin: string; hat: boolean; phase: number };
 
-function Pilgrim({ w, refs, i }: { w: Walker; refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number }) {
-  return (
-    <group ref={(el) => ((refs.current[i] ??= [])[0] = el)} rotation={[0, w.dir > 0 ? 0 : Math.PI, 0]}>
-      <group ref={(el) => ((refs.current[i] ??= [])[1] = el)} position={[-0.11, 0.62, 0]}>
-        <Part geo={G.leg} color="#3a3a48" at={[0, 0, 0]} />
-      </group>
-      <group ref={(el) => ((refs.current[i] ??= [])[2] = el)} position={[0.11, 0.62, 0]}>
-        <Part geo={G.leg} color="#3a3a48" at={[0, 0, 0]} />
-      </group>
-      <Part geo={G.body} color={w.jacket} at={[0, 1.0, 0]} />
-      <Part geo={G.pack} color="#6b4430" at={[0, 1.08, -0.3]} />
-      <mesh geometry={G.shell} material={m("#ffd34d")} position={[0, 1.18, -0.44]} rotation={[0, Math.PI, 0]} />
-      <Part geo={G.head} color={w.skin} at={[0, 1.55, 0.02]} />
-      {w.hat ? (
-        <>
-          <Part geo={G.brim} color="#c9a25b" at={[0, 1.68, 0.02]} line={1.08} />
-          <Part geo={G.crown} color="#c9a25b" at={[0, 1.76, 0.02]} />
-        </>
-      ) : (
-        <Part geo={G.head} color="#3a3a48" at={[0, 1.62, -0.02]} scale={[1.02, 0.7, 1.02]} />
-      )}
-      {/* Bordón con calabaza */}
-      <group position={[0.32, 1.0, 0.15]} rotation={[0.15, 0, -0.05]}>
-        <Part geo={G.staff} color="#8f6538" at={[0, 0, 0]} line={1.3} />
-        <Part geo={G.gourd} color="#e2b56a" at={[0.06, 0.55, 0]} />
+// ---------- Peatones de Santiago articulados ----------
+// Cuerpo de proporciones adultas con caderas, rodillas, hombros, codos y cabeza, para que
+// anden con zancada de verdad, se paren, celebren o salgan corriendo.
+type Kind = "pilgrim" | "umbrella" | "local";
+type Person = {
+  x: number; z: number; baseX: number; dir: 1 | -1; speed: number; jacket: string; skin: string; trousers: string; hat: boolean; hair: string;
+  kind: Kind; umbrella: string; phase: number; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
+};
+type Rig = {
+  root: THREE.Group | null; hips: THREE.Group | null; torso: THREE.Group | null; head: THREE.Group | null;
+  thighL: THREE.Group | null; thighR: THREE.Group | null; shinL: THREE.Group | null; shinR: THREE.Group | null;
+  armL: THREE.Group | null; armR: THREE.Group | null; foreL: THREE.Group | null; foreR: THREE.Group | null; prop: THREE.Group | null; phone: THREE.Group | null;
+};
+const PG = {
+  thigh: new THREE.CapsuleGeometry(0.085, 0.34, 3, 8).translate(0, -0.22, 0),
+  shin: new THREE.CapsuleGeometry(0.07, 0.34, 3, 8).translate(0, -0.22, 0),
+  shoe: new THREE.BoxGeometry(0.13, 0.08, 0.26),
+  chest: new THREE.CapsuleGeometry(0.2, 0.34, 4, 10),
+  upper: new THREE.CapsuleGeometry(0.065, 0.22, 3, 8).translate(0, -0.16, 0),
+  fore: new THREE.CapsuleGeometry(0.055, 0.2, 3, 8).translate(0, -0.14, 0),
+  hand: new THREE.SphereGeometry(0.06, 8, 6),
+  neck: new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8),
+  head: new THREE.SphereGeometry(0.15, 12, 10).scale(1, 1.12, 1.05),
+  hair: new THREE.SphereGeometry(0.155, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(1, 1.12, 1.08),
+  phone: new THREE.BoxGeometry(0.08, 0.14, 0.015),
+  pole: new THREE.CylinderGeometry(0.012, 0.012, 0.95, 6),
+  canopy: new THREE.ConeGeometry(0.62, 0.26, 12, 1, true),
+};
+const TROUSERS = ["#3a3a48", "#2d3e5c", "#5a4a3a", "#2b2b2b", "#4c5a48"];
+const HAIR = ["#2b1d14", "#5a3a22", "#8a8a8a", "#1a1a1a", "#b9863f"];
+const UMBRELLAS = ["#2d5c9e", "#c4362f", "#2f7a55", "#3a3a48", "#ffd34d"];
+
+function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
+  const set = <K extends keyof Rig>(k: K) => (el: THREE.Group | null) => {
+    rig[k] = el;
+  };
+  const leg = (side: -1 | 1) => (
+    <group ref={set(side < 0 ? "thighL" : "thighR")} position={[side * 0.1, 0, 0]}>
+      <Part geo={PG.thigh} color={p.trousers} at={[0, 0, 0]} line={1.12} />
+      <group ref={set(side < 0 ? "shinL" : "shinR")} position={[0, -0.44, 0]}>
+        <Part geo={PG.shin} color={p.trousers} at={[0, 0, 0]} line={1.12} />
+        <Part geo={PG.shoe} color="#231b17" at={[0, -0.44, 0.05]} line={1.1} />
       </group>
     </group>
   );
+  const arm = (side: -1 | 1) => (
+    <group ref={set(side < 0 ? "armL" : "armR")} position={[side * 0.27, 0.46, 0]} rotation={[0, 0, side * 0.08]}>
+      <Part geo={PG.upper} color={p.jacket} at={[0, 0, 0]} line={1.14} />
+      <group ref={set(side < 0 ? "foreL" : "foreR")} position={[0, -0.3, 0]}>
+        <Part geo={PG.fore} color={p.jacket} at={[0, 0, 0]} line={1.14} />
+        <Part geo={PG.hand} color={p.skin} at={[0, -0.27, 0]} line={1.15} />
+        {side > 0 && (
+          // Lo que lleva en la mano derecha; se mantiene vertical aunque el brazo se mueva
+          <group ref={set("prop")} position={[0, -0.27, 0.02]}>
+            {p.kind === "pilgrim" && (
+              <>
+                <Part geo={G.staff} color="#8f6538" at={[0, 0.12, 0]} line={1.3} />
+                <Part geo={G.gourd} color="#e2b56a" at={[0.06, 0.62, 0]} />
+              </>
+            )}
+            {p.kind === "umbrella" && (
+              <>
+                <Part geo={PG.pole} color="#2a2a33" at={[0, 0.47, -0.12]} line={1.6} />
+                <Part geo={PG.canopy} color={p.umbrella} at={[0, 0.98, -0.12]} line={1.05} />
+              </>
+            )}
+          </group>
+        )}
+        {side < 0 && p.kind === "local" && (
+          <group ref={set("phone")} position={[0.02, -0.3, 0.05]} visible={false}>
+            <Part geo={PG.phone} color="#1d1f26" at={[0, 0, 0]} line={1.2} />
+          </group>
+        )}
+      </group>
+    </group>
+  );
+  return (
+    <group ref={set("root")}>
+      <group ref={set("hips")} position={[0, 0.93, 0]}>
+        {leg(-1)}
+        {leg(1)}
+        <group ref={set("torso")} position={[0, 0.02, 0]}>
+          <Part geo={PG.chest} color={p.jacket} at={[0, 0.3, 0]} line={1.1} />
+          {p.kind === "pilgrim" && (
+            <>
+              <Part geo={G.pack} color="#6b4430" at={[0, 0.36, -0.27]} scale={[0.95, 1, 0.9]} line={1.1} />
+              <mesh geometry={G.shell} material={m("#ffd34d")} position={[0, 0.46, -0.4]} rotation={[0, Math.PI, 0]} />
+            </>
+          )}
+          {arm(-1)}
+          {arm(1)}
+          <Part geo={PG.neck} color={p.skin} at={[0, 0.6, 0]} line={0} />
+          <group ref={set("head")} position={[0, 0.66, 0.01]}>
+            <Part geo={PG.head} color={p.skin} at={[0, 0.13, 0]} line={1.1} />
+            {p.hat ? (
+              <>
+                <Part geo={G.brim} color="#c9a25b" at={[0, 0.27, 0]} scale={[0.85, 1, 0.85]} line={1.08} />
+                <Part geo={G.crown} color="#c9a25b" at={[0, 0.34, 0]} scale={0.85} />
+              </>
+            ) : (
+              <Part geo={PG.hair} color={p.hair} at={[0, 0.15, -0.01]} line={1.06} />
+            )}
+          </group>
+        </group>
+      </group>
+    </group>
+  );
+}
+
+// Coloca el cuerpo según el estado: andar, quieto, celebrar o correr
+function poseRig(r: Rig, p: Person, t: number) {
+  if (!r.root || !r.hips || !r.torso || !r.head) return;
+  const run = p.state === "flee";
+  const moving = p.state === "walk" || run;
+  const freq = run ? 11 : p.speed * 5.2;
+  const ph = t * freq + p.phase;
+  const s = Math.sin(ph);
+  const c = Math.cos(ph);
+  const amp = moving ? (run ? 0.85 : 0.48) * p.blend : 0;
+  const lift = (v: number) => Math.max(0, v);
+  // Piernas: muslo adelante/atrás y la rodilla se dobla al recoger el pie
+  r.thighL!.rotation.x = -s * amp;
+  r.thighR!.rotation.x = s * amp;
+  r.shinL!.rotation.x = moving ? (0.1 + lift(Math.sin(ph - 1.3)) * (run ? 1.5 : 0.75)) * p.blend : 0.02;
+  r.shinR!.rotation.x = moving ? (0.1 + lift(Math.sin(ph + Math.PI - 1.3)) * (run ? 1.5 : 0.75)) * p.blend : 0.02;
+  // Rebote y balanceo de caderas y tronco (el tronco gira al revés que las caderas)
+  r.root.position.y = moving ? Math.abs(c) * (run ? 0.09 : 0.035) * p.blend : 0;
+  r.hips.rotation.y = s * (run ? 0.18 : 0.1) * p.blend;
+  r.torso.rotation.y = -s * (run ? 0.3 : 0.16) * p.blend;
+  r.torso.rotation.x = run ? 0.28 : moving ? 0.05 : 0;
+  r.torso.rotation.z = moving ? c * 0.03 : 0;
+  r.torso.scale.y = moving ? 1 : 1 + Math.sin(t * 2.1 + p.phase) * 0.012; // respira
+  r.head.rotation.x = run ? -0.25 : 0;
+  r.head.rotation.y = -r.torso.rotation.y * 0.8;
+  // Brazos: contrarios a las piernas; el derecho depende de lo que lleve
+  const armAmp = moving ? (run ? 0.95 : 0.4) * p.blend : 0;
+  r.armL!.rotation.x = s * armAmp;
+  r.foreL!.rotation.x = run ? -1.35 : -0.25 - lift(-s) * 0.25 * armAmp;
+  let rx = -s * armAmp;
+  let fx = run ? -1.35 : -0.25 - lift(s) * 0.25 * armAmp;
+  if (p.kind === "pilgrim" && !run) {
+    rx = -s * armAmp * 0.4 - 0.15; // el bordón acompaña el paso
+    fx = -0.9;
+  }
+  if (p.kind === "umbrella" && !run) {
+    rx = -0.2; // paraguas cogido junto al pecho
+    fx = -1.55;
+  }
+  if (r.phone) r.phone.visible = false;
+  if (p.state === "pause") {
+    // Quieto: mira alrededor; el vecino sin paraguas mira el móvil
+    r.head.rotation.y = Math.sin(t * 0.7 + p.phase) * 0.6;
+    if (p.kind === "local") {
+      r.armL!.rotation.x = -0.35;
+      r.foreL!.rotation.x = -1.45;
+      r.head.rotation.x = 0.35;
+      r.head.rotation.y = 0;
+      if (r.phone) r.phone.visible = true;
+    }
+  }
+  if (p.state === "cheer") {
+    // Peregrino que llega a la catedral: brazos arriba, bordón en alto y saltitos
+    const w = Math.sin(t * 9) * 0.25;
+    r.armL!.rotation.x = -2.7 + w;
+    r.foreL!.rotation.x = -0.2;
+    rx = -2.7 - w;
+    fx = -0.2;
+    r.root.position.y = Math.abs(Math.sin(t * 7)) * 0.14;
+    r.head.rotation.x = -0.3;
+  }
+  r.armR!.rotation.x = rx;
+  r.foreR!.rotation.x = fx;
+  // El bordón y el paraguas siguen verticales
+  if (r.prop) r.prop.rotation.x = -(rx + fx) - r.torso.rotation.x;
 }
 
 const RAIN = 520;
@@ -286,26 +432,27 @@ function BarcelonaLife() {
 }
 
 function SantiagoLife() {
-  // Peregrinos por ambas aceras, en los dos sentidos
-  const walkers = useMemo<Walker[]>(() => {
-    const out: Walker[] = [];
-    for (let i = 0; i < 9; i++) {
+  // Peregrinos, vecinos con paraguas y paseantes por las dos aceras, en los dos sentidos.
+  // Se paran a ratos, los peregrinos celebran al llegar a la catedral y todos echan a correr
+  // si hay tiros o explosiones cerca.
+  const walkers = useMemo<Person[]>(() => {
+    const out: Person[] = [];
+    for (let i = 0; i < 11; i++) {
       const side = i % 2 ? 1 : -1;
+      const baseX = side * (15.5 + (i % 3) * 0.9);
+      const kind: Kind = i % 3 === 0 ? "pilgrim" : i % 3 === 1 ? "umbrella" : "local";
       out.push({
-        x: side * (15.6 + (i % 3) * 0.9),
-        z: i * 7,
-        dir: i % 3 === 0 ? -1 : 1,
-        speed: 1.1 + (i % 4) * 0.25,
-        jacket: JACKETS[i % JACKETS.length],
-        skin: SKINS[i % SKINS.length],
-        hat: i % 2 === 0,
-        phase: i * 1.3,
+        x: baseX, baseX, z: i * 6.4, dir: i % 4 === 0 ? -1 : 1, speed: 1.15 + (i % 4) * 0.18,
+        jacket: JACKETS[i % JACKETS.length], skin: SKINS[i % SKINS.length], trousers: TROUSERS[i % TROUSERS.length],
+        hat: kind === "pilgrim" && i % 2 === 0, hair: HAIR[i % HAIR.length], kind, umbrella: UMBRELLAS[i % UMBRELLAS.length],
+        phase: i * 1.3, state: "walk", t: 3 + (i % 5) * 1.9, cheered: false, blend: 1,
       });
     }
     return out;
   }, []);
-  const parts = useRef<(THREE.Group | null)[][]>([]);
+  const rigs = useMemo<Rig[]>(() => walkers.map(() => ({ root: null, hips: null, torso: null, head: null, thighL: null, thighR: null, shinL: null, shinR: null, armL: null, armR: null, foreL: null, foreR: null, prop: null, phone: null })), [walkers]);
   const holders = useRef<(THREE.Group | null)[]>([]);
+  const cathedral = useMemo(() => monumentZone(1), []);
 
   // Bandadas de palomas
   const flocks = useMemo(() => [0, 1, 2].map((i) => ({ x: (i % 2 ? 1 : -1) * (15 + i), z: 12 + i * 18, flying: 0 })), []);
@@ -326,19 +473,61 @@ function SantiagoLife() {
     const pz = playerWorldPosition.z;
     const t = state.clock.elapsedTime;
 
+    // ¿Tiros o explosiones cerca? (balas de todos y granadas estallando)
+    const game = useArcadeGame.getState();
+    const threat = (x: number, z: number) => {
+      for (const b of game.bullets) if (Math.abs(b.position.x - x) < 6 && Math.abs(b.position.z - z) < 6) return b.position.z;
+      for (const g of game.grenades) if (g.exploding && Math.hypot(g.position.x - x, g.position.z - z) < 10) return g.position.z;
+      return null;
+    };
     walkers.forEach((w, i) => {
-      w.z += w.dir * w.speed * dt;
-      if (w.z < pz - 16) w.z += 70;
+      w.t -= dt;
+      const tz = w.state === "flee" ? null : threat(w.x, w.z);
+      if (tz !== null) {
+        // Huye alejándose de donde viene el peligro
+        w.state = "flee";
+        w.t = 2.8;
+        w.dir = w.z >= tz ? 1 : -1;
+      }
+      if (w.state === "walk") {
+        w.z += w.dir * w.speed * dt;
+        const nearCathedral = w.kind === "pilgrim" && !w.cheered && cathedral && Math.sign(w.baseX) === Math.sign(cathedral.x) && Math.abs(w.z - (cathedral.z - 8)) < 1;
+        if (nearCathedral) {
+          w.cheered = true;
+          w.state = "cheer";
+          w.t = 2.6;
+        } else if (w.t <= 0) {
+          w.state = "pause";
+          w.t = 1.8 + Math.random() * 2.6;
+        }
+      } else if (w.state === "flee") {
+        w.z += w.dir * 4.8 * dt;
+        if (w.t <= 0) {
+          w.state = "walk";
+          w.t = 6 + Math.random() * 6;
+        }
+      } else if (w.t <= 0) {
+        w.state = "walk";
+        w.t = 5 + Math.random() * 8;
+      }
+      // Arranca y frena con suavidad
+      const target = w.state === "walk" || w.state === "flee" ? 1 : 0;
+      w.blend += (target - w.blend) * Math.min(1, dt * 6);
+      // Delante de la catedral van por el borde de la acera, sin atravesar la escalinata
+      const cathedralSide = cathedral && Math.sign(w.baseX) === Math.sign(cathedral.x) && Math.abs(w.z - cathedral.z) < 11;
+      const wantX = cathedralSide ? Math.sign(w.baseX) * 12.9 : w.baseX;
+      w.x += (wantX - w.x) * Math.min(1, dt * 2);
+      if (w.z < pz - 16) {
+        w.z += 70;
+        w.cheered = false;
+      }
       if (w.z > pz + 54) w.z -= 70;
       const g = holders.current[i];
-      if (g) g.position.set(w.x, 0, w.z);
-      const p = parts.current[i];
-      if (p) {
-        const sw = Math.sin(t * w.speed * 5 + w.phase) * 0.5;
-        if (p[1]) p[1].rotation.x = sw;
-        if (p[2]) p[2].rotation.x = -sw;
-        if (p[0]) p[0].position.y = Math.abs(Math.sin(t * w.speed * 5 + w.phase)) * 0.05;
+      if (g) {
+        g.position.set(w.x, 0, w.z);
+        g.rotation.y = w.dir > 0 ? 0 : Math.PI;
       }
+      poseRig(rigs[i], w, t);
     });
 
     flocks.forEach((f, i) => {
@@ -407,7 +596,7 @@ function SantiagoLife() {
     <>
       {walkers.map((w, i) => (
         <group key={i} ref={(el) => (holders.current[i] = el)}>
-          <Pilgrim w={w} refs={parts} i={i} />
+          <PersonFigure p={w} rig={rigs[i]} />
         </group>
       ))}
       {flocks.map((f, i) => (
