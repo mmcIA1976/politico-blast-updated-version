@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -64,67 +64,111 @@ const additive = (map: THREE.Texture, color: string) =>
   new THREE.MeshBasicMaterial({ map, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 const coreMat = new THREE.MeshBasicMaterial({ color: "#fffbe8", toneMapped: false });
 
-// Bala enemiga genérica: orbe morado con núcleo claro y contorno, bien distinta de las del jugador
-const orbInk = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
-const orbMat = new THREE.MeshBasicMaterial({ color: "#b44dff", toneMapped: false });
-const orbCore = new THREE.MeshBasicMaterial({ color: "#f3d9ff", toneMapped: false });
-const orbGeo = new THREE.IcosahedronGeometry(0.26, 1);
-
 const PLAYER_STYLES: PlayerBulletStyle[] = ["default", "triple", "power", "rapid"];
 const MAX_PLAYER_BULLETS_PER_STYLE = 120;
 
+// ---------- Balas enemigas ----------
+// Las posiciones del almacén se actualizan cada dos fotogramas; para que se muevan con
+// fluidez, al dibujarlas se adelantan lo que han avanzado desde que se creó ese dato.
+const born = new WeakMap<Bullet, number>();
+export function liveOffset(b: Bullet, now: number) {
+  let t0 = born.get(b);
+  if (t0 === undefined) born.set(b, (t0 = now));
+  return Math.min(now - t0, 0.08) * b.speed;
+}
+
+// Orbe de energía morado: núcleo blanco, capa de color con contorno, halo que late y estela
+// de plasma hacia atrás, con un anillo que gira alrededor
+const orbInk = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+const orbMat = new THREE.MeshBasicMaterial({ color: "#b44dff", toneMapped: false });
+const orbCore = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
+const orbGeo = new THREE.IcosahedronGeometry(0.24, 2);
+const ringGeo = new THREE.TorusGeometry(0.36, 0.035, 6, 24);
+const ringMat = new THREE.MeshBasicMaterial({ color: "#f0b8ff", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+let enemyMats: { glow: THREE.Material; trail: THREE.Material; hot: THREE.Material; banana: THREE.Material; rose: THREE.Material } | null = null;
+const getEnemyMats = () => {
+  if (enemyMats) return enemyMats;
+  const t = getTextures();
+  return (enemyMats = {
+    glow: additive(t.glow, "#c25cff"),
+    trail: additive(t.trail, "#a03cff"),
+    hot: additive(t.glow, "#ffffff"),
+    banana: additive(t.trail, "#ffd23a"),
+    rose: additive(t.trail, "#ff2a6a"),
+  });
+};
+const bananaGeo = new THREE.CapsuleGeometry(0.15, 0.5, 4, 8);
+const stemGeo = new THREE.BoxGeometry(0.1, 0.18, 0.06);
+const roseGeo = new THREE.SphereGeometry(0.2, 10, 8);
+const petalGeo = new THREE.ConeGeometry(0.12, 0.15, 6);
+const stalkGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.4, 6);
+const flat = (c: string) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+const bananaMat = flat("#ffdd00");
+const brownMat = flat("#8B4513");
+const roseMat = flat("#ff0040");
+const greenMat = flat("#228B22");
+
 function EnemyBullet({ bullet }: { bullet: Bullet }) {
-  if (bullet.id.startsWith("banana")) {
-    return (
-      <group rotation={[0, 0, Math.PI / 4]}>
-        <mesh>
-          <capsuleGeometry args={[0.15, 0.5, 4, 8]} />
-          <meshBasicMaterial color="#ffdd00" />
-        </mesh>
-        <mesh position={[0.2, 0, 0]}>
-          <boxGeometry args={[0.1, 0.18, 0.03]} />
-          <meshBasicMaterial color="#8B4513" />
-        </mesh>
-      </group>
-    );
-  }
-  
-  if (bullet.id.startsWith("rose")) {
-    return (
-      <group>
-        <mesh position={[0, 0, 0]}>
-          <sphereGeometry args={[0.2, 8, 8]} />
-          <meshBasicMaterial color="#ff0040" />
-        </mesh>
-        <mesh position={[0, 0, 0.15]} rotation={[Math.PI / 6, 0, 0]}>
-          <coneGeometry args={[0.12, 0.15, 6]} />
-          <meshBasicMaterial color="#ff0040" />
-        </mesh>
-        <mesh position={[0, 0, -0.15]} rotation={[-Math.PI / 6, 0, 0]}>
-          <coneGeometry args={[0.12, 0.15, 6]} />
-          <meshBasicMaterial color="#ff0040" />
-        </mesh>
-        <mesh position={[0.15, 0, 0]} rotation={[0, 0, -Math.PI / 6]}>
-          <coneGeometry args={[0.12, 0.15, 6]} />
-          <meshBasicMaterial color="#ff0040" />
-        </mesh>
-        <mesh position={[-0.15, 0, 0]} rotation={[0, 0, Math.PI / 6]}>
-          <coneGeometry args={[0.12, 0.15, 6]} />
-          <meshBasicMaterial color="#ff0040" />
-        </mesh>
-        <mesh position={[0, -0.25, 0]} rotation={[Math.PI / 2, 0, 0]}>
-          <cylinderGeometry args={[0.03, 0.03, 0.4, 6]} />
-          <meshBasicMaterial color="#228B22" />
-        </mesh>
-      </group>
-    );
-  }
-  
+  const root = useRef<THREE.Group>(null);
+  const spin = useRef<THREE.Group>(null);
+  const glow = useRef<THREE.Mesh>(null);
+  const ring = useRef<THREE.Mesh>(null);
+  const m = getEnemyMats();
+  const kind = bullet.id.startsWith("banana") ? "banana" : bullet.id.startsWith("rose") ? "rose" : "orb";
+  const seed = useMemo(() => Math.random() * 10, []);
+  const ref = useRef(bullet);
+  ref.current = bullet;
+
+  useFrame((state) => {
+    const b = ref.current;
+    const g = root.current;
+    if (!g) return;
+    const now = performance.now() / 1000;
+    const k = liveOffset(b, now);
+    g.position.set(b.position.x + b.direction.x * k, b.position.y, b.position.z + b.direction.z * k);
+    g.rotation.y = Math.atan2(b.direction.x, b.direction.z);
+    const t = state.clock.elapsedTime + seed;
+    if (glow.current) glow.current.scale.setScalar(1 + Math.sin(t * 22) * 0.18);
+    if (ring.current) {
+      ring.current.rotation.x = t * 9;
+      ring.current.rotation.y = t * 6;
+    }
+    if (spin.current) spin.current.rotation.z = t * (kind === "banana" ? 14 : 6);
+  });
+
   return (
-    <group>
-      <mesh geometry={orbGeo} material={orbMat} />
-      <mesh geometry={orbGeo} material={orbCore} scale={0.45} />
-      <mesh geometry={orbGeo} material={orbInk} scale={1.25} />
+    <group ref={root} scale={kind === "orb" ? 1.3 : 1}>
+      {/* Estela hacia atrás (la bala mira a +z local) */}
+      <mesh geometry={trailGeo} material={kind === "orb" ? m.trail : kind === "banana" ? m.banana : m.rose} scale={kind === "orb" ? [1.3, 1, 1.1] : [0.9, 1, 0.7]} renderOrder={5} />
+      <mesh ref={glow} geometry={glowGeo} material={m.glow} scale={1.9} renderOrder={6} />
+      {kind === "orb" && (
+        <>
+          <mesh geometry={glowGeo} material={m.hot} scale={0.8} renderOrder={7} />
+          <mesh geometry={orbGeo} material={orbInk} scale={1.22} />
+          <mesh geometry={orbGeo} material={orbMat} />
+          <mesh geometry={orbGeo} material={orbCore} scale={0.5} />
+          <mesh ref={ring} geometry={ringGeo} material={ringMat} />
+        </>
+      )}
+      {kind === "banana" && (
+        <group ref={spin}>
+          <group rotation={[0, 0, Math.PI / 4]}>
+            <mesh geometry={bananaGeo} material={bananaMat} />
+            <mesh geometry={bananaGeo} material={orbInk} scale={1.15} />
+            <mesh geometry={stemGeo} material={brownMat} position={[0, 0.42, 0]} />
+          </group>
+        </group>
+      )}
+      {kind === "rose" && (
+        <group ref={spin}>
+          <mesh geometry={roseGeo} material={roseMat} />
+          <mesh geometry={roseGeo} material={orbInk} scale={1.2} />
+          {[0, 1, 2, 3].map((i) => (
+            <mesh key={i} geometry={petalGeo} material={roseMat} position={[Math.cos(i * 1.57) * 0.15, Math.sin(i * 1.57) * 0.15, 0]} rotation={[0, 0, i * 1.57 - Math.PI / 2]} />
+          ))}
+          <mesh geometry={stalkGeo} material={greenMat} position={[0, -0.25, 0]} />
+        </group>
+      )}
     </group>
   );
 }
@@ -135,6 +179,7 @@ export function Bullets() {
   const updateBullets = useArcadeGame(s => s.updateBullets);
   const isLevelTransitioning = useArcadeGame(s => s.isLevelTransitioning);
   const frameCounter = useRef(0);
+  const pendingDelta = useRef(0);
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const playerBuckets = useMemo(
     () => ({
@@ -169,11 +214,13 @@ export function Bullets() {
     // Pausar durante transiciones de nivel
     if (isLevelTransitioning) return;
     
-    const delta = Math.min(rawDelta, 0.05);
     frameCounter.current++;
-    
-    // Optimización: solo actualizar cada 2 frames
+    // Optimización: el almacén se actualiza cada 2 fotogramas, pero con el tiempo de los
+    // dos (antes solo contaba uno y las balas iban a la mitad de su velocidad)
+    pendingDelta.current += Math.min(rawDelta, 0.05);
     if (frameCounter.current % 2 !== 0) return;
+    const delta = Math.min(pendingDelta.current, 0.1);
+    pendingDelta.current = 0;
     
     if (bullets.length === 0) return;
     
@@ -210,7 +257,10 @@ export function Bullets() {
     }
   });
   
-  useEffect(() => {
+  // Las trazadoras del jugador se colocan cada fotograma (con el mismo adelanto que las enemigas)
+  useFrame(() => {
+    const bullets = useArcadeGame.getState().bullets;
+    const now = performance.now() / 1000;
     playerBuckets.default.length = 0;
     playerBuckets.triple.length = 0;
     playerBuckets.power.length = 0;
@@ -235,13 +285,16 @@ export function Bullets() {
       for (let i = 0; i < count; i++) {
         const b = bucket[i];
         const yaw = Math.atan2(b.direction.x, b.direction.z);
+        const ko = liveOffset(b, now);
+        const bx = b.position.x + b.direction.x * ko;
+        const bz = b.position.z + b.direction.z * ko;
         // Estela fugaz: crece al salir del cañón y a los pocos metros se encoge
         // hasta quedar en una colita, de modo que solo se ve el proyectil
-        const d = b.position.z - playerWorldPosition.z;
+        const d = bz - playerWorldPosition.z;
         const grow = Math.min(1, Math.max(0.05, d / 1.2));
         const fade = Math.min(1, Math.max(0.12, 1 - (d - 2) / 4));
         const travelled = grow * fade;
-        dummy.position.set(b.position.x, b.position.y, b.position.z);
+        dummy.position.set(bx, b.position.y, bz);
         dummy.rotation.set(0, yaw, 0);
         dummy.scale.setScalar(k);
         dummy.updateMatrix();
@@ -265,7 +318,7 @@ export function Bullets() {
       trail.instanceMatrix.needsUpdate = true;
       glow.instanceMatrix.needsUpdate = true;
     });
-  }, [bullets, dummy, playerBuckets]);
+  });
   
   const enemyBullets = useMemo(() => bullets.filter((b) => !b.fromPlayer), [bullets]);
   
