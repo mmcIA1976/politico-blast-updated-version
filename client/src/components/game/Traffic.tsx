@@ -5,7 +5,7 @@ import * as THREE from "three";
 import scoreFont from "@fontsource/inter/files/inter-latin-800-normal.woff?url";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerWorldPosition, playerDodge } from "@/lib/stores/playerPositionRef";
 import { ComicCar } from "./ComicCar";
 import { KenneyCar, KENNEY_CARS } from "./KenneyCar";
 import { Motorbike } from "./Motorbike";
@@ -218,7 +218,7 @@ export function Traffic() {
       }
 
       // Atropello
-      if (t - lastHit.current > HIT_COOLDOWN && Math.abs(px - c.x) < size.w + 0.4 && Math.abs(pz - c.z) < size.l + 0.4) {
+      if (!playerDodge.active && t - lastHit.current > HIT_COOLDOWN && Math.abs(px - c.x) < size.w + 0.4 && Math.abs(pz - c.z) < size.l + 0.4) {
         lastHit.current = t;
         playPlayerDamage();
         if (!st.consumeArmorCharge()) st.loseLife();

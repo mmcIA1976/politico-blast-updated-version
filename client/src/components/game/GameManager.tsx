@@ -1,3 +1,4 @@
+import { playerDodge } from "@/lib/stores/playerPositionRef";
 import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
@@ -1413,7 +1414,8 @@ export function GameManager() {
             const dx = bullet.position.x - playerPosition.x;
             const dz = bullet.position.z - playerPosition.z;
             const distance2DSq = dx * dx + dz * dz;
-            if (distance2DSq < HIT_RADIUS_SQ && !bulletsToRemoveSet.has(bullet.id)) {
+            // En plena voltereta las balas pasan de largo
+            if (distance2DSq < HIT_RADIUS_SQ && !playerDodge.active && !bulletsToRemoveSet.has(bullet.id)) {
               bulletsToRemove.push(bullet.id);
               bulletsToRemoveSet.add(bullet.id);
               if (!consumeArmorCharge()) {

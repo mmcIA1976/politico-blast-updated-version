@@ -1,3 +1,4 @@
+import { playerDodge } from "@/lib/stores/playerPositionRef";
 import React, { useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
@@ -47,6 +48,9 @@ export function DebugControls() {
     window.addEventListener("keydown", handleKeyDown);
     // Solo para pruebas automáticas: colocar al jugador en un punto de la calle
     (window as unknown as { __st?: unknown }).__st = useArcadeGame;
+    (window as unknown as { __dodge?: (d: number) => void }).__dodge = (d) => {
+      playerDodge.request = d;
+    };
     (window as unknown as { __tp?: (x: number, z: number) => void }).__tp = (x, z) => {
       const st = useArcadeGame.getState();
       st.setScrollPosition(z);

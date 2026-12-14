@@ -1,3 +1,4 @@
+import { DodgeHint } from "./DodgeHint";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useMemo } from "react";
 import { KeyboardControls } from "@react-three/drei";
@@ -139,6 +140,7 @@ export function Game() {
         <LevelTransition />
         <RideHUD />
         <GamepadControls />
+        <DodgeHint />
         <SpeedTransition />
         <StartTitle />
         <MobileControls />

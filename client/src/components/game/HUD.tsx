@@ -143,14 +143,16 @@ export function HUD() {
                 <div><span style={{ color: "#ffdd00" }}>D-PAD</span> - Mover al personaje</div>
                 <div><span style={{ color: "#ff4444" }}>FUEGO</span> - Disparar</div>
                 <div><span style={{ color: "#44cc44" }}>GRANADA</span> - Lanzar granada</div>
+                <div><span style={{ color: "#ffdd00" }}>◀◀ / ▶▶</span> - Doble toque: voltereta</div>
               </div>
             ) : (
               <div style={{ fontSize: "0.9rem", textAlign: "center", lineHeight: 1.8 }}>
                 <div><span style={{ color: "#ffdd00" }}>WASD / Flechas</span> - Mover</div>
                 <div><span style={{ color: "#ff4444" }}>Espacio</span> - Disparar</div>
                 <div><span style={{ color: "#44cc44" }}>G</span> - Lanzar granada</div>
+                <div><span style={{ color: "#ffdd00" }}>A A / D D (doble toque)</span> - Voltereta lateral para esquivar</div>
                 <div><span style={{ color: "#7ad0f0" }}>Esc</span> - Pausa</div>
-                <div style={{ marginTop: 6 }}><span style={{ color: "#7ad0f0" }}>🎮 Mando</span> - Stick o cruceta mover · A/RT disparar · B granada · Start pausa</div>
+                <div style={{ marginTop: 6 }}><span style={{ color: "#7ad0f0" }}>🎮 Mando</span> - Stick o cruceta mover · A/RT disparar · B granada · LB/RB voltereta · Start pausa</div>
               </div>
             )}
           </div>

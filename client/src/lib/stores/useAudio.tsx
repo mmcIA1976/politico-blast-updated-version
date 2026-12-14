@@ -42,6 +42,7 @@ interface AudioState {
   playEnemyScream: (isBoss?: boolean, isZooPhase?: boolean, isBoss2?: boolean, level?: number) => void;
   playBossEntrance: (isBoss2?: boolean) => void;
   playGrenadeExplosion: () => void;
+  playDodge: () => void;
   playGrenadePickup: () => void;
   playPowerUpPickup: () => void;
   playBoothDestruction: () => void;
@@ -303,6 +304,32 @@ export const useAudio = create<AudioState>((set, get) => ({
     soundClone.play().catch(() => {});
   },
   
+  // Voltereta: un "fiuu" de aire, ruido filtrado que barre de grave a agudo
+  playDodge: () => {
+    if (get().isMuted) return;
+    try {
+      const w = window as unknown as { __dodgeCtx?: AudioContext; webkitAudioContext?: typeof AudioContext };
+      const ctx = (w.__dodgeCtx ??= new (window.AudioContext || w.webkitAudioContext!)());
+      const len = Math.floor(ctx.sampleRate * 0.32);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const f = ctx.createBiquadFilter();
+      f.type = "bandpass";
+      f.Q.value = 1.4;
+      f.frequency.setValueAtTime(500, ctx.currentTime);
+      f.frequency.exponentialRampToValueAtTime(2600, ctx.currentTime + 0.3);
+      const g = ctx.createGain();
+      g.gain.value = 0.35;
+      src.connect(f).connect(g).connect(ctx.destination);
+      src.start();
+    } catch {
+      /* sin audio */
+    }
+  },
+
   playGrenadePickup: () => {
     const { isMuted, enqueueSpeech } = get();
     if (isMuted) return;

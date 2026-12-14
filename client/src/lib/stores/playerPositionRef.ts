@@ -14,3 +14,7 @@ export function updatePlayerWorldDirection(x: number, y: number, z: number) {
 // Distancia del centro del jugador a la boca del fusil (la actualiza el soldado cada fotograma).
 // Solo se usa para dibujar las balas saliendo del cañón; la lógica de impactos no cambia.
 export const muzzleOffset = new THREE.Vector3(0.3, 0.6, 0.6);
+
+// Voltereta lateral para esquivar: mientras dura, las balas y los coches no hacen daño.
+// request: -1/1 la pide el mando (LB/RB); el doble toque lo detecta el propio jugador.
+export const playerDodge = { active: false, t: 0, dir: 0, request: 0, cooldown: 0 };

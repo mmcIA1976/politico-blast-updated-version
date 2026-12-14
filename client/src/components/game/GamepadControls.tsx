@@ -1,3 +1,4 @@
+import { playerDodge } from "@/lib/stores/playerPositionRef";
 import { useEffect, useRef, useState } from "react";
 import { useArcadeGame, type TouchControls } from "@/lib/stores/useArcadeGame";
 import { rideInfo } from "./RideStage";
@@ -96,8 +97,11 @@ export function GamepadControls() {
         left: playing && (ax < -DEAD || down(B.LEFT)),
         right: playing && (ax > DEAD || down(B.RIGHT)),
         shooting: playing && (down(B.A) || down(B.RT)),
-        throwingGrenade: playing && (down(B.B) || down(B.X) || down(B.LB) || down(B.RB)),
+        throwingGrenade: playing && (down(B.B) || down(B.X)),
       };
+      // LB / RB: voltereta lateral a la izquierda / derecha
+      if (playing && tapped(B.LB)) playerDodge.request = 1;
+      if (playing && tapped(B.RB)) playerDodge.request = -1;
       // Solo se escribe lo que cambia, para no pisar los botones táctiles
       (Object.keys(want) as (keyof TouchControls)[]).forEach((k) => {
         if (!!last.current[k] !== want[k]) {

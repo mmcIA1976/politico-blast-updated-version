@@ -7,7 +7,15 @@ import { cityTheme } from "./cityThemes";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3, type ActivePowerUp } from "@/lib/stores/useArcadeGame";
-import { updatePlayerWorldPosition, updatePlayerWorldDirection } from "@/lib/stores/playerPositionRef";
+import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge } from "@/lib/stores/playerPositionRef";
+import { useAudio } from "@/lib/stores/useAudio";
+
+// Voltereta lateral (esquivar)
+const DOUBLE_TAP = 0.3; // segundos entre los dos toques
+const ROLL_TIME = 0.42;
+const ROLL_DIST = 4.2;
+const ROLL_COOLDOWN = 0.55;
+const ROLL_PIVOT = 0.9;
 
 enum Controls {
   forward = "forward",
@@ -233,6 +241,10 @@ export function Player() {
   const setPlayerDirection = useArcadeGame(s => s.setPlayerDirection);
   const hasActivePowerUp = useArcadeGame(s => s.hasActivePowerUp);
   const [, getKeys] = useKeyboardControls<Controls>();
+  const rollRef = useRef<THREE.Group>(null);
+  const prevLR = useRef({ left: false, right: false });
+  const lastTap = useRef({ left: -9, right: -9 });
+  const { playDodge } = useAudio();
   
   useEffect(() => {
     const distanceFromLocal = Math.abs(playerPosition.z - localPos.current.z);
@@ -278,15 +290,53 @@ export function Player() {
     if (back && left) { dx = 1; dz = -1; }
     if (back && right) { dx = -1; dz = -1; }
     
+    // ----- Voltereta lateral: doble toque a izquierda o derecha (o LB/RB en el mando) -----
+    const now = state.clock.elapsedTime;
+    const dg = playerDodge;
+    if (left && !prevLR.current.left) {
+      if (now - lastTap.current.left < DOUBLE_TAP) dg.request = 1;
+      lastTap.current.left = now;
+    }
+    if (right && !prevLR.current.right) {
+      if (now - lastTap.current.right < DOUBLE_TAP) dg.request = -1;
+      lastTap.current.right = now;
+    }
+    prevLR.current = { left, right };
+    dg.cooldown = Math.max(0, dg.cooldown - dt);
+    if (dg.request && !dg.active && dg.cooldown <= 0) {
+      dg.active = true;
+      dg.t = 0;
+      dg.dir = dg.request;
+      lastTap.current = { left: -9, right: -9 };
+      playDodge();
+    }
+    dg.request = 0;
+    if (dg.active) {
+      dg.t += dt / ROLL_TIME;
+      if (dg.t >= 1) {
+        dg.active = false;
+        dg.cooldown = ROLL_COOLDOWN;
+      }
+      // Durante la voltereta se desplaza de lado a toda velocidad (y conserva el avance)
+      dx = dg.dir * (ROLL_DIST / ROLL_TIME) / speed;
+    }
+    if (rollRef.current) {
+      const p = dg.active ? dg.t : 0;
+      // Rueda de lado sobre su centro y se eleva un poco a mitad del giro
+      rollRef.current.rotation.z = dg.active ? -dg.dir * p * Math.PI * 2 : 0;
+      rollRef.current.position.y = ROLL_PIVOT + (dg.active ? Math.sin(p * Math.PI) * 0.55 : 0);
+    }
+
     const hasMovement = dx !== 0 || dz !== 0;
     
     if (hasMovement) {
-      const length = Math.sqrt(dx * dx + dz * dz);
-      dx /= length;
-      dz /= length;
-      
-      localDir.current = { x: dx, y: 0, z: dz };
-      updatePlayerWorldDirection(dx, 0, dz);
+      if (!dg.active) {
+        const length = Math.sqrt(dx * dx + dz * dz);
+        dx /= length;
+        dz /= length;
+        localDir.current = { x: dx, y: 0, z: dz };
+        updatePlayerWorldDirection(dx, 0, dz);
+      }
       
       let newX = localPos.current.x + dx * speed * dt;
       let newZ = localPos.current.z + dz * speed * dt;
@@ -343,7 +393,12 @@ export function Player() {
   return (
     <>
       <group ref={meshRef} position={[0, 0.5, 0]} visible={!launching}>
-        <Soldier />
+        {/* Pivote a media altura para la voltereta lateral */}
+        <group ref={rollRef} position={[0, ROLL_PIVOT, 0]}>
+          <group position={[0, -ROLL_PIVOT, 0]}>
+            <Soldier />
+          </group>
+        </group>
       </group>
       
       {activePowerUps.map((pu) => (
