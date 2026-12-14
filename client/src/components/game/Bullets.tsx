@@ -104,8 +104,11 @@ const brownMat = flat("#8B4513");
 const roseMat = flat("#ff0040");
 const greenMat = flat("#228B22");
 
-function EnemyBullet({ bullet }: { bullet: Bullet }) {
+function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
   const root = useRef<THREE.Group>(null);
+  const body = useRef<THREE.Group>(null);
+  const burst = useRef<THREE.Mesh>(null);
+  const start = useRef<{ t: number; x: number; y: number; z: number } | null>(null);
   const spin = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
   const m = getEnemyMats();
@@ -115,20 +118,37 @@ function EnemyBullet({ bullet }: { bullet: Bullet }) {
   ref.current = bullet;
 
   useFrame((state) => {
-    const b = ref.current;
+    // Siempre el dato más reciente del almacén (no esperar a que React vuelva a pintar)
+    const b = useArcadeGame.getState().bullets.find((x) => x.id === id) ?? ref.current;
     const g = root.current;
     if (!g) return;
     const now = performance.now() / 1000;
     const k = liveOffset(b, now);
     g.position.set(b.position.x + b.direction.x * k, b.position.y, b.position.z + b.direction.z * k);
     g.rotation.y = Math.atan2(b.direction.x, b.direction.z);
+    // Salida: la bala nace pequeña y crece en una décima de segundo, con un destello en el
+    // punto de disparo
+    if (!start.current) start.current = { t: now, x: g.position.x, y: g.position.y, z: g.position.z };
+    const age = now - start.current.t;
+    if (body.current) body.current.scale.setScalar(Math.min(1, 0.25 + age / 0.1));
+    if (burst.current) {
+      const u = age / 0.22;
+      burst.current.visible = u < 1;
+      burst.current.position.set(start.current.x, start.current.y, start.current.z);
+      burst.current.scale.setScalar(0.6 + u * 2.2);
+      (burst.current.material as THREE.MeshBasicMaterial).opacity = 1 - u;
+    }
     const t = state.clock.elapsedTime + seed;
     if (glow.current) glow.current.scale.setScalar(1 + Math.sin(t * 22) * 0.18);
     if (spin.current) spin.current.rotation.z = t * (kind === "banana" ? 14 : 6);
   });
 
+  const burstMat = useMemo(() => (m.glow as THREE.MeshBasicMaterial).clone(), [m]);
   return (
+    <>
+    <mesh ref={burst} geometry={glowGeo} material={burstMat} renderOrder={8} visible={false} />
     <group ref={root} scale={kind === "orb" ? 1.15 : 1}>
+    <group ref={body}>
       {/* Estela hacia atrás (la bala mira a +z local) */}
       <mesh geometry={trailGeo} material={kind === "orb" ? m.trail : kind === "banana" ? m.banana : m.rose} scale={kind === "orb" ? [1.5, 1, 1.25] : [0.9, 1, 0.7]} renderOrder={5} />
       <mesh ref={glow} geometry={glowGeo} material={m.glow} scale={1.9} renderOrder={6} />
@@ -160,6 +180,8 @@ function EnemyBullet({ bullet }: { bullet: Bullet }) {
         </group>
       )}
     </group>
+    </group>
+    </>
   );
 }
 
@@ -324,10 +346,10 @@ export function Bullets() {
         </group>
       ))}
       </group>
+      {/* Cada bala enemiga se coloca a sí misma en el mundo (antes se sumaba dos veces la
+          posición y aparecían lejos del enemigo que disparaba) */}
       {enemyBullets.map((bullet) => (
-        <group key={bullet.id} position={[bullet.position.x, bullet.position.y, bullet.position.z]}>
-          <EnemyBullet bullet={bullet} />
-        </group>
+        <EnemyBullet key={bullet.id} id={bullet.id} bullet={bullet} />
       ))}
     </group>
   );
