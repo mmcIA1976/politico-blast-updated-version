@@ -1,5 +1,6 @@
 import React, { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
+import { Trail } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useArcadeGame, type Bullet, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
@@ -147,10 +148,11 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
   return (
     <>
     <mesh ref={burst} geometry={glowGeo} material={burstMat} renderOrder={8} visible={false} />
+    {/* Estela de verdad (Trail de drei): una cinta que recuerda por dónde ha pasado la bala,
+        se estrecha y se desvanece por detrás, en vez de una raya pegada al proyectil */}
+    <Trail width={kind === "orb" ? 9 : 6} length={kind === "orb" ? 4 : 3} decay={1.2} attenuation={(w) => w * (2 - w)} color={kind === "orb" ? "#e040ff" : kind === "banana" ? "#ffd23a" : "#ff2a6a"}>
     <group ref={root} scale={kind === "orb" ? 1.15 : 1}>
     <group ref={body}>
-      {/* Estela hacia atrás (la bala mira a +z local) */}
-      <mesh geometry={trailGeo} material={kind === "orb" ? m.trail : kind === "banana" ? m.banana : m.rose} scale={kind === "orb" ? [1.5, 1, 1.25] : [0.9, 1, 0.7]} renderOrder={5} />
       <mesh ref={glow} geometry={glowGeo} material={m.glow} scale={1.9} renderOrder={6} />
       {kind === "orb" && (
         // Rayo de plasma: núcleo blanco alargado dentro de una funda magenta que brilla
@@ -181,6 +183,7 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
       )}
     </group>
     </group>
+    </Trail>
     </>
   );
 }
