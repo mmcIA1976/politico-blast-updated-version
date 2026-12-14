@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -88,19 +88,25 @@ const getEnemyMats = () => {
   return (enemyMats = {
     glow: additive(t.glow, "#d64cff"),
     trail: additive(t.trail, "#d23cff"),
-    sheath: new THREE.MeshBasicMaterial({ color: "#e040ff", transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    // Opaca (no aditiva) para que se vea igual sobre asfalto oscuro que sobre arena clara
+    sheath: new THREE.MeshBasicMaterial({ color: "#e040ff", toneMapped: false }),
     hot: additive(t.glow, "#ffffff"),
     banana: additive(t.trail, "#ffd23a"),
     rose: additive(t.trail, "#ff2a6a"),
   });
 };
 const ballGeo = new THREE.SphereGeometry(0.2, 14, 10);
+const ballInk = new THREE.MeshBasicMaterial({ color: "#2a0a33", side: THREE.BackSide });
+const MAGENTA = new THREE.Color("#e040ff");
+const GLOW = new THREE.Color("#d64cff");
+const RED = new THREE.Color("#ff2a1a");
+const RED_GLOW = new THREE.Color("#ff3a20");
 // Retrasos (s) de las copias de la estela, de la más cercana a la más lejana
 const GHOSTS = [0.02, 0.04, 0.06, 0.08, 0.1];
 const ghostMats = (() => {
   const make = (c: string) =>
     GHOSTS.map((_, i) => {
-      const mm = new THREE.MeshBasicMaterial({ map: getTextures().glow, color: c, transparent: true, opacity: 0.45 * (1 - i / GHOSTS.length), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+      const mm = new THREE.MeshBasicMaterial({ map: getTextures().glow, color: c, transparent: true, opacity: 0.55 * (1 - i / GHOSTS.length), depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
       return mm;
     });
   return { orb: make("#e040ff"), banana: make("#ffd23a"), rose: make("#ff2a6a") };
@@ -123,8 +129,16 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
   const spin = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
   const ghosts = useRef<(THREE.Mesh | null)[]>([]);
+  // Materiales propios para poder enrojecer este proyectil al acercarse al jugador
   const m = getEnemyMats();
-  const kind = bullet.id.startsWith("banana") ? "banana" : bullet.id.startsWith("rose") ? "rose" : "orb";
+  const mats = useMemo(() => ({ sheath: (m.sheath as THREE.MeshBasicMaterial).clone(), glow: (m.glow as THREE.MeshBasicMaterial).clone(), ghosts: ghostMats.orb.map((g) => g.clone()) }), [m]);
+  useEffect(() => () => {
+    mats.sheath.dispose();
+    mats.glow.dispose();
+    mats.ghosts.forEach((g) => g.dispose());
+  }, [mats]);
+  // Todos los enemigos disparan el mismo proyectil (antes plátanos y rosas en algunos niveles)
+  const kind = "orb" as "orb" | "banana" | "rose";
   const seed = useMemo(() => Math.random() * 10, []);
   const ref = useRef(bullet);
   ref.current = bullet;
@@ -155,8 +169,15 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
       gm.scale.setScalar((kind === "orb" ? 1.4 : 1.1) * (0.9 * (1 - i / GHOSTS.length) + 0.2));
     });
 
+    // Se pone roja al acercarse al jugador (aviso de peligro)
+    const dist = Math.hypot(g.position.x - playerWorldPosition.x, g.position.z - playerWorldPosition.z);
+    const danger = THREE.MathUtils.clamp(1 - (dist - 2.5) / 6, 0, 1);
+    mats.sheath.color.copy(MAGENTA).lerp(RED, danger);
+    mats.glow.color.copy(GLOW).lerp(RED_GLOW, danger);
+    for (const gm of mats.ghosts) gm.color.copy(MAGENTA).lerp(RED, danger);
+
     const t = state.clock.elapsedTime + seed;
-    if (glow.current) glow.current.scale.setScalar(1.3 + Math.sin(t * 22) * 0.12);
+    if (glow.current) glow.current.scale.setScalar(1.3 + danger * 0.35 + Math.sin(t * (22 + danger * 18)) * 0.12);
     if (spin.current) spin.current.rotation.z = t * (kind === "banana" ? 14 : 6);
   });
 
@@ -165,15 +186,16 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
     {/* Estela sutil: unas pocas copias tenues de la bola en las posiciones por las que acaba
         de pasar, cada vez más pequeñas y transparentes */}
     {GHOSTS.map((_, i) => (
-      <mesh key={i} ref={(el) => (ghosts.current[i] = el)} geometry={glowGeo} material={ghostMats[kind][i]} visible={false} renderOrder={4} />
+      <mesh key={i} ref={(el) => (ghosts.current[i] = el)} geometry={glowGeo} material={mats.ghosts[i]} visible={false} renderOrder={4} />
     ))}
     <group ref={root} scale={kind === "orb" ? 1.6 : 1.2}>
     <group ref={body}>
-      <mesh ref={glow} geometry={glowGeo} material={m.glow} scale={1.3} renderOrder={6} />
+      <mesh ref={glow} geometry={glowGeo} material={mats.glow} scale={1.3} renderOrder={6} />
       {kind === "orb" && (
         // Proyectil de energía: bola magenta con núcleo blanco y halo
         <>
-          <mesh geometry={ballGeo} material={m.sheath} renderOrder={8} />
+          <mesh geometry={ballGeo} material={ballInk} scale={1.22} />
+          <mesh geometry={ballGeo} material={mats.sheath} renderOrder={8} />
           <mesh geometry={ballGeo} material={orbCore} scale={0.55} renderOrder={9} />
         </>
       )}
@@ -250,7 +272,9 @@ export function Bullets() {
     if (frameCounter.current % 2 !== 0) return;
     const delta = Math.min(pendingDelta.current, 0.1);
     pendingDelta.current = 0;
-    
+    // Siempre la lista actual del almacén: la del último pintado de React podía ir con retraso,
+    // y al escribirla se perdían o retrocedían balas recién disparadas (parecían atascarse)
+    const bullets = useArcadeGame.getState().bullets;
     if (bullets.length === 0) return;
     
     const playerZ = playerWorldPosition.z;
