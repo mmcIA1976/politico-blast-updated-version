@@ -16,6 +16,7 @@ export function scaled(b: Builder, cx: number, cz: number, k: number, ky = k, ba
     box: (size, pos, color, outline) => b.box([size[0] * k, size[1] * ky, size[2] * k], at(pos), color, outline),
     // El contorno de las piezas redondeadas es relativo a su tamaño: se reduce con la escala
     shape: (geo, pos, scale, color, outline) => b.shape(geo, at(pos), [scale[0] * k, scale[1] * ky, scale[2] * k], color, outline ? outline * Math.min(k, ky) * 0.6 : 0),
+    piece: b.piece ? (name, pos, rotY, scale, rc, outline) => b.piece!(name, at(pos), rotY, [scale[0] * k, scale[1] * ky, scale[2] * k], rc, outline !== undefined ? outline * Math.min(k, ky) * 1.6 : undefined) : undefined,
   };
 }
 
@@ -133,55 +134,142 @@ export function giralda(b: Builder, x: number, z: number) {
 }
 
 // ---------- Catedral de Santiago, fachada del Obradoiro (Santiago de Compostela) ----------
+// Granito con líquenes dorados, escalinata doble, gran ventanal entre columnas, frontón con el
+// apóstol y dos torres barrocas de pisos con arcos de campanas, balaustradas y pináculos.
+// Con piezas de Kenney (arcos, columnas, escaleras) donde las hay; si no, cajas.
 export function santiago(b: Builder, x: number, z: number) {
-  const granite = "#a9a393";
-  const graniteDark = "#8f8a7c";
+  const granite = "#aaa492";
+  const graniteDark = "#8d8879";
+  const lichen = "#b9a467";
   const moss = "#7f8a62";
+  const dark = "#2c2826";
   const glass = "#5b6fa8";
-  const f = z - 6; // línea de la fachada (mira hacia el jugador)
+  const f = z - 6; // línea de la fachada (mira hacia el jugador, hacia -z)
+  const stone = { stone: granite, wood: graniteDark, roof: moss, red: lichen };
+  const FACE = Math.PI / 2; // la cara exterior de las piezas de pared mira a -z
 
-  // Escalinata del Obradoiro
-  for (let i = 0; i < 4; i++) b.box([11 - i * 0.6, 0.6, 1.2], [x, 0.3 + i * 0.6, f - 4.6 + i * 1.2], i % 2 ? granite : graniteDark, 0.06);
-  b.box([12, 2.4, 3], [x, 1.2, f - 1.2], graniteDark, 0.1);
+  // Columna (pieza de Kenney o cilindro si no hay piezas)
+  const column = (cx: number, y: number, cz: number, h: number, r = 0.32) => {
+    if (b.piece) b.piece("pillar-stone", [cx, y, cz], 0, [r / 0.08, h, r / 0.08], stone, 0.03);
+    else b.shape(cyl8(r, r, h), [cx, y + h / 2, cz], [1, 1, 1], granite, 0.04);
+  };
+  // Arco de medio punto en la fachada a la altura y; hueco oscuro detrás
+  const arch = (cx: number, y: number, zf: number, w: number, h: number, depth = 0.6) => {
+    if (b.piece) {
+      // Fondo oscuro dentro del grosor de la pieza: solo se ve por el hueco del arco
+      b.box([w * 0.96, h * 0.98, 0.02], [cx, y + h / 2, zf - 0.02], dark, 0);
+      b.piece("wall-arch-top-detail", [cx - w / 4, y, zf - 0.05 + depth / 2], FACE, [depth, h, -w / 2], stone, 0.04);
+      b.piece("wall-arch-top-detail", [cx + w / 4, y, zf - 0.05 + depth / 2], FACE, [depth, h, w / 2], stone, 0.04);
+    } else {
+      b.box([w * 0.92, h, 0.3], [cx, y + h / 2, zf - 0.1], dark, 0);
+      b.box([w, h * 0.25, 0.4], [cx, y + h * 0.88, zf], granite, 0.05);
+    }
+  };
+  // Balaustrada: pasamanos, zócalo y balaustres
+  const balustrade = (cx: number, y: number, cz: number, w: number, d = 0.5) => {
+    b.box([w, 0.22, d], [cx, y + 0.11, cz], granite, 0.04);
+    b.box([w + 0.1, 0.2, d + 0.1], [cx, y + 0.95, cz], "#c9c2b0", 0.04);
+    const n = Math.max(2, Math.round(w / 0.55));
+    for (let i = 0; i < n; i++) b.box([0.16, 0.65, 0.16], [cx - w / 2 + (i + 0.5) * (w / n), y + 0.55, cz - d / 2 + 0.1], graniteDark, 0);
+  };
+  // Pináculo: pirámide con bola, típico del barroco compostelano
+  const pinnacle = (cx: number, y: number, cz: number, h = 1.6) => {
+    b.box([0.45, 0.35, 0.45], [cx, y + 0.17, cz], granite, 0.03);
+    b.shape(cone, [cx, y + 0.35 + h / 2, cz], [0.28, h, 0.28], moss, 0.04);
+    b.shape(ball, [cx, y + 0.45 + h, cz], [0.2, 0.2, 0.2], lichen, 0.03);
+  };
+  // Manchas de liquen dorado sobre la piedra
+  const lichenAt = (cx: number, cy: number, zf: number, w: number) => {
+    b.box([w * 0.7, w * 0.3, 0.06], [cx, cy, zf - 0.03], lichen, 0);
+    b.box([w * 0.35, w * 0.25, 0.06], [cx + w * 0.3, cy - w * 0.22, zf - 0.03], lichen, 0);
+  };
 
-  // Nave y cimborrio detrás
-  b.box([9, 14, 16], [x, 7, z + 6], granite, 0.15);
-  b.box([7, 2.5, 15], [x, 15.2, z + 6], graniteDark, 0.1);
-  b.shape(new THREE.CylinderGeometry(2.6, 2.8, 6, 8), [x, 19, z + 5], [1, 1, 1], granite, 0.1);
-  b.shape(ball, [x, 22.5, z + 5], [2.4, 1.8, 2.4], moss, 0.08);
-  b.box([0.25, 2, 0.25], [x, 25, z + 5], "#f2e6d0", 0.04);
+  // ----- Escalinata doble y plataforma -----
+  b.box([18, 2.6, 4.2], [x, 1.3, f - 2.1], graniteDark, 0.1);
+  balustrade(x, 2.6, f - 4.0, 9);
+  for (const sx of [-1, 1]) {
+    // Tramos que suben de frente a cada lado de la plataforma
+    const stx = x + sx * 6.8;
+    const run = 1.05;
+    if (b.piece) for (let k = 0; k < 3; k++) b.piece("stairs-wide-stone-handrail", [stx, k * 0.867, f - 4.2 - run / 2 - (2 - k) * run], -Math.PI / 2, [run, 0.867, 3.4], stone, 0.03);
+    else for (let k = 0; k < 4; k++) b.box([3.4, 0.65, 1.1], [stx, 0.32 + k * 0.65, f - 7 + k * 1.1], k % 2 ? granite : graniteDark, 0.05);
+    balustrade(x + sx * 3.3, 2.6, f - 4.0, 2.8);
+    pinnacle(x + sx * 8.6, 2.6, f - 3.9, 1.2);
+  }
 
-  // Cuerpo central con el gran ventanal
-  b.box([10, 20, 6], [x, 10, f + 3], granite, 0.15);
-  b.box([4.4, 11, 0.3], [x, 12, f], glass, 0.08);
-  for (const dx of [-1.1, 0, 1.1]) b.box([0.18, 11, 0.35], [x + dx, 12, f - 0.05], graniteDark, 0);
-  for (const y of [9, 13, 16]) b.box([4.4, 0.18, 0.35], [x, y, f - 0.05], graniteDark, 0);
-  b.box([3, 3.6, 0.4], [x, 4.5, f - 0.1], "#3a3530", 0.06); // pórtico
-  for (const [dx, dy] of [[-3.8, 6], [3.6, 9], [-3.2, 17], [2.9, 19], [-4.2, 13]]) b.box([1.4, 1, 0.12], [x + dx, dy, f - 0.02], "#c9a25b", 0);
-  // Remate con frontón y el apóstol
-  b.box([7, 5, 5], [x, 22.5, f + 3], granite, 0.12);
-  b.box([4, 3.5, 4], [x, 26.7, f + 3], graniteDark, 0.1);
-  b.shape(ball, [x, 29.2, f + 1.6], [0.7, 1.1, 0.7], "#cfc7b4", 0.05);
-  b.box([0.2, 1.4, 0.2], [x, 30.6, f + 1.6], "#f2e6d0", 0.03);
+  // ----- Nave y cimborrio detrás -----
+  b.box([10, 15, 18], [x, 7.5, z + 7], granite, 0.15);
+  b.box([8, 2.5, 17], [x, 16.2, z + 7], graniteDark, 0.1);
+  b.shape(cyl8(2.8, 3, 6), [x, 20.5, z + 6], [1, 1, 1], granite, 0.1);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    pinnacle(x + Math.cos(a) * 3, 23.5, z + 6 + Math.sin(a) * 3, 1);
+  }
+  b.shape(ball, [x, 24.5, z + 6], [2.5, 1.9, 2.5], moss, 0.08);
+  b.box([0.25, 2, 0.25], [x, 27, z + 6], "#f2e6d0", 0.04);
 
-  // Las dos torres barrocas, en pisos cada vez más estrechos
-  for (const s of [-1, 1]) {
-    const tx = x + s * 6.6;
-    const tz = f + 1.5;
-    const tiers: [number, number][] = [[4.4, 16], [3.8, 6], [3.2, 5], [2.5, 4], [1.8, 3]];
-    let y = 0;
+  // ----- Cuerpo central -----
+  b.box([10.4, 26, 6], [x, 13, f + 3], granite, 0.15);
+  // Pórtico de entrada (arco grande) entre columnas
+  arch(x, 2.6, f, 3.6, 5.2);
+  for (const sx of [-1, 1]) for (const o of [2.4, 3.3]) column(x + sx * o, 2.6, f - 0.45, 6.2);
+  b.box([10.6, 0.5, 1.2], [x, 9.05, f - 0.3], "#c9c2b0", 0.06);
+  // El gran ventanal (el "espejo" de la catedral) con parteluces
+  b.box([5.4, 10, 0.3], [x, 15, f - 0.02], glass, 0.08);
+  for (const dx of [-1.8, -0.6, 0.6, 1.8]) b.box([0.2, 10, 0.35], [x + dx, 15, f - 0.08], graniteDark, 0);
+  for (const y of [12, 15, 18]) b.box([5.4, 0.2, 0.35], [x, y, f - 0.08], graniteDark, 0);
+  b.box([6.2, 0.6, 0.5], [x, 20.2, f - 0.2], granite, 0.05);
+  for (const sx of [-1, 1]) for (const o of [3.4, 4.4]) column(x + sx * o, 9.3, f - 0.45, 11);
+  balustrade(x, 20.5, f - 0.2, 10.4, 0.8);
+  // Frontón escalonado con el apóstol peregrino
+  b.box([7.4, 5, 4.6], [x, 23.5, f + 3], granite, 0.12);
+  arch(x, 21.4, f, 2.6, 3.8, 0.5);
+  for (const sx of [-1, 1]) arch(x + sx * 3.4, 22, f, 1.2, 2.4, 0.4);
+  for (const sx of [-1, 1]) pinnacle(x + sx * 3.4, 26, f + 1, 1.8);
+  b.box([4.2, 3.6, 4], [x, 27.8, f + 3], graniteDark, 0.1);
+  b.box([1.6, 0.5, 1.2], [x, 29.85, f + 1.6], granite, 0.05);
+  // Santiago: túnica, capa, sombrero de peregrino y bordón
+  b.shape(cone, [x, 31.2, f + 1.6], [0.75, 2.4, 0.6], "#cfc7b4", 0.05);
+  b.shape(ball, [x, 32.7, f + 1.6], [0.35, 0.38, 0.35], "#d8d0bc", 0.04);
+  b.shape(cyl8(0.75, 0.75, 0.1), [x, 33, f + 1.6], [1, 1, 1], "#bfb7a2", 0.03);
+  b.box([0.1, 3, 0.1], [x + 0.75, 31.5, f + 1.4], "#bfb7a2", 0.02);
+  for (const [dx, dy] of [[-4.2, 7], [3.9, 11], [-3.6, 19], [3.1, 23], [-4.6, 14], [2.2, 4]] as const) lichenAt(x + dx, dy, f, 1.2);
+
+  // ----- Las dos torres barrocas -----
+  for (const sx of [-1, 1]) {
+    const tx = x + sx * 7.6;
+    const tz = f + 1.8;
+    // Base cuadrada con puerta y ventanas
+    const baseW = 5.2;
+    b.box([baseW, 20, baseW], [tx, 10, tz], granite, 0.12);
+    for (const o of [-1, 1]) column(tx + o * (baseW / 2 - 0.2), 0, tz - baseW / 2 - 0.25, 20, 0.36);
+    arch(tx, 12, tz - baseW / 2, 1.8, 3.6, 0.4);
+    arch(tx, 3.2, tz - baseW / 2, 1.6, 3.4, 0.4);
+    b.box([baseW + 0.3, 0.35, 0.5], [tx, 9.5, tz - baseW / 2 - 0.1], "#c9c2b0", 0.04);
+    lichenAt(tx - sx * 1.2, 16, tz - baseW / 2, 1.4);
+    // Pisos de campanas cada vez más estrechos
+    const tiers: [number, number][] = [[4.6, 7], [3.9, 6], [3.1, 5]];
+    let y = 20;
     tiers.forEach(([w, h], i) => {
+      b.box([w + 0.8, 0.45, w + 0.8], [tx, y + 0.22, tz], "#c9c2b0", 0.06);
+      balustrade(tx, y + 0.45, tz - w / 2 - 0.35, w + 0.6, 0.4);
+      for (const cx of [-1, 1]) for (const cz of [-1, 1]) pinnacle(tx + cx * (w / 2 + 0.25), y + 0.45, tz + cz * (w / 2 + 0.25), 1.4 - i * 0.2);
+      y += 0.45;
       b.box([w, h, w], [tx, y + h / 2, tz], i % 2 ? graniteDark : granite, 0.1);
-      // Balaustrada y pináculos en las esquinas de cada piso
-      b.box([w + 0.5, 0.35, w + 0.5], [tx, y + h + 0.17, tz], "#c9c2b0", 0.05);
-      if (i > 0) for (const cx of [-1, 1]) for (const cz of [-1, 1]) b.shape(cone, [tx + cx * w * 0.5, y + h + 0.9, tz + cz * w * 0.5], [0.22, 1.1, 0.22], moss, 0.04);
-      // Huecos de campanas
-      if (i > 0) b.box([w * 0.45, h * 0.55, 0.2], [tx, y + h * 0.5, tz - w / 2 - 0.05], "#3a3530", 0);
-      y += h + 0.35;
+      // Arco de campanas en la cara que mira al jugador y en la de fuera, con columnas
+      arch(tx, y + h * 0.18, tz - w / 2, w * 0.5, h * 0.66, 0.35);
+      for (const o of [-1, 1]) column(tx + o * (w / 2 - 0.15), y, tz - w / 2 - 0.15, h, 0.22);
+      b.box([0.3, h * 0.5, w * 0.4], [tx + sx * (w / 2 + 0.02), y + h * 0.5, tz], dark, 0);
+      y += h;
     });
-    b.shape(ball, [tx, y + 0.9, tz], [1.1, 1.3, 1.1], moss, 0.06);
-    b.box([0.2, 1.6, 0.2], [tx, y + 2.6, tz], "#f2e6d0", 0.03);
-    b.box([0.8, 0.2, 0.2], [tx, y + 2.9, tz], "#f2e6d0", 0.03);
+    // Linterna octogonal, cúpula y cruz
+    b.box([2.8, 0.4, 2.8], [tx, y + 0.2, tz], "#c9c2b0", 0.05);
+    b.shape(cyl8(1, 1.1, 2.4), [tx, y + 1.6, tz], [1, 1, 1], granite, 0.06);
+    b.box([0.6, 1.4, 0.2], [tx, y + 1.6, tz - 1.05], dark, 0);
+    b.shape(ball, [tx, y + 3.3, tz], [1.15, 1.2, 1.15], moss, 0.06);
+    b.shape(ball, [tx, y + 4.6, tz], [0.32, 0.32, 0.32], lichen, 0.03);
+    b.box([0.2, 1.6, 0.2], [tx, y + 5.6, tz], "#f2e6d0", 0.03);
+    b.box([0.8, 0.2, 0.2], [tx, y + 5.9, tz], "#f2e6d0", 0.03);
   }
 }
 

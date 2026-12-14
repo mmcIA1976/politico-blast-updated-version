@@ -222,7 +222,8 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       } else {
         // Plaza lateral: monumento junto a la acera, farolas fernandinas y bancos
         const mx = s * SIDE_MONUMENT_X;
-        const mb = scaled(b, mx, mid, 0.5, 0.3, 0.12);
+        // Santiago a algo más de escala para que la catedral imponga
+        const mb = t.monument?.kind === "santiago" ? scaled(b, mx, mid, 0.6, 0.42, 0.12) : scaled(b, mx, mid, 0.5, 0.3, 0.12);
         if (t.monument?.kind === "giralda") {
           giralda(mb, mx + s * 2, mid + 3);
           // Naranjos alrededor, como en el Patio de los Naranjos
