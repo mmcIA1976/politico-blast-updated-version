@@ -10,6 +10,7 @@ import { ScooterRider } from "./ScooterRider";
 import { BoothStand } from "./BoothStand";
 import { cityTheme } from "./cityThemes";
 import { SpawnFx } from "./SpawnFx";
+import { AttackPose } from "./AttackFx";
 
 // Función para calcular el color según el porcentaje de vida
 function getHealthColor(healthPercent: number): string {
@@ -258,17 +259,23 @@ export function Enemies() {
           >
             {enemy.type === "politician" && (
               <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
-                <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+                <AttackPose id={enemy.id}>
+                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+                </AttackPose>
               </SpawnFx>
             )}
             {enemy.type === "boss" && (
               <BossEnemy bossFaceTexture={bossFaceTexture} enraged={enemy.enraged} enragedProgress={enemy.enragedProgress} enrageMode={enemy.enrageMode} />
             )}
             {enemy.type === "gorilla" && (
-              <GorillaEnemy faceTexture={oscarPuenteFace} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+              <AttackPose id={enemy.id} mouth={[0, 1.6, -1.1]}>
+                <GorillaEnemy faceTexture={oscarPuenteFace} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+              </AttackPose>
             )}
             {enemy.type === "penguin" && (
-              <PenguinEnemy faceTexture={felixBolanosFace} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+              <AttackPose id={enemy.id} mouth={[0, 1.5, -0.9]}>
+                <PenguinEnemy faceTexture={felixBolanosFace} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+              </AttackPose>
             )}
             {enemy.type === "toucan" && (
               <ToucanEnemy faceTexture={yolandaDiazFace} enraged={enemy.enraged} enragedProgress={enemy.enragedProgress} />

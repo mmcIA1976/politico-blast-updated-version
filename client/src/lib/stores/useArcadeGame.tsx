@@ -55,6 +55,7 @@ export interface Enemy {
   charging?: boolean;
   lastHitTime?: number;
   scooterPhraseTime?: number;
+  lastShotTime?: number; // para la animación de disparo (AttackFx)
 }
 
 export interface PowerUp {

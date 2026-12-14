@@ -1273,9 +1273,10 @@ export function GameManager() {
             if (enemy.type === "gorilla") bulletId = `banana${bulletCounter}`;
             else if (enemy.type === "penguin") bulletId = `rose${bulletCounter}`;
             
+            // La bala sale de delante de la boca, donde se cargó la bola de energía
             enemyBulletsToAdd.push({
               id: bulletId,
-              position: { x: enemy.position.x, y: enemy.position.y, z: enemy.position.z },
+              position: { x: enemy.position.x + (dirX / mag) * 0.9, y: enemy.position.y, z: enemy.position.z + (dirZ / mag) * 0.9 },
               direction: { x: dirX / mag, y: 0, z: dirZ / mag },
               speed: enemy.type === "gorilla" ? 10 : 8,
               fromPlayer: false,
@@ -1286,6 +1287,7 @@ export function GameManager() {
             ...enemy,
             shootTimer: isBossType ? 1.2 : enemy.type === "gorilla" ? 1.5 + Math.random() : 2 + Math.random() * 2,
             position: { x: newX, y: enemy.position.y, z: newZ },
+            lastShotTime: currentTime,
           };
         }
         

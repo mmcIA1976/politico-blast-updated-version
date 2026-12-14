@@ -1,3 +1,4 @@
+import { useAttack } from "./AttackFx";
 import { useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -55,6 +56,7 @@ export function CrabBody({ color, emissive, emissiveIntensity }: { color: string
   const shell = useRef<THREE.Group>(null);
   const phase = useMemo(() => Math.random() * 10, []);
   const dig = useContext(DigContext);
+  const attack = useAttack();
 
   useFrame((state) => {
     const t = state.clock.elapsedTime + phase;
@@ -89,16 +91,21 @@ export function CrabBody({ color, emissive, emissiveIntensity }: { color: string
         g.rotation.z = (i % 2 ? -1 : 1) * (0.1 + Math.max(0, Math.sin(d.t * 22)) * 0.55);
       });
     } else {
-    // Pinzas en alto que se abren y cierran
+    // Pinzas en alto que se abren y cierran. Al cargar el disparo las echa atrás y arriba con
+    // las pinzas bien abiertas; al disparar las lanza hacia delante y las cierra de golpe.
+    const at = attack?.current;
+    const wind = at ? at.wind * at.wind * (3 - 2 * at.wind) : 0;
+    const kick = at ? (1 - at.rec) * (1 - at.rec) : 0;
     claws.current.forEach((g, i) => {
       if (!g) return;
-      g.rotation.x = -0.7 + Math.sin(t * 2.5 + i * 1.7) * 0.18;
-      g.rotation.z = 0;
+      g.rotation.x = -0.7 + Math.sin(t * 2.5 + i * 1.7) * 0.18 * (1 - wind) - wind * 0.85 + kick * 1.3;
+      g.rotation.z = (i ? 1 : -1) * wind * 0.35;
     });
     pincers.current.forEach((g, i) => {
       if (!g) return;
       const snap = Math.max(0, Math.sin(t * 4 + Math.floor(i / 2) * 2));
-      g.rotation.z = (i % 2 ? -1 : 1) * (0.1 + snap * 0.45);
+      const open = wind > 0.05 ? 0.7 * wind : kick > 0.05 ? 0 : 0.1 + snap * 0.45;
+      g.rotation.z = (i % 2 ? -1 : 1) * open;
     });
     }
     if (shell.current) shell.current.position.y = 0.62 + Math.abs(Math.sin(t * 9)) * 0.04;

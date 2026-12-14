@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
+import { useAttack } from "./AttackFx";
 
 // Cuerpo de pulpo para los enemigos políticos: manto redondo y 8 tentáculos de dos tramos
 // que se mueven sin parar. Las geometrías y el material del contorno se comparten.
@@ -42,18 +43,26 @@ export function OctopusBody({ color, emissive, emissiveIntensity }: { color: str
   const roots = useRef<(THREE.Group | null)[]>([]);
   const tips = useRef<(THREE.Group | null)[]>([]);
   const mantle = useRef<THREE.Group>(null);
+  const attack = useAttack();
 
   useFrame((state) => {
     const t = state.clock.elapsedTime * speed + phase;
+    const at = attack?.current;
+    const wind = at ? at.wind * at.wind * (3 - 2 * at.wind) : 0;
+    const kick = at ? (1 - at.rec) * (1 - at.rec) : 0;
     for (let i = 0; i < TENTACLES; i++) {
       const w = t + i * 0.9;
       const r = roots.current[i];
       const s = tips.current[i];
+      // Los tentáculos de delante (los que miran al jugador, hacia -z) se recogen hacia
+      // arriba al cargar el disparo y dan un latigazo al soltarlo
+      const a = (i / TENTACLES) * Math.PI * 2 + Math.PI / TENTACLES;
+      const front = Math.max(0, -Math.cos(a));
       if (r) {
-        r.rotation.x = 1.95 + Math.sin(w) * 0.2;
+        r.rotation.x = 1.95 + Math.sin(w) * 0.2 * (1 - wind) - front * (wind * 1.25 - kick * 0.9) + (1 - front) * wind * 0.25;
         r.rotation.z = Math.sin(w * 0.7) * 0.15;
       }
-      if (s) s.rotation.x = -0.75 + Math.sin(w - 1.2) * 0.55;
+      if (s) s.rotation.x = -0.75 + Math.sin(w - 1.2) * 0.55 * (1 - wind) - front * wind * 0.9 + front * kick * 0.8;
     }
     if (mantle.current) {
       const b = Math.sin(t * 0.5);
