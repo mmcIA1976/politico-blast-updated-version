@@ -1,3 +1,4 @@
+import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
 import { useRef, useEffect } from "react";
@@ -370,7 +371,7 @@ export function GameManager() {
         });
       }
       
-      playHit();
+      sfxPlayerShot(hasPowerShot ? "power" : hasRapidFire ? "rapid" : "default");
       setLastShootTime(currentTime);
     }
     
@@ -1027,6 +1028,7 @@ export function GameManager() {
             const dist = Math.sqrt(dx * dx + dz * dz);
             if (dist > 0.1) {
               bulletCounter++;
+              sfxEnemyShot();
               vfx("muzzle", newX, enemy.position.y + 1, newZ, dx / dist, dz / dist);
               enemyBulletsToAdd.push({
                 id: `sb${bulletCounter}`,
@@ -1278,6 +1280,7 @@ export function GameManager() {
             else if (enemy.type === "penguin") bulletId = `rose${bulletCounter}`;
             
             // La bala sale de delante de la boca, con chispas
+            sfxEnemyShot();
             vfx("muzzle", enemy.position.x + (dirX / mag) * 0.5, enemy.position.y + 0.9, enemy.position.z + (dirZ / mag) * 0.5, dirX / mag, dirZ / mag);
             enemyBulletsToAdd.push({
               id: bulletId,
@@ -1320,7 +1323,7 @@ export function GameManager() {
                 enemies[j] = { ...enemy, health: enemy.health - damage };
                 bulletsToRemove.push(bullet.id);
                 bulletsToRemoveSet.add(bullet.id);
-                playHit();
+                sfxEnemyHit();
                 
                 if (enemies[j].health <= 0 && !enemies[j].dying) {
                   enemies[j] = { ...enemies[j], dying: true, dyingProgress: 0 };

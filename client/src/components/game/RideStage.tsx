@@ -1,3 +1,4 @@
+import { sfxPlayerShot } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -493,7 +494,7 @@ export function RideStage() {
         const s = r.shots.find((q) => !q.on);
         if (s) Object.assign(s, { on: true, x: r.x + 0.25, y: r.y + 1.15, z: r.z + 1.3, dx, dz, life: 1.1 });
         rideFx.shot++;
-        playHit();
+        sfxPlayerShot("rapid");
       }
 
       // Punkis: se asoman, apuntan y lanzan el cóctel por delante de la moto
