@@ -1,11 +1,10 @@
-import { MiniPerson, MINI_CHARS, type MiniChar, type MiniHandle } from "./MiniPeople";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
-import { cityTheme, monumentZone } from "./cityThemes";
+import { cityTheme } from "./cityThemes";
 
 // Vida en las calles de Santiago: peregrinos que caminan por las aceras, palomas que
 // picotean (y salen volando si te acercas) y el orballo, la lluvia fina gallega.
@@ -42,16 +41,36 @@ export function Part({ geo, color, at, rot, scale = 1, line = 1.15 }: { geo: THR
 }
 
 type Walker = { x: number; z: number; dir: 1 | -1; speed: number; jacket: string; skin: string; hat: boolean; phase: number };
-type MiniWalker = {
-  x: number; z: number; dir: 1 | -1; speed: number; char: MiniChar; kind: "pilgrim" | "umbrella" | "plain"; umbrella: string;
-  state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean;
-};
-const UMBRELLAS = ["#2d5c9e", "#c4362f", "#2f7a55", "#3a3a48", "#ffd34d"];
-const UMB = {
-  pole: new THREE.CylinderGeometry(0.008, 0.008, 0.66, 6),
-  canopy: new THREE.ConeGeometry(0.3, 0.12, 10, 1, true),
-};
 
+function Pilgrim({ w, refs, i }: { w: Walker; refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number }) {
+  return (
+    <group ref={(el) => ((refs.current[i] ??= [])[0] = el)} rotation={[0, w.dir > 0 ? 0 : Math.PI, 0]}>
+      <group ref={(el) => ((refs.current[i] ??= [])[1] = el)} position={[-0.11, 0.62, 0]}>
+        <Part geo={G.leg} color="#3a3a48" at={[0, 0, 0]} />
+      </group>
+      <group ref={(el) => ((refs.current[i] ??= [])[2] = el)} position={[0.11, 0.62, 0]}>
+        <Part geo={G.leg} color="#3a3a48" at={[0, 0, 0]} />
+      </group>
+      <Part geo={G.body} color={w.jacket} at={[0, 1.0, 0]} />
+      <Part geo={G.pack} color="#6b4430" at={[0, 1.08, -0.3]} />
+      <mesh geometry={G.shell} material={m("#ffd34d")} position={[0, 1.18, -0.44]} rotation={[0, Math.PI, 0]} />
+      <Part geo={G.head} color={w.skin} at={[0, 1.55, 0.02]} />
+      {w.hat ? (
+        <>
+          <Part geo={G.brim} color="#c9a25b" at={[0, 1.68, 0.02]} line={1.08} />
+          <Part geo={G.crown} color="#c9a25b" at={[0, 1.76, 0.02]} />
+        </>
+      ) : (
+        <Part geo={G.head} color="#3a3a48" at={[0, 1.62, -0.02]} scale={[1.02, 0.7, 1.02]} />
+      )}
+      {/* Bordón con calabaza */}
+      <group position={[0.32, 1.0, 0.15]} rotation={[0.15, 0, -0.05]}>
+        <Part geo={G.staff} color="#8f6538" at={[0, 0, 0]} line={1.3} />
+        <Part geo={G.gourd} color="#e2b56a" at={[0.06, 0.55, 0]} />
+      </group>
+    </group>
+  );
+}
 
 const RAIN = 520;
 const SPLASHES = 70;
@@ -267,30 +286,26 @@ function BarcelonaLife() {
 }
 
 function SantiagoLife() {
-  // Gente animada por las dos aceras: peregrinos con mochila y bordón, vecinos con paraguas
-  // y paseantes. Se paran a veces, los peregrinos celebran al llegar a la catedral y todos
-  // echan a correr si hay tiros o explosiones cerca.
-  const walkers = useMemo<MiniWalker[]>(() => {
-    const out: MiniWalker[] = [];
-    for (let i = 0; i < 11; i++) {
+  // Peregrinos por ambas aceras, en los dos sentidos
+  const walkers = useMemo<Walker[]>(() => {
+    const out: Walker[] = [];
+    for (let i = 0; i < 9; i++) {
       const side = i % 2 ? 1 : -1;
       out.push({
-        x: side * (15.4 + (i % 3) * 1.0),
-        z: i * 6.4,
+        x: side * (15.6 + (i % 3) * 0.9),
+        z: i * 7,
         dir: i % 3 === 0 ? -1 : 1,
-        speed: 1.15 + (i % 4) * 0.2,
-        char: MINI_CHARS[(i * 5) % MINI_CHARS.length],
-        kind: i % 3 === 1 ? "umbrella" : i % 3 === 2 ? "plain" : "pilgrim",
-        umbrella: UMBRELLAS[i % UMBRELLAS.length],
-        state: "walk",
-        t: 2 + (i % 5) * 1.7,
-        cheered: false,
+        speed: 1.1 + (i % 4) * 0.25,
+        jacket: JACKETS[i % JACKETS.length],
+        skin: SKINS[i % SKINS.length],
+        hat: i % 2 === 0,
+        phase: i * 1.3,
       });
     }
     return out;
   }, []);
-  const people = useRef<(MiniHandle | null)[]>([]);
-  const cathedral = useMemo(() => monumentZone(1), []);
+  const parts = useRef<(THREE.Group | null)[][]>([]);
+  const holders = useRef<(THREE.Group | null)[]>([]);
 
   // Bandadas de palomas
   const flocks = useMemo(() => [0, 1, 2].map((i) => ({ x: (i % 2 ? 1 : -1) * (15 + i), z: 12 + i * 18, flying: 0 })), []);
@@ -311,48 +326,18 @@ function SantiagoLife() {
     const pz = playerWorldPosition.z;
     const t = state.clock.elapsedTime;
 
-    // ¿Tiros o explosiones cerca? (balas del jugador y de los enemigos, granadas estallando)
-    const game = useArcadeGame.getState();
-    const danger = (x: number, z: number) =>
-      game.bullets.some((b) => Math.abs(b.position.x - x) < 6 && Math.abs(b.position.z - z) < 6) ||
-      game.grenades.some((g) => g.exploding && Math.hypot(g.position.x - x, g.position.z - z) < 10);
     walkers.forEach((w, i) => {
-      const h = people.current[i];
-      w.t -= dt;
-      if (w.state !== "flee" && danger(w.x, w.z)) {
-        w.state = "flee";
-        w.t = 2.6;
-        h?.play("sprint", 0.12, 1.2);
-      }
-      if (w.state === "walk") {
-        w.z += w.dir * w.speed * dt;
-        // Los peregrinos que pasan junto a la catedral se paran a celebrar la llegada
-        if (w.kind === "pilgrim" && !w.cheered && cathedral && Math.sign(w.x) === Math.sign(cathedral.x) && Math.abs(w.z - (cathedral.z - 9)) < 1.5) {
-          w.cheered = true;
-          w.state = "cheer";
-          w.t = 2.4;
-          h?.play("emote-yes", 0.2);
-        } else if (w.t <= 0) {
-          // De vez en cuando se paran un rato (a mirar un escaparate, el móvil...)
-          w.state = "pause";
-          w.t = 1.5 + Math.random() * 2.5;
-          h?.play("idle", 0.3);
-        }
-      } else if (w.t <= 0) {
-        w.state = "walk";
-        w.t = 5 + Math.random() * 8;
-        h?.play("walk", 0.3, w.speed / 1.2);
-      } else if (w.state === "flee") {
-        w.z += w.dir * 4.6 * dt;
-      }
-      if (w.z < pz - 16) {
-        w.z += 70;
-        w.cheered = false;
-      }
+      w.z += w.dir * w.speed * dt;
+      if (w.z < pz - 16) w.z += 70;
       if (w.z > pz + 54) w.z -= 70;
-      if (h) {
-        h.root.position.set(w.x, 0, w.z);
-        h.root.rotation.y = w.dir > 0 ? 0 : Math.PI;
+      const g = holders.current[i];
+      if (g) g.position.set(w.x, 0, w.z);
+      const p = parts.current[i];
+      if (p) {
+        const sw = Math.sin(t * w.speed * 5 + w.phase) * 0.5;
+        if (p[1]) p[1].rotation.x = sw;
+        if (p[2]) p[2].rotation.x = -sw;
+        if (p[0]) p[0].position.y = Math.abs(Math.sin(t * w.speed * 5 + w.phase)) * 0.05;
       }
     });
 
@@ -421,36 +406,9 @@ function SantiagoLife() {
   return (
     <>
       {walkers.map((w, i) => (
-        <MiniPerson
-          key={i}
-          ref={(el) => (people.current[i] = el)}
-          char={w.char}
-          anim="walk"
-          torso={
-            w.kind === "pilgrim" ? (
-              // Mochila con la concha del Camino (medidas en unidades del modelo: 1 ≈ 2,1 m)
-              <group position={[0, 0.07, -0.1]} scale={0.45}>
-                <Part geo={G.pack} color="#6b4430" at={[0, 0, 0]} line={1.12} />
-                <mesh geometry={G.shell} material={m("#ffd34d")} position={[0, 0.05, -0.14]} rotation={[0, Math.PI, 0]} />
-              </group>
-            ) : w.kind === "umbrella" ? (
-              // Paraguas abierto sobre la cabeza por el orballo
-              <group position={[0.06, 0.02, 0.06]}>
-                <mesh geometry={UMB.pole} material={m("#2a2a33")} position={[0, 0.33, 0]} />
-                <Part geo={UMB.canopy} color={w.umbrella} at={[-0.04, 0.66, -0.04]} line={1.06} />
-              </group>
-            ) : undefined
-          }
-          rightArm={
-            w.kind === "pilgrim" ? (
-              // Bordón con calabaza en la mano
-              <group position={[0.02, 0.04, 0.04]} rotation={[0, 0, -0.7]} scale={0.4}>
-                <Part geo={G.staff} color="#8f6538" at={[0, 0, 0]} line={1.3} />
-                <Part geo={G.gourd} color="#e2b56a" at={[0.07, 0.55, 0]} />
-              </group>
-            ) : undefined
-          }
-        />
+        <group key={i} ref={(el) => (holders.current[i] = el)}>
+          <Pilgrim w={w} refs={parts} i={i} />
+        </group>
       ))}
       {flocks.map((f, i) => (
         <group key={i} ref={(el) => (flockRefs.current[i] = el)}>
