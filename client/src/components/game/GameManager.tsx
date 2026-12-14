@@ -1028,7 +1028,7 @@ export function GameManager() {
                 id: `sb${bulletCounter}`,
                 position: { x: newX, y: enemy.position.y + 1, z: newZ },
                 direction: { x: dx / dist, y: 0, z: dz / dist },
-                speed: 8,
+                speed: 16, // antes 8: iban demasiado lentas
                 fromPlayer: false,
               });
             }
@@ -1111,7 +1111,7 @@ export function GameManager() {
                           id: `shake${bulletCounter}`,
                           position: { x: enemy.position.x, y: enemy.position.y + 1, z: enemy.position.z },
                           direction: { x: Math.sin(angle), y: 0, z: Math.cos(angle) },
-                          speed: 10,
+                          speed: 18,
                           fromPlayer: false,
                         });
                       }
@@ -1135,7 +1135,7 @@ export function GameManager() {
                         id: `rage${bulletCounter}`,
                         position: { x: enemy.position.x, y: enemy.position.y + 1, z: enemy.position.z },
                         direction: { x: Math.sin(angle), y: 0, z: Math.cos(angle) },
-                        speed: 12,
+                        speed: 20,
                         fromPlayer: false,
                       });
                     }
@@ -1187,7 +1187,7 @@ export function GameManager() {
                           id: `sumar${bulletCounter}`,
                           position: { x: enemy.position.x, y: enemy.position.y + 1, z: enemy.position.z },
                           direction: { x: Math.sin(angle), y: 0, z: -Math.cos(angle) },
-                          speed: 14,
+                          speed: 22,
                           fromPlayer: false,
                         });
                       }
@@ -1278,7 +1278,7 @@ export function GameManager() {
               id: bulletId,
               position: { x: enemy.position.x + (dirX / mag) * 0.9, y: enemy.position.y, z: enemy.position.z + (dirZ / mag) * 0.9 },
               direction: { x: dirX / mag, y: 0, z: dirZ / mag },
-              speed: enemy.type === "gorilla" ? 10 : 8,
+              speed: enemy.type === "gorilla" ? 19 : 16, // antes 10 y 8: iban demasiado lentas
               fromPlayer: false,
             });
           }
