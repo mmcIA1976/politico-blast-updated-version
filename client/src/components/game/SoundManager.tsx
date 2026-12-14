@@ -24,7 +24,7 @@ export function SoundManager() {
     
     // Tema principal de los niveles 1-6: "Arcade Squelch"
     const bgMusic = new Audio("/sounds/arcade_squelch.mp3");
-    bgMusic.volume = 0.32;
+    bgMusic.volume = 0.14;
     bgMusic.loop = true;
     setBackgroundMusic(bgMusic);
     

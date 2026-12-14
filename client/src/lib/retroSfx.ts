@@ -15,7 +15,7 @@ function audio() {
     const W = window as unknown as { webkitAudioContext?: typeof AudioContext };
     ctx = new (window.AudioContext || W.webkitAudioContext!)();
     master = ctx.createGain();
-    master.gain.value = 0.9;
+    master.gain.value = 1.5;
     // Compresor suave para que muchos disparos a la vez no saturen
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
@@ -82,66 +82,142 @@ function noise(c: AudioContext, buf: AudioBuffer, dur: number, vol: number, filt
 
 const jitter = (k = 0.05) => 1 + (Math.random() * 2 - 1) * k;
 
-// Disparo del jugador: "¡piuuu!" láser de cuadrada que cae en picado, con una segunda voz
-// de sierra una quinta por debajo y un chasquido de ruido al principio
+// ---------- Capas modernas ----------
+let reverb: GainNode | null = null;
+function bus(c: AudioContext) {
+  // Reverberación corta generada (ruido estéreo que decae): da cuerpo y espacio
+  if (reverb) return reverb;
+  const len = Math.floor(c.sampleRate * 0.9);
+  const ir = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2);
+  }
+  const conv = c.createConvolver();
+  conv.buffer = ir;
+  const wet = c.createGain();
+  wet.gain.value = 0.22;
+  reverb = c.createGain();
+  reverb.connect(conv).connect(wet).connect(master!);
+  return reverb;
+}
+// Sierra filtrada con barrido de tono y de filtro resonante, en estéreo (dos voces desafinadas)
+function laser(c: AudioContext, f0: number, f1: number, cut0: number, cut1: number, dur: number, vol: number, q = 7) {
+  const t = c.currentTime;
+  const f = c.createBiquadFilter();
+  f.type = "lowpass";
+  f.Q.value = q;
+  f.frequency.setValueAtTime(cut0, t);
+  f.frequency.exponentialRampToValueAtTime(cut1, t + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  f.connect(g);
+  g.connect(master!);
+  g.connect(bus(c));
+  for (const [det, pan] of [[-14, -0.45], [14, 0.45]] as const) {
+    const o = c.createOscillator();
+    o.type = "sawtooth";
+    o.detune.value = det;
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    const p = c.createStereoPanner();
+    p.pan.value = pan;
+    o.connect(p).connect(f);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+}
+function thump(c: AudioContext, f0: number, f1: number, dur: number, vol: number) {
+  sweep(c, "sine", f0, f1, dur, vol);
+}
+function band(c: AudioContext, buf: AudioBuffer, freq0: number, freq1: number, q: number, dur: number, vol: number, toReverb = true) {
+  const t = c.currentTime;
+  const s = c.createBufferSource();
+  s.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = "bandpass";
+  f.Q.value = q;
+  f.frequency.setValueAtTime(freq0, t);
+  f.frequency.exponentialRampToValueAtTime(freq1, t + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(master!);
+  if (toReverb) g.connect(bus(c));
+  s.start(t, Math.random() * 0.1);
+  s.stop(t + dur + 0.02);
+}
+
+// Disparo del jugador: bláster moderno con chasquido de ataque, cuerpo de sierra filtrada en
+// estéreo que cae de tono, golpe grave y cola de aire con reverberación
 export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
   const c = audio();
   if (!c) return;
-  const j = jitter();
-  const out = echoBus!;
+  const j = jitter(0.04);
+  band(c, white!, 5000, 3000, 0.8, 0.012, 0.35, false); // chasquido
   if (style === "power") {
-    sweep(c, "square", 900 * j, 70, 0.26, 0.2, 0, out);
-    sweep(c, "sawtooth", 450 * j, 40, 0.3, 0.14, 0, out);
-    noise(c, crunch!, 0.18, 0.22, 5000, 300, 0, out);
+    laser(c, 700 * j, 90, 5200, 300, 0.32, 0.2, 9);
+    thump(c, 120, 35, 0.22, 0.55);
+    band(c, white!, 1800, 300, 1.2, 0.35, 0.18);
     return;
   }
-  const len = style === "rapid" ? 0.07 : 0.11;
-  const top = (style === "rapid" ? 1900 : 1500) * j;
-  sweep(c, "square", top, 160, len, 0.13, 0, out);
-  sweep(c, "sawtooth", top * 0.667, 110, len * 1.1, 0.07, 0, out);
-  noise(c, white!, 0.03, 0.12, 8000, 2000, 0, out);
+  const dur = style === "rapid" ? 0.09 : 0.14;
+  laser(c, (style === "rapid" ? 1300 : 1050) * j, 240, 7000, 700, dur, 0.13, 8);
+  thump(c, 160, 48, 0.08, 0.32);
+  band(c, white!, 2600, 900, 1.5, dur * 1.3, 0.08);
 }
 
-// Disparo enemigo: "¡zuiu!" más grave, sube y baja, con vibrato rápido
-let lastEnemy = 0;
+// Disparo enemigo: pulso de plasma con modulación FM (timbre metálico) que cae, filtrado
+// para que quede por debajo de tus disparos
+let lastEnemy = -1;
 export function sfxEnemyShot() {
   const c = audio();
   if (!c) return;
-  const now = c.currentTime;
-  if (now - lastEnemy < 0.07) return; // muchos a la vez: uno basta
-  lastEnemy = now;
-  const t = now;
-  const o = c.createOscillator();
-  o.type = "square";
-  const j = jitter(0.08);
-  o.frequency.setValueAtTime(320 * j, t);
-  o.frequency.exponentialRampToValueAtTime(760 * j, t + 0.05);
-  o.frequency.exponentialRampToValueAtTime(140 * j, t + 0.22);
-  const lfo = c.createOscillator();
-  lfo.frequency.value = 38;
-  const lg = c.createGain();
-  lg.gain.value = 40;
-  lfo.connect(lg).connect(o.frequency);
+  const t = c.currentTime;
+  if (t - lastEnemy < 0.07) return;
+  lastEnemy = t;
+  const j = jitter(0.06);
+  const car = c.createOscillator();
+  car.type = "sine";
+  car.frequency.setValueAtTime(420 * j, t);
+  car.frequency.exponentialRampToValueAtTime(95 * j, t + 0.26);
+  const mod = c.createOscillator();
+  mod.frequency.setValueAtTime(630 * j, t);
+  mod.frequency.exponentialRampToValueAtTime(140 * j, t + 0.26);
+  const idx = c.createGain();
+  idx.gain.setValueAtTime(900, t);
+  idx.gain.exponentialRampToValueAtTime(20, t + 0.26);
+  mod.connect(idx).connect(car.frequency);
+  const f = c.createBiquadFilter();
+  f.type = "lowpass";
+  f.frequency.value = 2600;
   const g = c.createGain();
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.09, t + 0.01);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
-  o.connect(g).connect(master!);
-  o.start(t);
-  lfo.start(t);
-  o.stop(t + 0.26);
-  lfo.stop(t + 0.26);
+  g.gain.exponentialRampToValueAtTime(0.16, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+  car.connect(f).connect(g);
+  g.connect(master!);
+  g.connect(bus(c));
+  car.start(t);
+  mod.start(t);
+  car.stop(t + 0.3);
+  mod.stop(t + 0.3);
+  band(c, white!, 900, 300, 1, 0.2, 0.05);
 }
 
-// Acierto en un enemigo: crujido de ruido de 8 bits con un golpe de tono que cae
-let lastHit = 0;
+// Acierto en un enemigo: impacto seco con un "ping" metálico resonante y golpe grave
+let lastHit = -1;
 export function sfxEnemyHit() {
   const c = audio();
   if (!c) return;
   if (c.currentTime - lastHit < 0.04) return;
   lastHit = c.currentTime;
-  noise(c, crunch!, 0.11, 0.3, 3500, 400);
-  sweep(c, "square", 260 * jitter(), 55, 0.09, 0.14);
+  const j = jitter(0.08);
+  band(c, white!, 3200, 1200, 0.9, 0.06, 0.4, false);
+  band(c, white!, 1900 * j, 1700 * j, 14, 0.16, 0.5);
+  thump(c, 140, 45, 0.1, 0.4);
 }
 
 // Te han dado: arpegio descendente de cuadrada con ruido, el clásico "¡ay!" de recreativa
