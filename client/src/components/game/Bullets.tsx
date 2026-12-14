@@ -1,6 +1,5 @@
 import React, { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Trail } from "@react-three/drei";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useArcadeGame, type Bullet, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
@@ -58,7 +57,8 @@ const trailGeo = mergeGeometries([
   new THREE.PlaneGeometry(TRAIL_LEN, 0.5).rotateY(Math.PI / 2).translate(0, 0, -TRAIL_LEN / 2),
 ])!;
 const glowGeo = new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2);
-const coreGeo = new THREE.CapsuleGeometry(0.07, 0.5, 3, 8).rotateX(Math.PI / 2);
+// Proyectil corto (bala), no una raya larga
+const coreGeo = new THREE.CapsuleGeometry(0.09, 0.14, 4, 10).rotateX(Math.PI / 2);
 let textures: { trail: THREE.Texture; glow: THREE.Texture } | null = null;
 const getTextures = () => (textures ??= { trail: trailTexture(), glow: glowTexture() });
 const additive = (map: THREE.Texture, color: string) =>
@@ -94,6 +94,17 @@ const getEnemyMats = () => {
     rose: additive(t.trail, "#ff2a6a"),
   });
 };
+const ballGeo = new THREE.SphereGeometry(0.2, 14, 10);
+// Retrasos (s) de las copias de la estela, de la más cercana a la más lejana
+const GHOSTS = [0.02, 0.04, 0.06, 0.08, 0.1];
+const ghostMats = (() => {
+  const make = (c: string) =>
+    GHOSTS.map((_, i) => {
+      const mm = new THREE.MeshBasicMaterial({ map: getTextures().glow, color: c, transparent: true, opacity: 0.45 * (1 - i / GHOSTS.length), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+      return mm;
+    });
+  return { orb: make("#e040ff"), banana: make("#ffd23a"), rose: make("#ff2a6a") };
+})();
 const bananaGeo = new THREE.CapsuleGeometry(0.15, 0.5, 4, 8);
 const stemGeo = new THREE.BoxGeometry(0.1, 0.18, 0.06);
 const roseGeo = new THREE.SphereGeometry(0.2, 10, 8);
@@ -111,6 +122,7 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
   const start = useRef<{ t: number; x: number; y: number; z: number } | null>(null);
   const spin = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
+  const ghosts = useRef<(THREE.Mesh | null)[]>([]);
   const m = getEnemyMats();
   const kind = bullet.id.startsWith("banana") ? "banana" : bullet.id.startsWith("rose") ? "rose" : "orb";
   const seed = useMemo(() => Math.random() * 10, []);
@@ -131,25 +143,38 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
     const age = now - start.current.t;
     if (body.current) body.current.scale.setScalar(Math.min(1, 0.25 + age / 0.1));
 
+    // Estela: las balas van en línea recta, así que las copias se colocan detrás, a la
+    // distancia que la bala recorre en cada retraso (sin pasar del punto de salida)
+    const travelled = Math.hypot(g.position.x - start.current.x, g.position.z - start.current.z);
+    GHOSTS.forEach((lag, i) => {
+      const gm = ghosts.current[i];
+      if (!gm) return;
+      const d = b.speed * lag;
+      gm.visible = d < travelled;
+      gm.position.set(g.position.x - b.direction.x * d, g.position.y, g.position.z - b.direction.z * d);
+      gm.scale.setScalar((kind === "orb" ? 1.4 : 1.1) * (0.9 * (1 - i / GHOSTS.length) + 0.2));
+    });
+
     const t = state.clock.elapsedTime + seed;
-    if (glow.current) glow.current.scale.setScalar(1 + Math.sin(t * 22) * 0.18);
+    if (glow.current) glow.current.scale.setScalar(1.3 + Math.sin(t * 22) * 0.12);
     if (spin.current) spin.current.rotation.z = t * (kind === "banana" ? 14 : 6);
   });
 
   return (
     <>
-    {/* Estela de verdad (Trail de drei): una cinta que recuerda por dónde ha pasado la bala,
-        se estrecha y se desvanece por detrás, en vez de una raya pegada al proyectil */}
-    <Trail width={kind === "orb" ? 9 : 6} length={kind === "orb" ? 4 : 3} decay={1.2} attenuation={(w) => w * (2 - w)} color={kind === "orb" ? "#e040ff" : kind === "banana" ? "#ffd23a" : "#ff2a6a"}>
-    <group ref={root} scale={kind === "orb" ? 1.15 : 1}>
+    {/* Estela sutil: unas pocas copias tenues de la bola en las posiciones por las que acaba
+        de pasar, cada vez más pequeñas y transparentes */}
+    {GHOSTS.map((_, i) => (
+      <mesh key={i} ref={(el) => (ghosts.current[i] = el)} geometry={glowGeo} material={ghostMats[kind][i]} visible={false} renderOrder={4} />
+    ))}
+    <group ref={root} scale={kind === "orb" ? 1.6 : 1.2}>
     <group ref={body}>
-      <mesh ref={glow} geometry={glowGeo} material={m.glow} scale={1.9} renderOrder={6} />
+      <mesh ref={glow} geometry={glowGeo} material={m.glow} scale={1.3} renderOrder={6} />
       {kind === "orb" && (
-        // Rayo de plasma: núcleo blanco alargado dentro de una funda magenta que brilla
+        // Proyectil de energía: bola magenta con núcleo blanco y halo
         <>
-          <mesh geometry={glowGeo} material={m.hot} scale={[0.7, 1, 1.3]} renderOrder={7} />
-          <mesh geometry={coreGeo} material={m.sheath} scale={[2.6, 2.6, 1.25]} renderOrder={8} />
-          <mesh geometry={coreGeo} material={orbCore} scale={[1.1, 1.1, 1.05]} renderOrder={9} />
+          <mesh geometry={ballGeo} material={m.sheath} renderOrder={8} />
+          <mesh geometry={ballGeo} material={orbCore} scale={0.55} renderOrder={9} />
         </>
       )}
       {kind === "banana" && (
@@ -173,7 +198,6 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
       )}
     </group>
     </group>
-    </Trail>
     </>
   );
 }
@@ -304,7 +328,7 @@ export function Bullets() {
         dummy.scale.setScalar(k);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
-        dummy.scale.set(k, k, k * travelled);
+        dummy.scale.set(k * 0.8, k, k * travelled * 0.32); // estela corta y sutil
         dummy.updateMatrix();
         trail.setMatrixAt(i, dummy.matrix);
         dummy.scale.setScalar(k);
