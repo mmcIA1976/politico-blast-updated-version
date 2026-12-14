@@ -1,3 +1,4 @@
+import { VfxManager } from "./Vfx";
 import { DodgeHint } from "./DodgeHint";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useMemo } from "react";
@@ -103,6 +104,7 @@ export function Game() {
           {!isMobile && <PerfOverlay />}
           
           <Lights />
+          <VfxManager />
           
           <Suspense fallback={null}>
             {riding ? (

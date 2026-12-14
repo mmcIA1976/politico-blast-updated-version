@@ -108,7 +108,6 @@ const greenMat = flat("#228B22");
 function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
-  const burst = useRef<THREE.Mesh>(null);
   const start = useRef<{ t: number; x: number; y: number; z: number } | null>(null);
   const spin = useRef<THREE.Group>(null);
   const glow = useRef<THREE.Mesh>(null);
@@ -127,27 +126,18 @@ function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
     const k = liveOffset(b, now);
     g.position.set(b.position.x + b.direction.x * k, b.position.y, b.position.z + b.direction.z * k);
     g.rotation.y = Math.atan2(b.direction.x, b.direction.z);
-    // Salida: la bala nace pequeña y crece en una décima de segundo, con un destello en el
-    // punto de disparo
+    // Salida: la bala nace pequeña y crece en una décima de segundo (las chispas las pone Vfx)
     if (!start.current) start.current = { t: now, x: g.position.x, y: g.position.y, z: g.position.z };
     const age = now - start.current.t;
     if (body.current) body.current.scale.setScalar(Math.min(1, 0.25 + age / 0.1));
-    if (burst.current) {
-      const u = age / 0.22;
-      burst.current.visible = u < 1;
-      burst.current.position.set(start.current.x, start.current.y, start.current.z);
-      burst.current.scale.setScalar(0.6 + u * 2.2);
-      (burst.current.material as THREE.MeshBasicMaterial).opacity = 1 - u;
-    }
+
     const t = state.clock.elapsedTime + seed;
     if (glow.current) glow.current.scale.setScalar(1 + Math.sin(t * 22) * 0.18);
     if (spin.current) spin.current.rotation.z = t * (kind === "banana" ? 14 : 6);
   });
 
-  const burstMat = useMemo(() => (m.glow as THREE.MeshBasicMaterial).clone(), [m]);
   return (
     <>
-    <mesh ref={burst} geometry={glowGeo} material={burstMat} renderOrder={8} visible={false} />
     {/* Estela de verdad (Trail de drei): una cinta que recuerda por dónde ha pasado la bala,
         se estrecha y se desvanece por detrás, en vez de una raya pegada al proyectil */}
     <Trail width={kind === "orb" ? 9 : 6} length={kind === "orb" ? 4 : 3} decay={1.2} attenuation={(w) => w * (2 - w)} color={kind === "orb" ? "#e040ff" : kind === "banana" ? "#ffd23a" : "#ff2a6a"}>

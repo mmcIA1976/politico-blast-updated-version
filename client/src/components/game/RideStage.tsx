@@ -1,3 +1,4 @@
+import { vfx } from "./Vfx";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Text, useKeyboardControls } from "@react-three/drei";
@@ -366,6 +367,7 @@ export function RideStage() {
   const blast = (x: number, y: number, z: number, scale = 1) => {
     const b = run.blasts.find((q) => !q.on) ?? run.blasts[0];
     Object.assign(b, { on: true, x, y, z, p: 0, scale });
+    vfx("explosion", x, y + 0.4, z, 0, 1, scale);
     playGrenadeExplosion();
   };
 

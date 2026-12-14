@@ -1,3 +1,4 @@
+import { vfx } from "./Vfx";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
 import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -600,6 +601,7 @@ export function GameManager() {
           }
           
           playGrenadeExplosion();
+          vfx("explosion", explosionPos.x, 0.6, explosionPos.z, 0, 1, 1.5);
           
           return { 
             ...grenade, 
@@ -1025,6 +1027,7 @@ export function GameManager() {
             const dist = Math.sqrt(dx * dx + dz * dz);
             if (dist > 0.1) {
               bulletCounter++;
+              vfx("muzzle", newX, enemy.position.y + 1, newZ, dx / dist, dz / dist);
               enemyBulletsToAdd.push({
                 id: `sb${bulletCounter}`,
                 position: { x: newX, y: enemy.position.y + 1, z: newZ },
@@ -1274,7 +1277,8 @@ export function GameManager() {
             if (enemy.type === "gorilla") bulletId = `banana${bulletCounter}`;
             else if (enemy.type === "penguin") bulletId = `rose${bulletCounter}`;
             
-            // La bala sale de delante de la boca, donde se cargó la bola de energía
+            // La bala sale de delante de la boca, con chispas
+            vfx("muzzle", enemy.position.x + (dirX / mag) * 0.5, enemy.position.y + 0.9, enemy.position.z + (dirZ / mag) * 0.5, dirX / mag, dirZ / mag);
             enemyBulletsToAdd.push({
               id: bulletId,
               position: { x: enemy.position.x + (dirX / mag) * 0.5, y: enemy.position.y + 0.9, z: enemy.position.z + (dirZ / mag) * 0.5 },
@@ -1312,6 +1316,7 @@ export function GameManager() {
                 const distanceSq = vec3DistanceSq(bullet.position, enemy.position);
                 if (distanceSq < HIT_RADIUS_SQ && !bulletsToRemoveSet.has(bullet.id)) {
                 const damage = bullet.damage || 1;
+                vfx("hitEnemy", bullet.position.x, bullet.position.y + 0.8, bullet.position.z, -bullet.direction.x, -bullet.direction.z);
                 enemies[j] = { ...enemy, health: enemy.health - damage };
                 bulletsToRemove.push(bullet.id);
                 bulletsToRemoveSet.add(bullet.id);
@@ -1416,6 +1421,7 @@ export function GameManager() {
             const distance2DSq = dx * dx + dz * dz;
             // En plena voltereta las balas pasan de largo
             if (distance2DSq < HIT_RADIUS_SQ && !playerDodge.active && !bulletsToRemoveSet.has(bullet.id)) {
+              vfx("hitPlayer", bullet.position.x, 1.2, bullet.position.z, bullet.direction.x, bullet.direction.z);
               bulletsToRemove.push(bullet.id);
               bulletsToRemoveSet.add(bullet.id);
               if (!consumeArmorCharge()) {
