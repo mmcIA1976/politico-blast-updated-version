@@ -24,7 +24,9 @@ const sphere = new THREE.SphereGeometry(1, 14, 10);
 const ring = new THREE.RingGeometry(0.6, 1, 20);
 
 // mouth: dónde nace el disparo, en coordenadas del enemigo (mirando a -z)
-export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, number, number], strength = 1 }: { id: string; children: ReactNode; mouth?: [number, number, number]; strength?: number }) {
+// style "orb": bola de energía y fogonazo (cangrejo, gorila, pingüino)
+// style "hop": sin bola; mueve las patas cada vez más rápido y al disparar da un saltito (pulpo)
+export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, number, number], strength = 1, style = "orb" }: { id: string; children: ReactNode; mouth?: [number, number, number]; strength?: number; style?: "orb" | "hop" }) {
   const state = useRef<AttackState>({ wind: 0, rec: 1, yaw: 0 });
   const body = useRef<THREE.Group>(null);
   const turn = useRef<THREE.Group>(null);
@@ -62,10 +64,19 @@ export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, n
       body.current.rotation.x = a * 0.28 - kick * 0.42;
       body.current.rotation.z = tremble;
       body.current.position.z = -kick * 0.55 + a * 0.15;
+      if (style === "hop") {
+        // Saltito al disparar y pequeño aplastamiento al caer
+        const hop = st.rec < 1 ? Math.sin(Math.min(1, st.rec * 1.4) * Math.PI) : 0;
+        const land = st.rec > 0.7 && st.rec < 1 ? Math.sin(((st.rec - 0.7) / 0.3) * Math.PI) * 0.15 : 0;
+        body.current.position.y = hop * 0.75;
+        body.current.position.z = -kick * 0.25 + a * 0.05;
+        body.current.rotation.x = a * 0.12 - kick * 0.15;
+        body.current.scale.set(1 + a * 0.08 + land, 1 - a * 0.12 + hop * 0.1 - land, 1 + a * 0.08 + land);
+      }
     }
     if (orb.current) {
       // Bola de energía que crece y parpadea; desaparece al disparar
-      const show = a > 0.05 && r < 0.05;
+      const show = style === "orb" && a > 0.05 && r < 0.05;
       orb.current.visible = show;
       if (show) {
         const k = a * (0.46 + Math.sin(now * 40) * 0.05);
@@ -75,7 +86,7 @@ export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, n
     }
     if (flash.current) {
       // Fogonazo que se abre al disparar
-      flash.current.visible = r > 0.45;
+      flash.current.visible = style === "orb" && r > 0.45;
       const k = 0.6 + (1 - r) * 2.2;
       flash.current.scale.setScalar(k);
       (flash.current.material as THREE.MeshBasicMaterial).opacity = r * 0.85;

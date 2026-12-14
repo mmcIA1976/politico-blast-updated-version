@@ -259,7 +259,7 @@ export function Enemies() {
           >
             {enemy.type === "politician" && (
               <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
-                <AttackPose id={enemy.id}>
+                <AttackPose id={enemy.id} style={level >= 4 && level <= 6 ? "orb" : "hop"}>
                   <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
                 </AttackPose>
               </SpawnFx>

@@ -49,20 +49,18 @@ export function OctopusBody({ color, emissive, emissiveIntensity }: { color: str
     const t = state.clock.elapsedTime * speed + phase;
     const at = attack?.current;
     const wind = at ? at.wind * at.wind * (3 - 2 * at.wind) : 0;
-    const kick = at ? (1 - at.rec) * (1 - at.rec) : 0;
+    // Al cargar el disparo las patas se agitan cada vez más deprisa; en el saltito se abren
+    // hacia fuera y al caer vuelven a su sitio
+    const hop = at && at.rec < 1 ? Math.sin(Math.min(1, at.rec * 1.4) * Math.PI) : 0;
     for (let i = 0; i < TENTACLES; i++) {
-      const w = t + i * 0.9;
+      const w = t * (1 + wind * 2.2) + i * 0.9;
       const r = roots.current[i];
       const s = tips.current[i];
-      // Los tentáculos de delante (los que miran al jugador, hacia -z) se recogen hacia
-      // arriba al cargar el disparo y dan un latigazo al soltarlo
-      const a = (i / TENTACLES) * Math.PI * 2 + Math.PI / TENTACLES;
-      const front = Math.max(0, -Math.cos(a));
       if (r) {
-        r.rotation.x = 1.95 + Math.sin(w) * 0.2 * (1 - wind) - front * (wind * 1.25 - kick * 0.9) + (1 - front) * wind * 0.25;
-        r.rotation.z = Math.sin(w * 0.7) * 0.15;
+        r.rotation.x = 1.95 + Math.sin(w) * 0.2 * (1 + wind * 1.8) - hop * 0.55;
+        r.rotation.z = Math.sin(w * 0.7) * 0.15 * (1 + wind);
       }
-      if (s) s.rotation.x = -0.75 + Math.sin(w - 1.2) * 0.55 * (1 - wind) - front * wind * 0.9 + front * kick * 0.8;
+      if (s) s.rotation.x = -0.75 + Math.sin(w - 1.2) * 0.55 * (1 + wind * 0.6) + hop * 0.5;
     }
     if (mantle.current) {
       const b = Math.sin(t * 0.5);
