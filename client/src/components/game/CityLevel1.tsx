@@ -23,18 +23,6 @@ const leafGeo = new THREE.IcosahedronGeometry(1, 1);
 const disc = new THREE.CylinderGeometry(1, 1, 1, 40);
 const binGeo = new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10);
 const bollardGeo = new THREE.CylinderGeometry(0.13, 0.16, 0.7, 8);
-// Flecha plana que apunta hacia delante (+z), como las del Camino
-const arrowGeo = (() => {
-  const sh = new THREE.Shape();
-  const pts: [number, number][] = [[-0.14, -0.7], [0.14, -0.7], [0.14, 0.1], [0.4, 0.1], [0, 0.7], [-0.4, 0.1], [-0.14, 0.1]];
-  pts.forEach(([px, py], i) => (i ? sh.lineTo(px, py) : sh.moveTo(px, py)));
-  sh.closePath();
-  const g = new THREE.ShapeGeometry(sh);
-  g.rotateX(-Math.PI / 2);
-  g.rotateY(Math.PI);
-  return g.toNonIndexed();
-})();
-
 
 type Landmark = { kind: NonNullable<CityTheme["landmarks"]>[number]["kind"]; side: -1 | 1 };
 
@@ -85,14 +73,6 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       }
     }
     if (!plaza && seed % 4 === 0) flowerStall(b, rnd, 17.6, 22.5);
-  }
-
-  // Flechas amarillas del Camino de Santiago pintadas en las aceras
-  if (t.camino) {
-    for (const s of [-1, 1]) {
-      b.shape(arrowGeo, [s * 16.2, 0.012, 6 + rnd() * 4], [2, 1, 2], "#ffd400");
-      if (rnd() < 0.6) b.shape(arrowGeo, [s * 18.4, 0.012, 20 + rnd() * 6], [1.6, 1, 1.6], "#ffd400");
-    }
   }
 
   // Rotonda de verdad: isla ajardinada, marcas circulares, ceda el paso e isletas

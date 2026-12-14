@@ -20,7 +20,7 @@ export type CityTheme = {
   trim?: string; // cornisas y marcos de ventana
   shutters?: string; // contraventanas
   plaza?: string; // color del pavimento de la plaza
-  camino?: boolean; // flechas amarillas del Camino de Santiago
+  camino?: boolean; // Santiago: cruceiros y peregrinos del Camino
   // Edificios singulares a lo largo de la calle (at: metros desde el inicio del nivel)
   landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes" | "torreoro" | "plazaespana" | "guggenheim" | "zubizuri" | "carola"; side: -1 | 1 }[];
   life?: "barcelona" | "sevilla";
