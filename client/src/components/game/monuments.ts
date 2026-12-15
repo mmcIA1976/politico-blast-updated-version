@@ -275,37 +275,108 @@ export function santiago(b: Builder, x: number, z: number) {
 
 // ---------- Puerta de Alcalá (Madrid) ----------
 export function puertaAlcala(b: Builder, x: number, z: number) {
-  const stone = "#efe5cf";
-  const granite = "#c9c0ab";
-  const dark = "#3a3530";
-  const f = z - 1.5; // cara que mira al jugador
-  b.box([16.6, 1.2, 3.6], [x, 0.6, z], granite, 0.1);
-  b.box([16, 8, 3], [x, 5.2, z], stone, 0.14);
-  // Tres arcos de medio punto y dos puertas adinteladas
-  const arch = new THREE.CylinderGeometry(1, 1, 0.5, 16, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2);
-  for (const dx of [-4.2, 0, 4.2]) {
-    const w = dx === 0 ? 2.6 : 2.2;
-    b.box([w, 3.6, 0.5], [x + dx, 3, f - 0.05], dark, 0.05);
-    b.shape(arch, [x + dx, 4.8, f - 0.05], [w / 2, w / 2, 1], dark, 0);
-    b.shape(arch, [x + dx, 4.8, f - 0.1], [w / 2 + 0.25, w / 2 + 0.25, 0.6], granite, 0);
+  // Puerta de Alcalá: cinco vanos (tres arcos de medio punto y dos puertas adinteladas),
+  // columnas jónicas, almohadillado en los extremos, cornisa con dentículos, ático con
+  // frontón y escudo, trofeos militares y figuras de niños. Las dos caras iguales.
+  const stone = "#f1e8d4";
+  const stone2 = "#e4d9c1";
+  const granite = "#bdb5a3";
+  const dark = "#2e2924";
+  const D = 3; // fondo del cuerpo
+  const tri = new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(-Math.PI / 2).translate(0, 0.5, 0); // prisma triangular (base en y=0)
+  const archFill = new THREE.CylinderGeometry(1, 1, 1, 18, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2);
+  const ring = (r: number, t: number) => new THREE.TorusGeometry(r, t, 5, 18, Math.PI);
+  const col = new THREE.CylinderGeometry(1, 1, 1, 14);
+
+  // Basamento de granito y cuerpo
+  b.box([17.2, 0.5, D + 1.4], [x, 0.25, z], granite, 0.08);
+  b.box([16.6, 1.3, D + 0.6], [x, 1.0, z], granite, 0.1);
+  b.box([16, 7.4, D], [x, 5.35, z], stone, 0.14);
+
+  for (const sd of [-1, 1]) {
+    const f = z + (sd * D) / 2; // plano de la cara
+    const o = (d: number) => f + sd * d; // hacia fuera
+
+    // Calles extremas almohadilladas con puerta adintelada
+    for (const ex of [-6.6, 6.6]) {
+      for (let y = 2.0; y < 8.8; y += 0.62) b.box([2.9, 0.06, 0.06], [x + ex, y, o(0.02)], granite, 0);
+      b.box([1.6, 3.3, 0.3], [x + ex, 3.3, o(0.02)], dark, 0.04);
+      b.box([2.2, 0.36, 0.34], [x + ex, 5.1, o(0.1)], stone2, 0.04); // dintel
+      b.box([2.6, 0.24, 0.6], [x + ex, 5.55, o(0.2)], stone2, 0.04); // cornisilla
+      b.box([1.4, 1.2, 0.18], [x + ex, 6.6, o(0.06)], stone2, 0.03); // relieve
+      b.shape(ball, [x + ex, 6.6, o(0.18)], [0.32, 0.32, 0.14], "#d8cbb0", 0.02);
+    }
+
+    // Tres arcos de medio punto con rosca, clave con cabeza de león e impostas
+    for (const dx of [-3.75, 0, 3.75]) {
+      const w = dx === 0 ? 2.9 : 2.3;
+      const r = w / 2;
+      const spring = dx === 0 ? 4.6 : 4.3;
+      b.box([w, spring - 1.6, 0.3], [x + dx, 1.6 + (spring - 1.6) / 2, o(0.02)], dark, 0.04);
+      b.shape(archFill, [x + dx, spring, o(0.02)], [r, r, 0.3], dark, 0);
+      b.shape(ring(r + 0.18, 0.16), [x + dx, spring, o(0.08)], [1, 1, 1], stone2, 0.02);
+      for (const k of [-1, 1]) b.box([0.5, 0.26, 0.4], [x + dx + k * (r + 0.15), spring - 0.1, o(0.12)], stone2, 0.03); // impostas
+      b.box([0.5, 0.75, 0.42], [x + dx, spring + r + 0.15, o(0.14)], stone2, 0.03); // clave
+      b.shape(ball, [x + dx, spring + r + 0.2, o(0.4)], [0.3, 0.3, 0.2], "#d6c59f", 0.02); // cabeza de león
+      for (const k of [-0.1, 0.1]) b.box([0.06, 0.06, 0.04], [x + dx + k, spring + r + 0.26, o(0.6)], dark, 0);
+    }
+
+    // Columnas jónicas (con basa y capitel de volutas) entre los vanos
+    for (const dx of [-5.2, -1.95, 1.95, 5.2]) {
+      const cz = o(0.45);
+      b.box([0.95, 0.4, 0.95], [x + dx, 1.85, cz], stone2, 0.03);
+      b.shape(col, [x + dx, 5.2, cz], [0.36, 6.3, 0.36], "#fbf6ea", 0.03);
+      b.box([0.95, 0.18, 0.7], [x + dx, 8.45, cz], stone2, 0.02);
+      for (const k of [-1, 1]) b.shape(new THREE.CylinderGeometry(0.17, 0.17, 0.65, 10).rotateX(Math.PI / 2), [x + dx + k * 0.42, 8.3, cz], [1, 1, 1], stone2, 0.02);
+    }
+
+    // Entablamento: arquitrabe, friso y cornisa con dentículos
+    b.box([16.4, 0.45, 0.35], [x, 8.8, o(0.32)], stone2, 0.04);
+    b.box([16.4, 0.6, 0.15], [x, 9.3, o(0.1)], stone, 0.02);
+    for (let k = -8; k <= 8.01; k += 0.4) b.box([0.18, 0.18, 0.4], [x + k, 9.65, o(0.3)], stone2, 0);
   }
-  for (const dx of [-7, 7]) b.box([1.4, 3, 0.5], [x + dx, 2.7, f - 0.05], dark, 0.05);
-  // Columnas pareadas
-  for (const dx of [-5.9, -2.3, 2.3, 5.9]) for (const o of [-0.35, 0.35]) b.box([0.45, 7, 0.45], [x + dx + o, 5, f - 0.25], "#fbf6ea", 0.04);
-  // Cornisa, ático con frontón y escudo
-  b.box([17, 0.7, 3.6], [x, 9.55, z], granite, 0.08);
-  b.box([7, 3, 2.6], [x, 11.4, z], stone, 0.1);
-  b.shape(new THREE.ConeGeometry(1, 1, 4).rotateY(Math.PI / 4), [x, 13.6, z], [5.2, 1.6, 1.9], granite, 0.06);
-  b.box([1.8, 2, 0.3], [x, 11.4, f - 0.2], "#c4362f", 0.05);
-  b.box([0.6, 2, 0.32], [x, 11.4, f - 0.22], "#ffc400", 0);
-  b.shape(ball, [x, 12.7, f - 0.2], [0.55, 0.4, 0.3], "#ffc400", 0.04);
-  // Trofeos y esculturas sobre la cornisa
-  for (const dx of [-6.5, -3.5, 3.5, 6.5]) {
-    b.box([1, 0.6, 1], [x + dx, 10.2, z], granite, 0.04);
-    b.shape(ball, [x + dx, 11, z], [0.5, 0.7, 0.5], "#e2d6bd", 0.04);
-    b.shape(ball, [x + dx, 11.8, z], [0.3, 0.35, 0.3], "#e2d6bd", 0.03);
+  b.box([17.2, 0.5, D + 1.4], [x, 9.98, z], granite, 0.08); // cornisa
+  b.box([16.4, 0.7, D - 0.2], [x, 10.55, z], stone, 0.08); // pretil
+
+  // Ático central con inscripción y frontón con el escudo real y dos figuras
+  b.box([7.4, 2.6, D - 0.4], [x, 12.2, z], stone, 0.1);
+  b.box([7.8, 0.35, D], [x, 13.6, z], granite, 0.05);
+  b.shape(tri, [x, 13.78, z], [4.6, 1.3, D - 0.2], stone2, 0.06);
+  for (const sd of [-1, 1]) {
+    const f = z + sd * ((D - 0.4) / 2);
+    // Cartela con dos líneas de "letras" (sin texto real)
+    b.box([5.6, 1.3, 0.12], [x, 12.0, f + sd * 0.05], "#faf5e8", 0.03);
+    for (const y of [12.25, 11.8]) for (let k = -2.4; k <= 2.4; k += 0.3) b.box([0.16, 0.22, 0.04], [x + k, y, f + sd * 0.12], "#6d6455", 0);
+    // Escudo con corona, sostenido por dos figuras sentadas
+    const fz = z + sd * ((D - 0.2) / 2 + 0.25);
+    b.box([1.2, 1.3, 0.4], [x, 15.0, fz], "#f6efe0", 0.04);
+    b.shape(ball, [x, 14.4, fz], [0.6, 0.45, 0.2], "#f6efe0", 0.02);
+    b.box([0.04, 1.1, 0.05], [x, 15.0, fz + sd * 0.22], granite, 0);
+    b.box([1.0, 0.04, 0.05], [x, 15.05, fz + sd * 0.22], granite, 0);
+    b.box([1.0, 0.35, 0.36], [x, 15.85, fz], "#d6b75a", 0.03); // corona
+    for (const k of [-0.32, 0, 0.32]) b.shape(ball, [x + k, 16.1, fz], [0.11, 0.14, 0.11], "#d6b75a", 0);
+    for (const k of [-1, 1]) {
+      b.shape(ball, [x + k * 1.5, 14.75, fz], [0.42, 0.5, 0.36], "#ece2cc", 0.03);
+      b.shape(ball, [x + k * 1.55, 15.4, fz], [0.24, 0.26, 0.24], "#ece2cc", 0.02);
+    }
+  }
+  // Niños en las esquinas del ático
+  for (const k of [-1, 1]) {
+    b.box([0.9, 0.5, 0.9], [x + k * 3.4, 14.05, z], granite, 0.03);
+    b.shape(ball, [x + k * 3.4, 14.7, z], [0.36, 0.48, 0.36], "#ece2cc", 0.03);
+    b.shape(ball, [x + k * 3.4, 15.3, z], [0.22, 0.24, 0.22], "#ece2cc", 0.02);
+  }
+  // Trofeos militares sobre las calles laterales: peana, coraza, yelmo y banderas cruzadas
+  for (const ex of [-6.2, -4.3, 4.3, 6.2]) {
+    b.box([1.1, 0.7, 1.1], [x + ex, 11.25, z], granite, 0.04);
+    for (const r of [-0.5, 0.5]) b.shape(rotZ(r), [x + ex, 12.6, z], [0.07, 2.2, 0.07], "#8a7f6a", 0);
+    b.shape(ball, [x + ex, 12.2, z], [0.48, 0.62, 0.4], "#ece2cc", 0.03);
+    b.shape(ball, [x + ex, 13.0, z], [0.3, 0.3, 0.3], "#ece2cc", 0.03);
+    b.box([0.12, 0.35, 0.12], [x + ex, 13.4, z], "#ece2cc", 0);
   }
 }
+
+const rotZ = (a: number) => new THREE.BoxGeometry(1, 1, 1).rotateZ(a);
 
 // ---------- Torres de Serranos (Valencia) ----------
 export function torresSerranos(b: Builder, x: number, z: number) {

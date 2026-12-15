@@ -246,7 +246,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       const a = (i / 20) * Math.PI * 2;
       b.shape(leaf, [Math.cos(a) * (r - 1.3), 0.45, mid + Math.sin(a) * (r - 1.3)], [0.32, 0.3, 0.32], p.flowers[i % p.flowers.length], 0.03);
     }
-    if (t.monument?.kind === "alcala") puertaAlcala(scaled(b, 0, mid, 0.48, 0.5, 0.3), 0, mid);
+    if (t.monument?.kind === "alcala") puertaAlcala(scaled(b, 0, mid, 0.6, 0.6, 0.3), 0, mid);
   }
 
   // Plaza lateral con el monumento
