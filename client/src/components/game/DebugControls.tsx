@@ -1,4 +1,4 @@
-import { playerDodge } from "@/lib/stores/playerPositionRef";
+import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import React, { useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
@@ -48,6 +48,7 @@ export function DebugControls() {
     window.addEventListener("keydown", handleKeyDown);
     // Solo para pruebas automáticas: colocar al jugador en un punto de la calle
     (window as unknown as { __st?: unknown }).__st = useArcadeGame;
+    (window as unknown as { __pz?: () => number }).__pz = () => playerWorldPosition.z;
     (window as unknown as { __dodge?: (d: number) => void }).__dodge = (d) => {
       playerDodge.request = d;
     };

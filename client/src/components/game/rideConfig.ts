@@ -13,8 +13,9 @@ export const BIKE_LIMIT = 7.4; // hasta dónde puede ir la moto de lado
 export const RAIL_X = 9.4; // quitamiedos
 export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 
-export const RIDES: Record<number, { vehicle: Vehicle; seed: number }> = {
-  1: { vehicle: "moto", seed: 11 },
+// police: patrullas de policía al otro lado de cada río, disparando desde los coches
+export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean }> = {
+  1: { vehicle: "moto", seed: 11, police: true },
   2: { vehicle: "moto", seed: 23 },
   3: { vehicle: "moto", seed: 37 },
   4: { vehicle: "moto", seed: 41 },
@@ -93,3 +94,8 @@ export function buildCourse(seed: number): RideEvent[] {
   }
   return out;
 }
+
+// Puesto de policía al otro lado de un río: dos coches cruzados a los lados y cuatro
+// agentes (dos por coche). El centro queda libre para pasar.
+export const POLICE_AFTER_GAP = 13; // metros después de la orilla de llegada
+export const COP_SHOT_SPEED = 15;
