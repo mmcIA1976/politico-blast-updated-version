@@ -153,11 +153,10 @@ function band(c: AudioContext, buf: AudioBuffer, freq0: number, freq1: number, q
 // ---------- Sonidos grabados (Kenney Sci-Fi Sounds e Impact Sounds, CC0) ----------
 // Rutas escritas una a una para que el empaquetado en un solo HTML las incluya
 const SAMPLE_URLS: Record<string, string> = {
-  laserSmall_000: "/sounds/sfx/laserSmall_000.mp3",
-  laserSmall_003: "/sounds/sfx/laserSmall_003.mp3",
-  laserSmall_004: "/sounds/sfx/laserSmall_004.mp3",
-  laserLarge_000: "/sounds/sfx/laserLarge_000.mp3",
-  laserLarge_001: "/sounds/sfx/laserLarge_001.mp3",
+  impactPlate_light_001: "/sounds/sfx/impactPlate_light_001.mp3",
+  impactSoft_medium_003: "/sounds/sfx/impactSoft_medium_003.mp3",
+  laserRetro_001: "/sounds/sfx/laserRetro_001.mp3",
+  impactSoft_heavy_000: "/sounds/sfx/impactSoft_heavy_000.mp3",
   impactPunch_medium_000: "/sounds/sfx/impactPunch_medium_000.mp3",
   impactPunch_medium_001: "/sounds/sfx/impactPunch_medium_001.mp3",
   impactPunch_medium_002: "/sounds/sfx/impactPunch_medium_002.mp3",
@@ -234,28 +233,22 @@ function sample(names: string[], o: PlayOpts) {
   return true;
 }
 
-// Tu disparo: láser grabado, algo más grave y sin agudos chillones, con un golpe grave
-// sintetizado debajo para que tenga pegada
+// Sonidos elegidos por el autor en el selector (tal cual, sin filtros ni capas añadidas):
+//  - disparo normal: "Chapa ligera 2"   - disparo rápido: "Golpe blando 4"
+//  - disparo potente: "Láser retro 2"   - disparo enemigo: "Golpe blando fuerte 1"
 export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
-  const c = audio();
-  if (!c) return;
-  if (style === "power") {
-    sample(["laserLarge_000"], { vol: 0.6, rate: 0.85, lowpass: 4200, reverb: 0.5 });
-    thump(c, 95, 32, 0.2, 0.45);
-    return;
-  }
-  const ok = sample(["laserSmall_000", "laserSmall_003", "laserSmall_004"], { vol: style === "rapid" ? 0.62 : 0.75, rate: style === "rapid" ? 1.05 : 0.92, lowpass: 5000, reverb: 0.35 });
-  thump(c, 110, 40, 0.08, ok ? 0.26 : 0.34);
+  if (style === "power") sample(["laserRetro_001"], { vol: 0.6, jitter: 0 });
+  else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.7, jitter: 0 });
+  else sample(["impactPlate_light_001"], { vol: 0.6, jitter: 0 });
 }
 
-// Disparo enemigo: láser grande muy grave y filtrado, claramente distinto del tuyo
 let lastEnemy = -1;
 export function sfxEnemyShot() {
   const c = audio();
   if (!c) return;
   if (c.currentTime - lastEnemy < 0.08) return;
   lastEnemy = c.currentTime;
-  sample(["laserLarge_001"], { vol: 0.2, rate: 0.68, jitter: 0.07, lowpass: 2400, reverb: 0.45, maxDur: 0.45 });
+  sample(["impactSoft_heavy_000"], { vol: 0.5, jitter: 0 });
 }
 
 // Aciertas a un enemigo: puñetazo grabado con un toque metálico suave
