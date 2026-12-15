@@ -145,6 +145,8 @@ export function Traffic() {
     }
 
     // ---- Aparición: de frente casi siempre; a veces por detrás, con aviso ----
+    // Santiago (nivel 1): un 20 % más de tráfico y un 30 % más rápido
+    const fast = level === 1 ? 1.3 : 1;
     timer.current -= dt;
     const free = cars.current.findIndex((c) => !c.on);
     if (pending.current) {
@@ -152,10 +154,10 @@ export function Traffic() {
       if (pending.current.t <= 0) {
         const p = pending.current;
         pending.current = null;
-        if (free >= 0) spawn(free, { kind: p.kind === "carriage" ? "sedan" : p.kind, color: p.color, lane: p.lane, z: pz - 17, dir: 1, speed: p.kind === "moto" ? 14 : 12.5 });
+        if (free >= 0) spawn(free, { kind: p.kind === "carriage" ? "sedan" : p.kind, color: p.color, lane: p.lane, z: pz - 17, dir: 1, speed: (p.kind === "moto" ? 14 : 12.5) * fast });
       }
     } else if (timer.current <= 0 && free >= 0 && !nearEnd) {
-      timer.current = (level === 1 ? 6.5 : 5) + Math.random() * 3;
+      timer.current = level === 1 ? (6.5 + Math.random() * 3) / 1.2 : 5 + Math.random() * 3;
       // En Sevilla también pasan coches de caballos, despacio y por el carril de fuera
       const roll = Math.random();
       const pickModel = () => MODELS[Math.floor(Math.random() * MODELS.length)];
@@ -165,7 +167,7 @@ export function Traffic() {
         pending.current = { t: WARN_TIME, lane: SAME_WAY[Math.floor(Math.random() * 2)], kind, color };
       } else {
         const lane = ONCOMING[Math.floor(Math.random() * 2)];
-        spawn(free, { kind, color, lane: kind === "carriage" ? 8 : lane, z: pz + 46, dir: -1, speed: kind === "carriage" ? 4.2 : kind === "moto" ? 12 + Math.random() * 2 : 8 + Math.random() * 3 });
+        spawn(free, { kind, color, lane: kind === "carriage" ? 8 : lane, z: pz + 46, dir: -1, speed: (kind === "carriage" ? 4.2 : kind === "moto" ? 12 + Math.random() * 2 : 8 + Math.random() * 3) * fast });
       }
     }
 
