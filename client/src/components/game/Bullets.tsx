@@ -395,3 +395,55 @@ export function Bullets() {
     </group>
   );
 }
+
+// ---------- El mismo proyectil enemigo, para otras partes del juego (p. ej. la policía de la
+// minifase en moto). Se coloca a mano cada fotograma con place(). ----------
+export type OrbHandle = { place: (x: number, y: number, z: number, dx: number, dz: number, speed: number, travelled: number, distToPlayer: number, t: number) => void; hide: () => void };
+export const EnemyOrb = React.forwardRef<OrbHandle>(function EnemyOrb(_, ref) {
+  const root = useRef<THREE.Group>(null);
+  const glow = useRef<THREE.Mesh>(null);
+  const ghosts = useRef<(THREE.Mesh | null)[]>([]);
+  const m = getEnemyMats();
+  const mats = useMemo(() => ({ sheath: (m.sheath as THREE.MeshBasicMaterial).clone(), glow: (m.glow as THREE.MeshBasicMaterial).clone(), ghosts: ghostMats.orb.map((g) => g.clone()) }), [m]);
+  React.useImperativeHandle(ref, () => ({
+    place(x, y, z, dx, dz, speed, travelled, dist, t) {
+      const g = root.current;
+      if (!g) return;
+      g.visible = true;
+      g.position.set(x, y, z);
+      g.rotation.y = Math.atan2(dx, dz);
+      GHOSTS.forEach((lag, i) => {
+        const gm = ghosts.current[i];
+        if (!gm) return;
+        const d = speed * lag;
+        gm.visible = d < travelled;
+        gm.position.set(x - dx * d, y, z - dz * d);
+        gm.scale.setScalar(1.4 * (0.9 * (1 - i / GHOSTS.length) + 0.2));
+      });
+      const danger = THREE.MathUtils.clamp(1 - (dist - 2.5) / 6, 0, 1);
+      mats.sheath.color.copy(MAGENTA).lerp(RED, danger);
+      mats.glow.color.copy(GLOW).lerp(RED_GLOW, danger);
+      for (const gm of mats.ghosts) gm.color.copy(MAGENTA).lerp(RED, danger);
+      if (glow.current) glow.current.scale.setScalar(1.3 + danger * 0.35 + Math.sin(t * (22 + danger * 18)) * 0.12);
+    },
+    hide() {
+      if (root.current) root.current.visible = false;
+      ghosts.current.forEach((gm) => gm && (gm.visible = false));
+    },
+  }), [mats]);
+  return (
+    <>
+      {GHOSTS.map((_, i) => (
+        <mesh key={i} ref={(el) => (ghosts.current[i] = el)} geometry={glowGeo} material={mats.ghosts[i]} visible={false} renderOrder={4} />
+      ))}
+      <group ref={root} visible={false}>
+        <group scale={1.6}>
+          <mesh ref={glow} geometry={glowGeo} material={mats.glow} scale={1.3} renderOrder={6} />
+          <mesh geometry={ballGeo} material={ballInk} scale={1.22} />
+          <mesh geometry={ballGeo} material={mats.sheath} renderOrder={8} />
+          <mesh geometry={ballGeo} material={orbCore} scale={0.55} renderOrder={9} />
+        </group>
+      </group>
+    </>
+  );
+});

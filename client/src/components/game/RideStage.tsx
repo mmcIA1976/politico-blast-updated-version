@@ -21,6 +21,7 @@ import {
 } from "./rideConfig";
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
 import { sfxEnemyShot } from "@/lib/retroSfx";
+import { EnemyOrb, type OrbHandle } from "./Bullets";
 
 // Estado compartido con el marcador de la minifase (lo lee RideHUD)
 export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0 };
@@ -296,7 +297,7 @@ type Shot = { on: boolean; x: number; y: number; z: number; dx: number; dz: numb
 type Blast = { on: boolean; x: number; y: number; z: number; p: number; scale: number };
 type CopState = { x: number; z: number; ramp: number; idx: number; alive: boolean; next: number; aim: number; shots: number; flashT: number; dieT: number; refs: { current: CopRefs } };
 type PoliceCarState = { x: number; z: number; rot: number };
-type CopShot = { on: boolean; x: number; z: number; dx: number; dz: number; life: number; rel: number };
+type CopShot = { on: boolean; x: number; z: number; dx: number; dz: number; life: number; rel: number; ox: number; oz: number };
 const MAX_COP_SHOTS = 14;
 const COP_MAX_SHOTS = 2; // disparos de cada agente por puesto
 const COP_INTERVAL = 2.2; // segundos entre disparos de un mismo agente
@@ -339,7 +340,7 @@ function makeRun(course: RideEvent[], police = false) {
     x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0,
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars,
-    copShots: Array.from({ length: MAX_COP_SHOTS }, (): CopShot => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, life: 0, rel: 99 })),
+    copShots: Array.from({ length: MAX_COP_SHOTS }, (): CopShot => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, life: 0, rel: 99, ox: 0, oz: 0 })),
     molos: Array.from({ length: MAX_MOLOTOVS }, (): Molo => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, T: 1 })),
     puddles: Array.from({ length: MAX_PUDDLES }, (): Puddle => ({ on: false, x: 0, z: 0, life: 0 })),
     shots: Array.from({ length: MAX_BULLETS }, (): Shot => ({ on: false, x: 0, y: 0, z: 0, dx: 0, dz: 1, life: 0 })),
@@ -348,9 +349,6 @@ function makeRun(course: RideEvent[], police = false) {
 }
 
 const shotCore = new THREE.MeshBasicMaterial({ color: "#fff3b0", toneMapped: false });
-// Balas de la policía: rojas, gordas y brillantes para verlas venir
-const copShotCore = new THREE.MeshBasicMaterial({ color: "#ffffff", toneMapped: false });
-const copShotGlow = new THREE.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false });
 const shotGlow = new THREE.MeshBasicMaterial({ color: "#ffb21e", toneMapped: false, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
 
 // ---------- La minifase ----------
@@ -371,7 +369,7 @@ export function RideStage() {
   const wheels = useRef<THREE.Group[]>([]);
   const shadow = useRef<THREE.Mesh>(null);
   const shotRefs = useRef<(THREE.Group | null)[]>([]);
-  const copShotRefs = useRef<(THREE.Group | null)[]>([]);
+  const copShotRefs = useRef<(OrbHandle | null)[]>([]);
   const moloRefs = useRef<(THREE.Group | null)[]>([]);
   const markRefs = useRef<(THREE.Group | null)[]>([]);
   const puddleRefs = useRef<(THREE.Group | null)[]>([]);
@@ -588,7 +586,7 @@ export function RideStage() {
                 const T = (oz - r.z) / (COP_SHOT_SPEED * (-dz / m) + r.speed);
                 zm = r.z + r.speed * T;
               }
-              Object.assign(s, { on: true, x: ox, z: oz, dx: dx / m, dz: dz / m, life: 5, rel: oz - r.z });
+              Object.assign(s, { on: true, x: ox, z: oz, dx: dx / m, dz: dz / m, life: 5, rel: oz - r.z, ox, oz });
               sfxEnemyShot();
               vfx("muzzle", ox, 1.25, oz, dx / m, dz / m, 0.7);
             }
@@ -764,14 +762,12 @@ export function RideStage() {
       if (cr.arm) cr.arm.rotation.x += (target - cr.arm.rotation.x) * Math.min(1, dt * 14);
       if (cr.flash) cr.flash.visible = c.flashT > 0;
     }
+    // Las balas de la policía son el mismo proyectil que el de los enemigos de la calle
     r.copShots.forEach((s, i) => {
-      const g = copShotRefs.current[i];
-      if (!g) return;
-      g.visible = s.on;
-      if (s.on) {
-        g.position.set(s.x, 1.15, s.z);
-        g.rotation.y = Math.atan2(s.dx, s.dz);
-      }
+      const o = copShotRefs.current[i];
+      if (!o) return;
+      if (!s.on) o.hide();
+      else o.place(s.x, 1.15, s.z, s.dx, s.dz, COP_SHOT_SPEED, Math.hypot(s.x - s.ox, s.z - s.oz), Math.hypot(s.x - r.x, s.z - r.z), t);
     });
 
     // Llegada desde la transición: se quita el desenfoque y el ángulo vuelve a su sitio
@@ -856,10 +852,7 @@ export function RideStage() {
         </group>
       ))}
       {run.copShots.map((_, i) => (
-        <group key={`cs${i}`} ref={(el) => (copShotRefs.current[i] = el)} visible={false}>
-          <mesh geometry={RG.ball} material={copShotGlow} scale={[0.42, 0.42, 1.1]} />
-          <mesh geometry={RG.ball} material={copShotCore} scale={[0.16, 0.16, 0.42]} />
-        </group>
+        <EnemyOrb key={`cs${i}`} ref={(el) => (copShotRefs.current[i] = el)} />
       ))}
       {run.molos.map((_, i) => (
         <group key={i}>
