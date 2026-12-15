@@ -5,7 +5,7 @@ import { Billboard } from "@react-three/drei";
 import { Gabarra, Trainera } from "./Boats";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
-import { G, JACKETS, Part, SKINS, m } from "./CityLife";
+import { G, HAIR, JACKETS, Part, PersonFigure, SKINS, TROUSERS, m, newRig, poseRig, type Kind as PKind, type Person, type Rig } from "./CityLife";
 import { cityTheme, lakeZone, type CityTheme } from "./cityThemes";
 
 // Vida y ambiente en los parques: paseantes, corredores, ciclistas y perros; puestos de
@@ -21,74 +21,53 @@ const P = {
   wing: new THREE.CircleGeometry(0.14, 8),
 };
 
-type Kind = "walker" | "jogger" | "cyclist" | "dog";
-type Agent = { kind: Kind; x: number; z: number; dir: 1 | -1; speed: number; color: string; skin: string; phase: number; umbrella?: string };
-const UMB = new THREE.SphereGeometry(0.75, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2.4);
 
-function Legs({ refs, i, color, y = 0.62 }: { refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number; color: string; y?: number }) {
+// Bicicleta de paseo: ruedas con radios, cuadro, sillín y manillar
+function Bike({ color, wheels }: { color: string; wheels: (el: THREE.Group | null, k: number) => void }) {
   return (
-    <>
-      {[-0.11, 0.11].map((x, k) => (
-        <group key={k} position={[x, y, 0]} ref={(el) => ((refs.current[i] ??= [])[k + 1] = el)}>
-          <Part geo={G.leg} color={color} at={[0, 0, 0]} />
+    <group>
+      {[-0.55, 0.55].map((z, k) => (
+        <group key={z} position={[0, 0.36, z]}>
+          <group ref={(el) => wheels(el, k)}>
+            <group rotation={[0, Math.PI / 2, 0]}>
+              <Part geo={P.wheel} color="#1d1b22" at={[0, 0, 0]} line={1.1} />
+              <Part geo={P.bar} color="#9a9aa6" at={[0, 0, 0]} scale={[0.4, 0.62, 0.4]} line={0} />
+              <Part geo={P.bar} color="#9a9aa6" at={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} scale={[0.4, 0.62, 0.4]} line={0} />
+            </group>
+          </group>
         </group>
       ))}
-    </>
+      <Part geo={P.bar} color={color} at={[0, 0.6, 0]} rot={[Math.PI / 2, 0, 0]} scale={[1, 1.05, 1]} line={1.3} />
+      <Part geo={P.bar} color={color} at={[0, 0.5, -0.32]} rot={[0.5, 0, 0]} scale={[1, 0.5, 1]} line={1.3} />
+      <Part geo={P.bar} color="#3a3a48" at={[0, 0.82, 0.5]} rot={[-0.25, 0, 0]} scale={[1, 0.62, 1]} line={1.3} />
+      <Part geo={P.bar} color="#3a3a48" at={[0, 1.12, 0.56]} rot={[0, 0, Math.PI / 2]} scale={[1, 0.6, 1]} line={1.3} />
+      <Part geo={P.box} color="#1d1b22" at={[0, 0.88, -0.24]} scale={[0.18, 0.06, 0.32]} line={1.1} />
+    </group>
   );
 }
 
-function Figure({ a, refs, i }: { a: Agent; refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number }) {
-  if (a.kind === "cyclist") {
-    return (
-      <group>
-        {[-0.55, 0.55].map((z) => (
-          <group key={z} position={[0, 0.36, z]} rotation={[0, Math.PI / 2, 0]}>
-            <Part geo={P.wheel} color="#1d1b22" at={[0, 0, 0]} line={1.1} />
-          </group>
-        ))}
-        <Part geo={P.bar} color={a.color} at={[0, 0.62, 0]} rot={[Math.PI / 2, 0, 0]} scale={[1, 1.1, 1]} line={1.3} />
-        <Part geo={P.bar} color="#3a3a48" at={[0, 0.85, 0.5]} scale={[1, 0.6, 1]} line={1.3} />
-        <Part geo={P.bar} color="#3a3a48" at={[0, 1.15, 0.5]} rot={[0, 0, Math.PI / 2]} scale={[1, 0.6, 1]} line={1.3} />
-        <Part geo={G.body} color={a.color} at={[0, 1.25, -0.05]} rot={[0.5, 0, 0]} scale={0.9} />
-        <Part geo={G.head} color={a.skin} at={[0, 1.75, 0.2]} />
-        <Part geo={G.head} color="#ffd400" at={[0, 1.83, 0.18]} scale={[1.08, 0.6, 1.15]} />
-      </group>
-    );
-  }
-  if (a.kind === "dog") {
-    return (
-      <group>
-        <Part geo={P.ball} color={a.color} at={[0, 0.45, 0]} scale={[0.22, 0.2, 0.42]} />
-        <Part geo={P.ball} color={a.color} at={[0, 0.65, 0.42]} scale={[0.17, 0.16, 0.2]} />
-        <Part geo={P.ball} color="#1d1b22" at={[0, 0.66, 0.6]} scale={0.05} line={0} />
-        <Part geo={P.ball} color={a.color} at={[0.1, 0.78, 0.38]} scale={[0.05, 0.1, 0.05]} />
-        <Part geo={P.ball} color={a.color} at={[-0.1, 0.78, 0.38]} scale={[0.05, 0.1, 0.05]} />
-        <group ref={(el) => ((refs.current[i] ??= [])[3] = el)} position={[0, 0.55, -0.42]}>
-          <Part geo={P.bar} color={a.color} at={[0, 0.12, -0.05]} rot={[-0.6, 0, 0]} scale={[1.2, 0.3, 1.2]} />
-        </group>
-        {[-0.28, 0.28].map((z, k) => (
-          <group key={z} position={[0, 0.3, z]} ref={(el) => ((refs.current[i] ??= [])[k + 1] = el)}>
-            <Part geo={P.bar} color={a.color} at={[0.1, -0.12, 0]} scale={[1.3, 0.28, 1.3]} />
-            <Part geo={P.bar} color={a.color} at={[-0.1, -0.12, 0]} scale={[1.3, 0.28, 1.3]} />
-          </group>
-        ))}
-      </group>
-    );
-  }
-  const jog = a.kind === "jogger";
+// Perro con patas, cola y cabeza que baja a olisquear
+function Dog({ color, refs, i }: { color: string; refs: React.MutableRefObject<(THREE.Group | null)[][]>; i: number }) {
   return (
     <group>
-      <Legs refs={refs} i={i} color={jog ? a.skin : "#3a3a48"} />
-      {jog && [-0.11, 0.11].map((x) => <Part key={x} geo={P.box} color="#1d1b22" at={[x, 0.55, 0]} scale={[0.2, 0.22, 0.2]} line={0} />)}
-      <Part geo={G.body} color={a.color} at={[0, 1.0, 0]} rot={[jog ? 0.2 : 0, 0, 0]} />
-      <Part geo={G.head} color={a.skin} at={[0, 1.55, jog ? 0.08 : 0.02]} />
-      <Part geo={G.head} color={jog ? "#ffffff" : ["#3a2e28", "#8a6a3a", "#c9c2b0"][Math.floor(a.phase) % 3]} at={[0, 1.62, jog ? 0.06 : -0.02]} scale={[1.02, 0.65, 1.02]} />
-      {a.umbrella && !jog && (
-        <group position={[0.15, 0, 0.05]}>
-          <Part geo={P.bar} color="#2a2a30" at={[0, 1.55, 0]} scale={[1, 1.3, 1]} line={0} />
-          <Part geo={UMB} color={a.umbrella} at={[0, 2.05, 0]} line={1.06} />
+      <Part geo={P.ball} color={color} at={[0, 0.45, 0]} scale={[0.2, 0.19, 0.4]} />
+      <group ref={(el) => ((refs.current[i] ??= [])[4] = el)} position={[0, 0.55, 0.32]}>
+        <Part geo={P.ball} color={color} at={[0, 0.1, 0.1]} scale={[0.16, 0.15, 0.19]} />
+        <Part geo={P.ball} color={color} at={[0, 0.06, 0.27]} scale={[0.08, 0.07, 0.1]} />
+        <Part geo={P.ball} color="#1d1b22" at={[0, 0.08, 0.36]} scale={0.04} line={0} />
+        <Part geo={P.ball} color={color} at={[0.1, 0.22, 0.05]} scale={[0.05, 0.1, 0.05]} />
+        <Part geo={P.ball} color={color} at={[-0.1, 0.22, 0.05]} scale={[0.05, 0.1, 0.05]} />
+        <Part geo={P.box} color="#c4362f" at={[0, -0.02, 0.02]} scale={[0.22, 0.05, 0.2]} line={0} />
+      </group>
+      <group ref={(el) => ((refs.current[i] ??= [])[3] = el)} position={[0, 0.55, -0.38]}>
+        <Part geo={P.bar} color={color} at={[0, 0.12, -0.05]} rot={[-0.6, 0, 0]} scale={[1.1, 0.3, 1.1]} />
+      </group>
+      {[-0.26, 0.26].map((z, k) => (
+        <group key={z} position={[0, 0.32, z]} ref={(el) => ((refs.current[i] ??= [])[k + 1] = el)}>
+          <Part geo={P.bar} color={color} at={[0.1, -0.13, 0]} scale={[1.2, 0.3, 1.2]} />
+          <Part geo={P.bar} color={color} at={[-0.1, -0.13, 0]} scale={[1.2, 0.3, 1.2]} />
         </group>
-      )}
+      ))}
     </group>
   );
 }
@@ -238,25 +217,40 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const life = !!theme.park?.life;
   const lake = lakeZone(level);
 
-  const agents = useMemo<Agent[]>(() => {
+  // Paseantes articulados (como los de Santiago): gente que pasea y se para a mirar el móvil,
+  // corredores, ciclistas y quien saca al perro. Todos echan a correr si hay tiros cerca.
+  const agents = useMemo<(Person & { dog?: string })[]>(() => {
     if (!life) return [];
-    const kinds: Kind[] = ["walker", "jogger", "walker", "cyclist", "walker", "dog", "jogger", "walker", "cyclist", "walker"];
+    const kinds: PKind[] = ["local", "jogger", "dogwalker", "cyclist", "local", "local", "jogger", "dogwalker", "cyclist", "local", "local", "jogger"];
     return kinds.map((kind, i) => {
       const side = i % 2 ? 1 : -1;
-      const x = kind === "cyclist" ? side * 10.2 : kind === "jogger" ? side * 11 : side * (11.8 + (i % 2) * 0.4);
+      const baseX = kind === "cyclist" ? side * 9.6 : kind === "jogger" ? side * 10.8 : side * (11.6 + (i % 3) * 0.3);
+      const wet = !!theme.txirimiri && kind === "local";
       return {
-        kind,
-        x,
-        z: i * 7,
+        kind: wet ? "umbrella" : kind,
+        x: baseX,
+        baseX,
+        z: i * 5.8,
         dir: (i % 3 === 0 ? -1 : 1) as 1 | -1,
-        speed: kind === "cyclist" ? 5.5 : kind === "jogger" ? 3.2 : kind === "dog" ? 1.3 : 1.1 + (i % 3) * 0.2,
-        color: kind === "dog" ? ["#c9a25b", "#3a2e28", "#f2efe0"][i % 3] : JACKETS[(i * 3) % JACKETS.length],
+        speed: kind === "cyclist" ? 5.5 : kind === "jogger" ? 3.4 : 1.05 + (i % 3) * 0.18,
+        jacket: kind === "jogger" ? ["#ff4d6d", "#4fc3f7", "#ffd34d", "#7ed957"][i % 4] : JACKETS[(i * 3) % JACKETS.length],
         skin: SKINS[i % SKINS.length],
+        trousers: kind === "jogger" ? "#26262e" : TROUSERS[i % TROUSERS.length],
+        hat: kind === "jogger" ? i % 2 === 0 : kind === "cyclist",
+        hair: HAIR[i % HAIR.length],
+        umbrella: kind === "cyclist" ? "#ffd400" : ["#2d5c9e", "#e8392f", "#1e1b22", "#3cb371", "#ffffff"][i % 5],
         phase: i * 1.7,
-        umbrella: theme.txirimiri ? ["#2d5c9e", "#e8392f", "#1e1b22", "#3cb371", "#ffd34d"][i % 5] : undefined,
+        state: "walk" as const,
+        t: 4 + (i % 5) * 1.7,
+        cheered: false,
+        blend: 1,
+        dog: kind === "dogwalker" ? ["#c9a25b", "#3a2e28", "#f2efe0"][i % 3] : undefined,
       };
     });
-  }, [life]);
+  }, [life]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rigs = useMemo<Rig[]>(() => agents.map(() => newRig()), [agents]);
+  const turn = useRef<(THREE.Group | null)[]>([]);
+  const wheelRefs = useRef<(THREE.Group | null)[][]>([]);
   const holders = useRef<(THREE.Group | null)[]>([]);
   const parts = useRef<(THREE.Group | null)[][]>([]);
 
@@ -267,9 +261,19 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const stallRefs = useRef<(THREE.Group | null)[]>([]);
 
   // Barcas de remo en el estanque
-  const boats = useMemo(() => (lake ? [0, 1, 2].map((i) => ({ r: 3 + i * 2.2, speed: 0.25 + i * 0.08, phase: i * 2.1, color: ["#e8392f", "#2d5c9e", "#3cb371"][i] })) : []), [lake]);
+  const boats = useMemo(() => (lake ? [0, 1, 2].map((i) => ({ r: 0, speed: 0.11, phase: i * 2.1, color: ["#e8392f", "#2d5c9e", "#3cb371"][i] })) : []), [lake]);
   const boatRefs = useRef<(THREE.Group | null)[]>([]);
-  const oarRefs = useRef<(THREE.Group | null)[]>([]);
+  const oarRefs = useRef<(THREE.Group | null)[][]>([]);
+  const rowers = useMemo<Person[]>(
+    () =>
+      boats.map((b, i) => ({
+        kind: "rower", x: 0, z: 0, baseX: 0, dir: 1, speed: 1, jacket: JACKETS[(i + 2) % JACKETS.length], skin: SKINS[(i + 1) % SKINS.length],
+        trousers: TROUSERS[(i + 2) % TROUSERS.length], hat: false, hair: HAIR[(i + 1) % HAIR.length], umbrella: "#fff", phase: b.phase,
+        state: "walk", t: 0, cheered: false, blend: 1,
+      })),
+    [boats],
+  );
+  const rowerRigs = useMemo(() => rowers.map(() => newRig()), [rowers]);
 
   // Hojas que caen y mariposas
   // (en Fallas, confeti de colores por todo el paseo en vez de hojas)
@@ -314,16 +318,60 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
     const pz = playerWorldPosition.z;
     const wrap = (z: number, span = 70) => (z < pz - 16 ? z + span : z > pz + 54 ? z - span : z);
 
+    const game = useArcadeGame.getState();
+    const threat = (x: number, z: number) => {
+      for (const b of game.bullets) if (Math.abs(b.position.x - x) < 6 && Math.abs(b.position.z - z) < 6) return b.position.z;
+      for (const g of game.grenades) if (g.exploding && Math.hypot(g.position.x - x, g.position.z - z) < 10) return g.position.z;
+      return null;
+    };
     agents.forEach((a, i) => {
-      a.z = wrap(a.z + a.dir * a.speed * dt);
+      a.t -= dt;
+      const ride = a.kind === "cyclist";
+      if (!ride && a.state !== "flee") {
+        const tz = threat(a.x, a.z);
+        if (tz !== null) {
+          a.state = "flee";
+          a.t = 2.8;
+          a.dir = a.z >= tz ? 1 : -1;
+        }
+      }
+      if (a.state === "walk") {
+        a.z += a.dir * a.speed * dt;
+        if (!ride && a.kind !== "jogger" && a.t <= 0) {
+          a.state = "pause";
+          a.t = 1.8 + Math.random() * 2.6;
+        }
+      } else if (a.state === "flee") {
+        a.z += a.dir * 4.8 * dt;
+        if (a.t <= 0) {
+          a.state = "walk";
+          a.t = 6 + Math.random() * 6;
+        }
+      } else if (a.t <= 0) {
+        a.state = "walk";
+        a.t = 5 + Math.random() * 8;
+      }
+      const target = a.state === "pause" ? 0 : 1;
+      a.blend += (target - a.blend) * Math.min(1, dt * 6);
+      a.z = wrap(a.z);
       const g = holders.current[i];
       if (g) g.position.set(a.x, 0, a.z);
+      const tg = turn.current[i];
+      if (tg) tg.rotation.y = a.dir > 0 ? 0 : Math.PI;
+      poseRig(rigs[i], a, t);
       const p = parts.current[i];
-      if (!p) return;
-      const sw = Math.sin(t * a.speed * (a.kind === "dog" ? 9 : 5) + a.phase) * (a.kind === "jogger" ? 0.8 : 0.5);
-      if (p[1]) p[1].rotation.x = sw;
-      if (p[2]) p[2].rotation.x = -sw;
-      if (p[3]) p[3].rotation.y = Math.sin(t * 14) * 0.6; // cola del perro
+      if (p) {
+        // Perro: patas al paso del dueño; quieto, olisquea y menea la cola
+        const moving = a.state !== "pause";
+        const sw = moving ? Math.sin(t * (a.state === "flee" ? 16 : 9) + a.phase) * 0.6 : 0;
+        if (p[1]) p[1].rotation.x = sw;
+        if (p[2]) p[2].rotation.x = -sw;
+        if (p[3]) p[3].rotation.y = Math.sin(t * (moving ? 10 : 16)) * 0.6;
+        if (p[4]) p[4].rotation.x = moving ? 0 : 0.35 + Math.sin(t * 5) * 0.1;
+      }
+      // Ruedas de la bici
+      const w = wheelRefs.current[i];
+      if (w) for (const k of w) if (k) k.rotation.x -= dt * a.speed * 3;
     });
 
     stallState.current.forEach((s, i) => {
@@ -338,12 +386,23 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         const a = t * b.speed + b.phase;
         const g = boatRefs.current[i];
         if (g) {
-          g.position.set(lake.side * (25 + Math.cos(a) * b.r * 0.8), 0.05, lake.z + Math.sin(a) * b.r * 1.4);
-          g.rotation.y = -a + (lake.side > 0 ? Math.PI : 0);
+          // Vuelta al estanque por fuera del monumento, siempre de proa
+          const rx = 9.8;
+          const rz = 12.6;
+          g.position.set(lake.side * 25 + Math.cos(a) * rx, 0.05, lake.z + Math.sin(a) * rz);
+          g.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz);
           g.rotation.z = Math.sin(t * 2 + i) * 0.04;
         }
-        const o = oarRefs.current[i];
-        if (o) o.rotation.x = Math.sin(t * 3 + i) * 0.6;
+        poseRig(rowerRigs[i], rowers[i], t);
+        // Remos al compás del remero: hunden la pala al tirar y la sacan al recuperar
+        const ph = t * 2.3 + b.phase;
+        const pull = (Math.sin(ph) + 1) / 2;
+        (oarRefs.current[i] || []).forEach((o, k) => {
+          if (!o) return;
+          const sd = k ? 1 : -1;
+          o.rotation.y = sd * (pull - 0.5) * 1.0;
+          o.rotation.z = sd * (Math.cos(ph) > 0 ? -0.05 : 0.22);
+        });
       });
     }
 
@@ -385,8 +444,22 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
     <>
       {agents.map((a, i) => (
         <group key={i} ref={(el) => (holders.current[i] = el)}>
-          <group rotation={[0, a.dir > 0 ? 0 : Math.PI, 0]}>
-            <Figure a={a} refs={parts} i={i} />
+          <group ref={(el) => (turn.current[i] = el)}>
+            {a.kind === "cyclist" ? (
+              <>
+                <Bike color={a.jacket} wheels={(el, k) => ((wheelRefs.current[i] ??= [])[k] = el)} />
+                <group position={[0, 0.02, -0.22]}>
+                  <PersonFigure p={a} rig={rigs[i]} />
+                </group>
+              </>
+            ) : (
+              <PersonFigure p={a} rig={rigs[i]} />
+            )}
+            {a.dog && (
+              <group position={[0.55, 0, 1.25]}>
+                <Dog color={a.dog} refs={parts} i={i} />
+              </group>
+            )}
           </group>
         </group>
       ))}
@@ -399,11 +472,16 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         <group key={i} ref={(el) => (boatRefs.current[i] = el)}>
           <Part geo={P.hull} color={b.color} at={[0, 0.35, 0]} rot={[Math.PI, 0, 0]} scale={[0.75, 0.4, 1.6]} line={1.08} />
           <Part geo={P.box} color="#f2efe0" at={[0, 0.36, 0]} scale={[1.2, 0.06, 2.6]} line={0} />
-          <Part geo={G.body} color={JACKETS[(i + 2) % JACKETS.length]} at={[0, 0.75, 0]} scale={0.8} />
-          <Part geo={G.head} color={SKINS[i]} at={[0, 1.2, 0]} scale={0.9} />
-          <group ref={(el) => (oarRefs.current[i] = el)} position={[0, 0.6, 0]}>
-            <Part geo={P.bar} color="#8f6538" at={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} scale={[1, 2.6, 1]} line={1.2} />
+          <Part geo={P.box} color="#8f6538" at={[0, 0.42, 0.25]} scale={[1.25, 0.08, 0.4]} line={1.1} />
+          <group position={[0, -0.5, 0.25]} rotation={[0, Math.PI, 0]}>
+            <PersonFigure p={rowers[i]} rig={rowerRigs[i]} />
           </group>
+          {[-1, 1].map((sd, k) => (
+            <group key={k} ref={(el) => ((oarRefs.current[i] ??= [])[k] = el)} position={[sd * 0.72, 0.55, -0.1]}>
+              <Part geo={P.bar} color="#8f6538" at={[sd * 0.9, -0.12, 0]} rot={[0, 0, Math.PI / 2 + sd * 0.2]} scale={[0.9, 2.1, 0.9]} line={1.2} />
+              <Part geo={P.box} color="#8f6538" at={[sd * 1.85, -0.32, 0]} scale={[0.5, 0.04, 0.22]} line={1.1} />
+            </group>
+          ))}
         </group>
       ))}
       {leaves.map((l, i) => (

@@ -45,12 +45,12 @@ type Walker = { x: number; z: number; dir: 1 | -1; speed: number; jacket: string
 // ---------- Peatones de Santiago articulados ----------
 // Cuerpo de proporciones adultas con caderas, rodillas, hombros, codos y cabeza, para que
 // anden con zancada de verdad, se paren, celebren o salgan corriendo.
-type Kind = "pilgrim" | "umbrella" | "local";
-type Person = {
+export type Kind = "pilgrim" | "umbrella" | "local" | "jogger" | "dogwalker" | "cyclist" | "rower";
+export type Person = {
   x: number; z: number; baseX: number; dir: 1 | -1; speed: number; jacket: string; skin: string; trousers: string; hat: boolean; hair: string;
   kind: Kind; umbrella: string; phase: number; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
 };
-type Rig = {
+export type Rig = {
   root: THREE.Group | null; hips: THREE.Group | null; torso: THREE.Group | null; head: THREE.Group | null;
   thighL: THREE.Group | null; thighR: THREE.Group | null; shinL: THREE.Group | null; shinR: THREE.Group | null;
   armL: THREE.Group | null; armR: THREE.Group | null; foreL: THREE.Group | null; foreR: THREE.Group | null; prop: THREE.Group | null; phone: THREE.Group | null;
@@ -70,11 +70,12 @@ const PG = {
   pole: new THREE.CylinderGeometry(0.012, 0.012, 0.95, 6),
   canopy: new THREE.ConeGeometry(0.62, 0.26, 12, 1, true),
 };
-const TROUSERS = ["#3a3a48", "#2d3e5c", "#5a4a3a", "#2b2b2b", "#4c5a48"];
-const HAIR = ["#2b1d14", "#5a3a22", "#8a8a8a", "#1a1a1a", "#b9863f"];
+export const newRig = (): Rig => ({ root: null, hips: null, torso: null, head: null, thighL: null, thighR: null, shinL: null, shinR: null, armL: null, armR: null, foreL: null, foreR: null, prop: null, phone: null });
+export const TROUSERS = ["#3a3a48", "#2d3e5c", "#5a4a3a", "#2b2b2b", "#4c5a48"];
+export const HAIR = ["#2b1d14", "#5a3a22", "#8a8a8a", "#1a1a1a", "#b9863f"];
 const UMBRELLAS = ["#2d5c9e", "#c4362f", "#2f7a55", "#3a3a48", "#ffd34d"];
 
-function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
+export function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
   const set = <K extends keyof Rig>(k: K) => (el: THREE.Group | null) => {
     rig[k] = el;
   };
@@ -82,8 +83,8 @@ function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
     <group ref={set(side < 0 ? "thighL" : "thighR")} position={[side * 0.1, 0, 0]}>
       <Part geo={PG.thigh} color={p.trousers} at={[0, 0, 0]} line={1.12} />
       <group ref={set(side < 0 ? "shinL" : "shinR")} position={[0, -0.44, 0]}>
-        <Part geo={PG.shin} color={p.trousers} at={[0, 0, 0]} line={1.12} />
-        <Part geo={PG.shoe} color="#231b17" at={[0, -0.44, 0.05]} line={1.1} />
+        <Part geo={PG.shin} color={p.kind === "jogger" ? p.skin : p.trousers} at={[0, 0, 0]} line={1.12} />
+        <Part geo={PG.shoe} color={p.kind === "jogger" || p.kind === "cyclist" ? "#f2f2f2" : "#231b17"} at={[0, -0.44, 0.05]} line={1.1} />
       </group>
     </group>
   );
@@ -102,6 +103,7 @@ function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
                 <Part geo={G.gourd} color="#e2b56a" at={[0.06, 0.62, 0]} />
               </>
             )}
+            {p.kind === "dogwalker" && <Part geo={PG.pole} color="#c4362f" at={[0.14, -0.12, 0.5]} rot={[1.25, 0, -0.35]} scale={[1.2, 1.15, 1.2]} line={1.4} />}
             {p.kind === "umbrella" && (
               <>
                 <Part geo={PG.pole} color="#2a2a33" at={[0, 0.47, -0.12]} line={1.6} />
@@ -136,7 +138,12 @@ function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
           <Part geo={PG.neck} color={p.skin} at={[0, 0.6, 0]} line={0} />
           <group ref={set("head")} position={[0, 0.66, 0.01]}>
             <Part geo={PG.head} color={p.skin} at={[0, 0.13, 0]} line={1.1} />
-            {p.hat ? (
+            {p.hat && p.kind !== "pilgrim" ? (
+              <>
+                <Part geo={PG.hair} color={p.umbrella} at={[0, 0.17, -0.01]} line={1.06} />
+                <Part geo={PG.shoe} color={p.umbrella} at={[0, 0.2, 0.16]} scale={[1.6, 0.4, 0.9]} line={1.08} />
+              </>
+            ) : p.hat ? (
               <>
                 <Part geo={G.brim} color="#c9a25b" at={[0, 0.27, 0]} scale={[0.85, 1, 0.85]} line={1.08} />
                 <Part geo={G.crown} color="#c9a25b" at={[0, 0.34, 0]} scale={0.85} />
@@ -152,11 +159,12 @@ function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
 }
 
 // Coloca el cuerpo según el estado: andar, quieto, celebrar o correr
-function poseRig(r: Rig, p: Person, t: number) {
+export function poseRig(r: Rig, p: Person, t: number) {
   if (!r.root || !r.hips || !r.torso || !r.head) return;
-  const run = p.state === "flee";
+  if (p.kind === "cyclist" || p.kind === "rower") return poseSeated(r, p, t);
+  const run = p.state === "flee" || (p.kind === "jogger" && p.state === "walk");
   const moving = p.state === "walk" || run;
-  const freq = run ? 11 : p.speed * 5.2;
+  const freq = p.kind === "jogger" && p.state === "walk" ? 9 : run ? 11 : p.speed * 5.2;
   const ph = t * freq + p.phase;
   const s = Math.sin(ph);
   const c = Math.cos(ph);
@@ -429,6 +437,43 @@ function BarcelonaLife() {
       ))}
     </>
   );
+}
+
+// Sentados: ciclista pedaleando (con el cuerpo echado hacia el manillar) y remero en su barca
+function poseSeated(r: Rig, p: Person, t: number) {
+  const ride = p.kind === "cyclist";
+  const ph = t * (ride ? 7 : 2.3) + p.phase;
+  const s = Math.sin(ph);
+  const c = Math.cos(ph);
+  r.root!.position.y = 0;
+  r.hips!.rotation.y = 0;
+  r.torso!.rotation.y = 0;
+  r.torso!.rotation.z = 0;
+  r.head!.rotation.y = 0;
+  if (r.phone) r.phone.visible = false;
+  if (ride) {
+    r.thighL!.rotation.x = -1.15 + s * 0.42;
+    r.thighR!.rotation.x = -1.15 - s * 0.42;
+    r.shinL!.rotation.x = 1.25 + c * 0.42;
+    r.shinR!.rotation.x = 1.25 - c * 0.42;
+    r.torso!.rotation.x = 0.55;
+    r.head!.rotation.x = -0.5;
+    for (const [a, f] of [[r.armL, r.foreL], [r.armR, r.foreR]]) {
+      a!.rotation.x = -1.05;
+      f!.rotation.x = -0.15;
+    }
+    return;
+  }
+  // Remo: tira con los brazos y se echa atrás; al recuperar, encoge las rodillas
+  const pull = (s + 1) / 2;
+  r.thighL!.rotation.x = r.thighR!.rotation.x = -1.45 + (1 - pull) * 0.35;
+  r.shinL!.rotation.x = r.shinR!.rotation.x = 0.15 + (1 - pull) * 0.7;
+  r.torso!.rotation.x = 0.35 - pull * 0.6;
+  r.head!.rotation.x = -r.torso!.rotation.x * 0.6;
+  for (const [a, f] of [[r.armL, r.foreL], [r.armR, r.foreR]]) {
+    a!.rotation.x = -1.35 + pull * 0.75;
+    f!.rotation.x = -0.15 - pull * 1.2;
+  }
 }
 
 function SantiagoLife() {
