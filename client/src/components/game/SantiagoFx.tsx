@@ -19,6 +19,18 @@ export function SantiagoPostFX() {
   );
 }
 
+// Madrid: tarde dorada, color cálido y algo más saturado, brillo suave en las luces
+export function MadridPostFX() {
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.65} />
+      <HueSaturation saturation={0.08} hue={0.012} />
+      <BrightnessContrast brightness={0.01} contrast={0.08} />
+      <Vignette darkness={0.36} offset={0.3} eskil={false} />
+    </EffectComposer>
+  );
+}
+
 // ---------- Charcos ----------
 // Mapa de charcos en un tramo de 40 x 60 m (x de -20 a 20); se repite a lo largo de la calle
 const TILE_W = 40;

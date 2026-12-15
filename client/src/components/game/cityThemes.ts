@@ -14,7 +14,7 @@ export type CityTheme = {
   oranges?: boolean; // naranjos de Sevilla
   monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
   // Niveles de parque: paseo de arena entre jardines
-  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1 };
+  park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1; retiro?: boolean };
   bullring?: boolean; // nivel del jefe: plaza de toros
   style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid";
   trim?: string; // cornisas y marcos de ventana
@@ -22,7 +22,7 @@ export type CityTheme = {
   plaza?: string; // color del pavimento de la plaza
   camino?: boolean; // Santiago: cruceiros y peregrinos del Camino
   // Edificios singulares a lo largo de la calle (at: metros desde el inicio del nivel)
-  landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes" | "torreoro" | "plazaespana" | "guggenheim" | "zubizuri" | "carola"; side: -1 | 1 }[];
+  landmarks?: { at: number; kind: "batllo" | "pedrera" | "falla" | "artes" | "torreoro" | "plazaespana" | "guggenheim" | "zubizuri" | "carola" | "cristal" | "angel"; side: -1 | 1 }[];
   life?: "barcelona" | "sevilla";
   feria?: boolean; // farolillos de Feria, castañas y toldos
   txirimiri?: boolean; // lluvia fina intermitente (Bilbao)
@@ -110,11 +110,16 @@ Object.assign(CITY_THEMES, {
     awnings: ["#c4362f", "#2f7a55", "#2d5c9e", "#e0a021"],
     litWindows: 0.12,
     hemi: ["#ffffff", "#7a8a5a", 1.6],
-    sun: { color: "#fff2d0", intensity: 2.2, height: 20 },
+    // Tarde dorada de Madrid: sol bajo y cálido (sombras largas)
+    sun: { color: "#ffd39a", intensity: 2.5, height: 12 },
     greens: ["#3f8f3f", "#4f9a4a", "#5aa84f"],
     trim: "#f2e6d0",
     monument: { kind: "alcala", side: 1, layout: "roundabout" },
-    park: { path: "#e6cf9a", lawn: "#6cbf4a", lawnDark: "#5aa840", flowers: ["#ff4d6d", "#ffd34d", "#ffffff", "#b44dff"], lake: -1, alameda: true, life: true },
+    park: { path: "#e6cf9a", lawn: "#6cbf4a", lawnDark: "#5aa840", flowers: ["#ff4d6d", "#ffd34d", "#ffffff", "#b44dff"], lake: -1, alameda: true, life: true, retiro: true },
+    landmarks: [
+      { at: 75, kind: "cristal", side: 1 },
+      { at: 140, kind: "angel", side: 1 },
+    ],
   },
   4: {
     name: "Valencia",

@@ -14,6 +14,7 @@ import { TURIA_WALL_H, artesCiencias, banderines, falla, picnic, turiaWall } fro
 import { levelStart } from "./rideConfig";
 import { TuriaBridges } from "./TuriaBridges";
 import { guggenheim, gruaCarola, riaQuay, zubizuri } from "./bilbao";
+import { angelCaido, farolaFernandina, ironBench, palacioCristal, parterre } from "./retiro";
 
 // Niveles de parque: paseo de arena entre jardines, con la ciudad al fondo tras la verja
 const SEG = 30;
@@ -80,6 +81,10 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
     // Farolas de parque a lo largo del paseo
     for (const lz of [5, 15, 25]) {
       if (inPlaza(s, lz)) continue;
+      if (p.retiro) {
+        farolaFernandina(b, s * 13.7, lz);
+        continue;
+      }
       b.box([0.16, 3.2, 0.16], [s * 13.7, 1.6, lz], "#2c3340", 0.03);
       b.box([0.5, 0.5, 0.5], [s * 13.7, 3.4, lz], "#ffe27a", 0.04);
       b.box([0.7, 0.12, 0.7], [s * 13.7, 3.7, lz], "#2c3340", 0.03);
@@ -117,8 +122,13 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       b.box([0.9, 0.8, 5], [s * 17.5, 0.4, z + 2.5], "#3f8a3f", 0.05);
       b.shape(leaf, [s * 17.5, 0.95, z + 5.6], [0.6, 0.6, 0.6], "#4f9a4a", 0.05);
     }
+    // Retiro: bancos de forja junto al paseo y parterres de boj a la francesa
+    if (p.retiro) {
+      for (const bz of [7.5, 22.5]) if (!inPlaza(s, bz)) ironBench(b, s * 12.35, bz, s);
+      if (!inPlaza(s, 10)) parterre(b, s * 20.5, 10, p.flowers);
+    }
     // Parterre de flores
-    if (!inPlaza(s, 10)) {
+    else if (!inPlaza(s, 10)) {
       b.box([3.2, 0.22, 5], [s * 20.5, 0.1, 10], "#7a5a3a", 0.04);
       for (let i = 0; i < 12; i++) b.shape(leaf, [s * (19.3 + (i % 3) * 1.2), 0.38, 8.2 + Math.floor(i / 3) * 1.2], [0.28, 0.28, 0.28], p.flowers[i % p.flowers.length], 0.03);
     }
@@ -143,6 +153,11 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
     if (s === lakeSide) continue;
     if (landmark?.kind === "artes" && lmSide(s)) continue; // la Ciudad de las Artes ocupa ese lado
     if (landmark?.kind === "guggenheim" && lmSide(s)) continue; // el Guggenheim ocupa ese lado
+    if ((landmark?.kind === "cristal" || landmark?.kind === "angel") && lmSide(s)) {
+      // Dentro del Retiro: sin calle detrás, solo arboleda
+      for (let z = 2; z < SEG; z += 4.5) tree(b, rnd, t, s * (31 + rnd() * 6), z + rnd() * 2);
+      continue;
+    }
     if (s === riaSide) {
       // La ría: muelle con barandilla junto al paseo y la ciudad en la otra orilla
       riaQuay(b, rnd, s, 0, SEG);
@@ -188,6 +203,8 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
   if (landmark?.kind === "guggenheim") guggenheim(b, rnd, landmark.side, mid);
   if (landmark?.kind === "zubizuri") zubizuri(b, landmark.side, mid);
   if (landmark?.kind === "carola") gruaCarola(b, landmark.side, mid);
+  if (landmark?.kind === "cristal") palacioCristal(b, landmark.side, mid);
+  if (landmark?.kind === "angel") angelCaido(b, landmark.side, mid);
 
   // Ría (Bilbao): el agua cruza el parque y el paseo pasa por un puentecito
   if (river) {

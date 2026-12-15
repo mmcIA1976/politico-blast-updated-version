@@ -31,7 +31,7 @@ import { Traffic } from "./Traffic";
 import { CityToldos } from "./CityToldos";
 import { GamepadControls } from "./GamepadControls";
 import { SpeedTransition } from "./SpeedTransition";
-import { SantiagoPostFX, WetStreet } from "./SantiagoFx";
+import { MadridPostFX, SantiagoPostFX, WetStreet } from "./SantiagoFx";
 import { RideStage } from "./RideStage";
 import { RideHUD } from "./RideHUD";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -135,6 +135,7 @@ export function Game() {
             )}
           </Suspense>
           {santiago && !isMobile && <SantiagoPostFX />}
+          {level === 2 && !riding && !isMobile && <MadridPostFX />}
         </Canvas>
         
         <HUD />
