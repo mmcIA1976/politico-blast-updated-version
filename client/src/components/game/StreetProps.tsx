@@ -473,23 +473,16 @@ export function StreetProps() {
         items.push({ type: 'terrace', position: [side, 0, z], seed: k });
       }
     } else if (level === 2 || level === 4 || level === 6) {
-      for (let z = -10; z < maxZ; z += 24) {
-        items.push({ type: 'planter', position: [-14, 0, z] });
-        items.push({ type: 'planter', position: [14, 0, z] });
-      }
-      
+      // Fuentes en el eje del paseo. Las jardineras sueltas sobre la arena o la balaustrada
+      // sobraban; en el Retiro los bancos de forja ya están junto al paseo.
       for (let z = 80; z < maxZ; z += 58) {
         items.push({ type: 'fountain', position: [0, 0, z] });
       }
-      
-      for (let z = -5; z < maxZ; z += 34) {
-        const side = z % 68 === 5 ? -11 : 11;
-        items.push({ type: 'parkbench', position: [side, 0, z] });
-      }
-      
-      for (let z = 5; z < maxZ; z += 32) {
-        const side = z % 64 === 5 ? -8 : 8;
-        items.push({ type: 'planter', position: [side, 0, z] });
+      if (!cityTheme(level)?.park?.retiro) {
+        for (let z = -5; z < maxZ; z += 34) {
+          const side = z % 68 === 5 ? -11 : 11;
+          items.push({ type: 'parkbench', position: [side, 0, z] });
+        }
       }
     } else if (level === 8 || level === 10 || level === 12) {
       for (let z = -5; z < 50; z += 18) {

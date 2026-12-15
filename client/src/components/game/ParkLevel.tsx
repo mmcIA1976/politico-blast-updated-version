@@ -134,6 +134,9 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
     for (let tz = 2 + rnd() * 3; tz < SEG - 1; tz += 5 + rnd() * 4) {
       const tx = s * (19.6 + rnd() * 3.2);
       if (inPlaza(s, tz)) continue;
+      // Ni dentro del estanquillo de patos ni encima del parterre
+      if (seed % 3 === s + 1 && !p.turia && !p.ria && Math.abs(tz - 22) < 4) continue;
+      if (Math.abs(tz - 10) < 3.6) continue;
       tree(b, rnd, t, tx, tz);
     }
     // Estanque con patos de vez en cuando

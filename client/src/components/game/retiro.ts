@@ -12,7 +12,6 @@ const CYL16 = cyl(16);
 const halfCyl = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2); // bóveda a lo largo de z
 const dome = new THREE.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2);
 const cone = new THREE.ConeGeometry(1, 1, 10);
-const rotBox = (a: number) => new THREE.BoxGeometry(1, 1, 1).rotateY(a);
 const IRON = "#1e1f24";
 const GLASS = "#bfe2ee";
 const GLASS_DARK = "#8fc0d4";
@@ -66,7 +65,7 @@ export function parterre(b: Builder, x: number, z: number, flowers: string[]) {
   // Aspa de boj
   const a = Math.atan2(W, L);
   const len = Math.hypot(W, L) - 0.5;
-  for (const sgn of [-1, 1]) b.shape(rotBox(sgn * a), [x, 0.22, z], [0.26, 0.36, len], box, 0.04);
+  for (const sgn of [-1, 1]) b.shape(new THREE.BoxGeometry(0.26, 0.36, len).rotateY(sgn * a), [x, 0.22, z], [1, 1, 1], box, 0.04);
   // Matas de flor en los cuatro triángulos
   const rnd = seeded(x, z);
   let n = 0;
@@ -157,6 +156,6 @@ export function angelCaido(b: Builder, s: number, mid: number) {
   b.shape(ball, [x, 6.1, mid], [0.55, 0.85, 0.45], bronze, 0.05);
   b.shape(ball, [x - s * 0.25, 7.05, mid], [0.3, 0.3, 0.3], bronze, 0.04);
   b.shape(ball, [x + s * 0.5, 6.4, mid + 0.4], [0.18, 0.55, 0.18], bronze, 0.03); // brazo alzado
-  for (const dz of [-1, 1]) b.shape(rotBox(dz * 0.5), [x + s * 0.2, 6.9, mid + dz * 1.0], [0.12, 1.3, 1.6], bronze, 0.04);
+  for (const dz of [-1, 1]) b.shape(new THREE.BoxGeometry(0.12, 1.3, 1.6).rotateY(dz * 0.5), [x + s * 0.2, 6.9, mid + dz * 1.0], [1, 1, 1], bronze, 0.04);
   b.shape(new THREE.TorusGeometry(0.55, 0.12, 6, 14), [x, 5.7, mid], [1, 1, 1], "#2f5a3a", 0.03);
 }
