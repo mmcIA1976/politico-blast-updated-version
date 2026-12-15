@@ -29,6 +29,11 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
     compostelaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
     return;
   }
+  // Madrid: edificio decimonónico con piezas de artista (Kenney)
+  if (style === "madrid" && b.piece) {
+    madridHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
+    return;
+  }
 
   // Planta baja
   if (style === "galicia") {
@@ -203,4 +208,97 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
     piece("roof", [s * (front + (3 * depth) / 4 + 0.15), h + 0.36, cellZ(i)], rot + Math.PI, [half, 2.2, cw], rc, 0.05);
   }
   if (rnd() < 0.75) piece("chimney", [s * (front + depth / 2 + 0.4), h + 0.8, z0 + 1 + rnd() * (len - 2)], rot, [2.4, 1.6, 2.4], stone, 0.04);
+}
+
+// ---------- Edificio madrileño del XIX con piezas de Kenney ----------
+// Bajo comercial con zócalo de granito y escaparates, plantas de revoco con balcones de forja
+// en cada ventana (recercados blancos y contraventanas), impostas, cornisa volada y mansarda
+// de pizarra con buhardillas.
+const MAD_SHUTTERS = ["#2f5d3a", "#2f5d3a", "#6b4430", "#f4f1ea", "#3d5a78"];
+function madridHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front: number, depth: number, wall: string) {
+  const piece = b.piece!;
+  const trim = t.trim ?? "#f2e6d0";
+  const zc = z0 + len / 2;
+  const L = len - 0.3;
+  const fx = s * front;
+  const out = (d: number) => fx - s * d;
+  const cx = s * (front + depth / 2);
+  const rot = s === -1 ? 0 : Math.PI;
+  const S = 2.1;
+  const G = 3.0;
+  const n = Math.max(1, Math.floor(L / S));
+  const cw = L / n;
+  const px = fx - s * 0.06 + s * 0.5 * S;
+  const cellZ = (i: number) => z0 + 0.15 + cw * (i + 0.5);
+  const stucco = { stone: wall, wood: trim, roof: "#4a4f5c", red: "#b8483e" };
+  const granite = { stone: "#b9b3a6", wood: trim, roof: "#4a4f5c", red: "#b8483e" };
+  const shut = pick(rnd, MAD_SHUTTERS);
+  const slate = { stone: "#555b68", wood: "#4a4f5c", roof: "#4a4f5c", red: "#4a4f5c" };
+
+  // Bajo comercial: zócalo de granito, escaparates iluminados, portal de madera y toldos
+  for (let i = 0; i < n; i++) piece("wall", [px, 0, cellZ(i)], rot, [S, G, cw], granite, 0);
+  const portal = Math.floor(rnd() * n);
+  for (let i = 0; i < n; i++) {
+    const z = cellZ(i);
+    if (i === portal) {
+      b.box([0.14, 2.4, cw * 0.6], [out(0.06), 1.2, z], "#5a3a26", 0.04);
+      b.box([0.1, 0.5, cw * 0.6], [out(0.08), 2.65, z], "#ffe08a", 0);
+      continue;
+    }
+    b.box([0.12, 2.1, cw * 0.78], [out(0.06), 1.25, z], DARK, 0.04);
+    b.box([0.14, 1.5, cw * 0.66], [out(0.1), 1.3, z], rnd() < 0.7 ? "#ffd98a" : "#9fd8ff", 0);
+  }
+  const sign = pick(rnd, t.awnings);
+  if (rnd() < 0.6) b.box([1.1, 0.2, Math.min(L - 1, 5)], [out(0.55), 2.55, zc], sign, 0.08);
+  b.box([0.3, 0.22, L], [out(0.12), G - 0.1, zc], trim, 0.05); // imposta del bajo
+
+  // Plantas de revoco
+  const floors = Math.max(2, Math.round((h - G) / 2.3));
+  const fh = (h - G) / floors;
+  const o = 0.08;
+  for (let f = 0; f < floors; f++) {
+    const y = G + f * fh;
+    const noble = f === 0; // planta noble: balcón corrido
+    for (let i = 0; i < n; i++) {
+      piece("wall", [px, y, cellZ(i)], rot, [S, fh, cw], stucco, 0);
+      const wz = cellZ(i);
+      const wh = Math.min(1.5, fh * 0.66);
+      const wy = y + fh * 0.48;
+      const lit = rnd() < t.litWindows;
+      // Recercado blanco con frontón en la planta noble
+      b.box([0.08, wh + 0.3, 1.05], [out(o), wy, wz], trim, 0.04);
+      if (noble) b.box([0.22, 0.2, 1.35], [out(o + 0.06), wy + wh / 2 + 0.28, wz], trim, 0.04);
+      b.box([0.1, wh, 0.72], [out(o + 0.04), wy, wz], lit ? "#ffe08a" : "#3a4a6b", 0);
+      b.box([0.05, wh, 0.05], [out(o + 0.1), wy, wz], trim, 0); // parteluz
+      for (const d of [-0.56, 0.56]) b.box([0.08, wh, 0.3], [out(o + 0.05), wy, wz + d], shut, 0.03);
+      if (!noble) {
+        // Balcón de forja individual
+        const bw = 1.3;
+        const by = wy - wh / 2;
+        b.box([0.55, 0.1, bw], [out(o + 0.28), by - 0.05, wz], trim, 0.04);
+        b.box([0.05, 0.05, bw], [out(o + 0.53), by + 0.62, wz], IRON, 0);
+        for (const d of [-bw / 2, bw / 2]) b.box([0.5, 0.05, 0.05], [out(o + 0.28), by + 0.62, wz + d], IRON, 0);
+        for (let k = -3; k <= 3; k++) b.box([0.035, 0.62, 0.035], [out(o + 0.53), by + 0.31, wz + k * (bw / 6.4)], IRON, 0);
+      }
+    }
+    if (noble) {
+      // Balcón corrido de la planta noble con barandilla de forja
+      const by = y + fh * 0.48 - Math.min(1.5, fh * 0.66) / 2;
+      b.box([0.65, 0.14, L - 0.4], [out(o + 0.33), by - 0.07, zc], trim, 0.05);
+      b.box([0.05, 0.06, L - 0.4], [out(o + 0.62), by + 0.66, zc], IRON, 0);
+      for (let k = z0 + 0.4; k < z0 + len - 0.3; k += 0.22) b.box([0.035, 0.66, 0.035], [out(o + 0.62), by + 0.33, k], IRON, 0);
+    }
+    if (f < floors - 1) b.box([0.16, 0.14, L], [out(0.06), y + fh, zc], trim, 0.03); // imposta
+  }
+
+  // Cornisa volada con canecillos
+  b.box([depth + 0.7, 0.42, L + 0.3], [cx - s * 0.2, h + 0.21, zc], trim, 0.09);
+  for (let k = z0 + 0.5; k < z0 + len - 0.3; k += 0.7) b.box([0.4, 0.22, 0.18], [out(0.3), h - 0.1, k], trim, 0.02);
+  // Mansarda: faldón delantero con buhardillas (Kenney) y trasero liso
+  const half = depth / 2 + 0.3;
+  for (let i = 0; i < n; i++) {
+    piece(i % 2 === 0 ? "roof-window" : "roof", [s * (front + depth / 4 - 0.15), h + 0.42, cellZ(i)], rot, [half, 2.6, cw], slate, 0.05);
+    piece("roof", [s * (front + (3 * depth) / 4 + 0.15), h + 0.42, cellZ(i)], rot + Math.PI, [half, 2.6, cw], slate, 0.05);
+  }
+  if (rnd() < 0.8) piece("chimney", [s * (front + depth / 2 + 0.4), h + 1.0, z0 + 1 + rnd() * (len - 2)], rot, [2.4, 1.6, 2.4], { stone: "#b8483e", wood: trim, roof: "#4a4f5c", red: "#b8483e" }, 0.04);
 }
