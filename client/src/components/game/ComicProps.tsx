@@ -76,6 +76,8 @@ const PG = {
   cyl: new THREE.CylinderGeometry(1, 1, 1, 24),
   bowl: new THREE.CylinderGeometry(1, 0.6, 1, 20),
   ball: new THREE.IcosahedronGeometry(1, 1),
+  lump: new THREE.DodecahedronGeometry(1, 0),
+  speck: new THREE.IcosahedronGeometry(1, 0),
   jet: new THREE.ConeGeometry(1, 1, 10),
 };
 function PP({ geo, color, at, scale, line = 0.05, glow = 0 }: { geo: THREE.BufferGeometry; color: string; at: Pos; scale: Pos; line?: number; glow?: number }) {
@@ -86,6 +88,18 @@ function PP({ geo, color, at, scale, line = 0.05, glow = 0 }: { geo: THREE.Buffe
     </group>
   );
 }
+
+const PLANTER_LUMPS: (number | string)[][] = [
+  [0, 0.98, 0, 0.36, "#3b7d3a"],
+  [0.22, 0.9, 0.15, 0.26, "#2f6e34"],
+  [-0.22, 0.9, 0.12, 0.27, "#4a8a3c"],
+  [0.05, 0.9, -0.24, 0.26, "#2a5f35"],
+];
+const PLANTER_SPECKS: [number, number, number][] = Array.from({ length: 12 }, (_, i) => {
+  const a = i * 2.39996;
+  const d = 0.08 + (i % 4) * 0.08;
+  return [Math.cos(a) * d, 1.26 - d * 0.5, Math.sin(a) * d];
+});
 
 export function ComicPlanter({ position, variant }: { position: Pos; variant?: "naranjo" | "hortensias" }) {
   const flowers = ["#ff4d6d", "#ffd34d", "#b44dff", "#ffffff", "#ff8a1a"];
@@ -121,9 +135,12 @@ export function ComicPlanter({ position, variant }: { position: Pos; variant?: "
       <PP geo={PG.box} color="#c8653d" at={[0, 0.32, 0]} scale={[1.05, 0.64, 1.05]} />
       <PP geo={PG.box} color="#e2894f" at={[0, 0.66, 0]} scale={[1.15, 0.1, 1.15]} line={0.03} />
       <PP geo={PG.box} color="#5a3a24" at={[0, 0.7, 0]} scale={[0.9, 0.06, 0.9]} line={0} />
-      <PP geo={PG.ball} color="#3f8a3f" at={[0, 0.95, 0]} scale={[0.45, 0.3, 0.45]} line={0.03} />
-      {[[0.28, 0.28], [-0.28, 0.28], [0.28, -0.28], [-0.28, -0.28], [0, 0]].map(([x, z], i) => (
-        <PP key={i} geo={PG.ball} color={flowers[i]} at={[x, 1.12 + (i === 4 ? 0.12 : 0), z]} scale={[0.16, 0.16, 0.16]} line={0.04} />
+      {/* Mata de hoja en varias masas y flores menudas salpicadas */}
+      {PLANTER_LUMPS.map(([x, y, z, r, c], i) => (
+        <PP key={i} geo={PG.lump} color={c as string} at={[x as number, y as number, z as number]} scale={[r as number, (r as number) * 0.85, r as number]} line={0.03} />
+      ))}
+      {PLANTER_SPECKS.map(([x, y, z], i) => (
+        <PP key={"f" + i} geo={PG.speck} color={flowers[i % flowers.length]} at={[x, y, z]} scale={[0.07, 0.055, 0.07]} line={0} />
       ))}
     </group>
   );

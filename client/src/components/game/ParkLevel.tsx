@@ -14,6 +14,7 @@ import { TURIA_WALL_H, artesCiencias, banderines, falla, picnic, turiaWall } fro
 import { levelStart } from "./rideConfig";
 import { TuriaBridges } from "./TuriaBridges";
 import { guggenheim, gruaCarola, riaQuay, zubizuri } from "./bilbao";
+import { flowerBed, gardenRing } from "./plants";
 import { angelCaido, farolaFernandina, ironBench, palacioCristal, parterre } from "./retiro";
 
 // Niveles de parque: paseo de arena entre jardines, con la ciudad al fondo tras la verja
@@ -128,10 +129,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       if (!inPlaza(s, 10)) parterre(b, s * 20.5, 10, p.flowers);
     }
     // Parterre de flores
-    else if (!inPlaza(s, 10)) {
-      b.box([3.2, 0.22, 5], [s * 20.5, 0.1, 10], "#7a5a3a", 0.04);
-      for (let i = 0; i < 12; i++) b.shape(leaf, [s * (19.3 + (i % 3) * 1.2), 0.38, 8.2 + Math.floor(i / 3) * 1.2], [0.28, 0.28, 0.28], p.flowers[i % p.flowers.length], 0.03);
-    }
+    else if (!inPlaza(s, 10)) flowerBed(b, s * 20.5, 10, 3.2, 5, p.flowers);
     // Árboles en el césped
     for (let tz = 2 + rnd() * 3; tz < SEG - 1; tz += 5 + rnd() * 4) {
       const tx = s * (19.6 + rnd() * 3.2);
@@ -238,14 +236,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
 
   // Glorieta con el monumento en el centro del paseo
   if (ring) {
-    const r = MONUMENT_RADIUS;
-    b.shape(disc, [0, 0.11, mid], [r, 0.22, r], "#f2e6d0", 0.03);
-    b.shape(disc, [0, 0.14, mid], [r - 0.4, 0.26, r - 0.4], p.lawn);
-    b.shape(disc, [0, 0.16, mid], [r - 2.4, 0.3, r - 2.4], "#e9dcc4", 0.02);
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * Math.PI * 2;
-      b.shape(leaf, [Math.cos(a) * (r - 1.3), 0.45, mid + Math.sin(a) * (r - 1.3)], [0.32, 0.3, 0.32], p.flowers[i % p.flowers.length], 0.03);
-    }
+    gardenRing(b, 0, mid, MONUMENT_RADIUS, p.lawn, p.flowers);
     if (t.monument?.kind === "alcala") puertaAlcala(scaled(b, 0, mid, 0.6, 0.6, 0.3), 0, mid);
   }
 

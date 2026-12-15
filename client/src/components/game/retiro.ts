@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Builder } from "./monuments";
+import { seeded, shrub } from "./plants";
 
 // Madrid, parque del Retiro: Palacio de Cristal, fuente del Ángel Caído, parterres de boj
 // a la francesa, bancos de forja y farolas fernandinas. Todo en piezas de cómic con contorno.
@@ -66,14 +67,10 @@ export function parterre(b: Builder, x: number, z: number, flowers: string[]) {
   const a = Math.atan2(W, L);
   const len = Math.hypot(W, L) - 0.5;
   for (const sgn of [-1, 1]) b.shape(rotBox(sgn * a), [x, 0.22, z], [0.26, 0.36, len], box, 0.04);
-  // Flores en los cuatro triángulos
+  // Matas de flor en los cuatro triángulos
+  const rnd = seeded(x, z);
   let n = 0;
-  for (const [dx, dz] of [[0, -1.9], [0, 1.9], [-1.1, 0], [1.1, 0]] as const)
-    for (let k = 0; k < 4; k++) {
-      const fx = x + dx + ((k % 2) - 0.5) * (dx ? 0.3 : 0.7);
-      const fz = z + dz + (Math.floor(k / 2) - 0.5) * (dz ? 0.3 : 0.7);
-      b.shape(ball, [fx, 0.3, fz], [0.2, 0.2, 0.2], flowers[n++ % flowers.length], 0.02);
-    }
+  for (const [dx, dz] of [[0, -1.9], [0, 1.9], [-1.1, 0], [1.1, 0]] as const) shrub(b, x + dx, z + dz, 0.5, rnd, flowers[n++ % flowers.length], 0.1);
   // Tejo podado en cono en el centro y bolas en las esquinas
   b.shape(cone, [x, 0.95, z], [0.55, 1.6, 0.55], "#2a6a35", 0.05);
   for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) b.shape(ball, [x + dx * (W / 2), 0.6, z + dz * (L / 2)], [0.34, 0.34, 0.34], "#3a8a44", 0.04);
