@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { Builder } from "./monuments";
-import { seeded, shrub } from "./plants";
+import { gardenRing, seeded, shrub } from "./plants";
 
 // Madrid, parque del Retiro: Palacio de Cristal, fuente del Ángel Caído, parterres de boj
 // a la francesa, bancos de forja y farolas fernandinas. Todo en piezas de cómic con contorno.
@@ -125,37 +125,123 @@ export function palacioCristal(b: Builder, s: number, mid: number) {
 }
 
 // ---------- Fuente del Ángel Caído ----------
+// Glorieta ajardinada; pilón circular de granito con molduras; pedestal octogonal con paneles
+// tallados y ocho figuras de bronce que echan agua por peces; y arriba, sobre la roca, Lucifer
+// cayendo de espaldas con las alas abiertas, un brazo alzado y la serpiente enroscada.
+const ring = (r: number, t: number) => new THREE.TorusGeometry(r, t, 6, 40).rotateX(Math.PI / 2);
+const round = new THREE.CylinderGeometry(1, 1, 1, 40);
+const oct = new THREE.CylinderGeometry(1, 1, 1, 8).rotateY(Math.PI / 8);
+const cap = (len: number, r: number) => new THREE.CapsuleGeometry(r, len, 4, 8);
+// Pieza orientada de a hacia b (brazos, piernas, plumas)
+function limb(b: Builder, from: THREE.Vector3, to: THREE.Vector3, r: number, color: string, ink = 0.025) {
+  const d = new THREE.Vector3().subVectors(to, from);
+  const g = cap(Math.max(0.01, d.length() - r), r);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+  const m = from.clone().add(to).multiplyScalar(0.5);
+  b.shape(g, [m.x, m.y, m.z], [1, 1, 1], color, ink);
+}
+function tube(b: Builder, pts: THREE.Vector3[], r: number, color: string, ink = 0) {
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length * 6, r, 6, false);
+  b.shape(g, [0, 0, 0], [1, 1, 1], color, ink);
+}
+
 export function angelCaido(b: Builder, s: number, mid: number) {
-  const x = s * 20;
-  const bronze = "#3f4b40";
-  const stone = "#d8cdb5";
-  // Glorieta de arena con bordillo y parterres alrededor
-  b.shape(CYL16, [x, 0.02, mid], [9, 0.06, 9], "#ead9b2");
-  b.shape(CYL16, [x, 0.05, mid], [9.2, 0.1, 9.2], "#cdbb98", 0.02);
-  // Pilón octogonal con agua
-  b.shape(CYL8, [x, 0.4, mid], [4.4, 0.8, 4.4], stone, 0.06);
-  b.shape(CYL8, [x, 0.72, mid], [4.0, 0.2, 4.0], "#4a9ad0");
-  // Pedestal en tres cuerpos con figuras y caños
-  b.shape(CYL8, [x, 1.4, mid], [2.1, 1.6, 2.1], stone, 0.06);
+  const x = s * 22;
+  const V = (dx: number, y: number, dz: number) => new THREE.Vector3(x + dx, y, mid + dz);
+  const bronze = "#3f4d3e";
+  const verd = "#5f7a62"; // pátina
+  const granite = "#c9c0aa";
+  const stone = "#e6dcc6";
+  const stoneDark = "#cbbf a5".replace(" ", "");
+  const water = "#4d9fd6";
+  const jet = "#cfeafc";
+
+  // Glorieta: seto de boj, arbustos y suelo de albero alrededor
+  gardenRing(b, x, mid, 8.8, "#6cbf4a", ["#ff4d6d", "#ffffff", "#b44dff", "#ffd34d"], "#e6d2a4");
+
+  // Pilón circular: muro de granito con moldura, agua y ondas
+  b.shape(round, [x, 0.45, mid], [4.7, 0.9, 4.7], granite, 0.05);
+  b.shape(ring(4.62, 0.2), [x, 0.95, mid], [1, 1, 1], "#ddd4bf", 0.02);
+  b.shape(ring(4.75, 0.12), [x, 0.12, mid], [1, 1, 1], "#b3aa94", 0.02);
+  b.shape(round, [x, 0.93, mid], [4.45, 0.08, 4.45], water);
+  for (const r of [2.9, 3.5, 4.05]) b.shape(ring(r, 0.03), [x, 0.98, mid], [1, 1, 1], "#a6d6f5", 0);
+
+  // Pedestal: zócalo octogonal en el agua, cuerpo con paneles, molduras y cornisa
+  b.shape(oct, [x, 1.25, mid], [2.15, 0.9, 2.15], granite, 0.04);
+  b.shape(oct, [x, 1.75, mid], [2.3, 0.14, 2.3], "#ddd4bf", 0.03);
+  b.shape(oct, [x, 2.85, mid], [1.4, 2.1, 1.4], stone, 0.05);
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * Math.PI * 2;
-    const fx = x + Math.cos(a) * 2.1;
-    const fz = mid + Math.sin(a) * 2.1;
-    if (k % 2 === 0) {
-      // Figuras de bronce sentadas en el borde (diablillos con peces)
-      b.shape(ball, [fx, 2.45, fz], [0.38, 0.5, 0.38], bronze, 0.04);
-      b.shape(ball, [fx, 3.05, fz], [0.22, 0.22, 0.22], bronze, 0.03);
-    } else {
-      // Chorro de agua cayendo al pilón
-      b.shape(cone, [x + Math.cos(a) * 2.9, 1.5, mid + Math.sin(a) * 2.9], [0.12, 1.1, 0.12], "#cfe9fb", 0);
+    const g = new THREE.BoxGeometry(0.06, 1.4, 0.62).rotateY(-a);
+    b.shape(g, [x + Math.cos(a) * 1.3, 2.85, mid + Math.sin(a) * 1.3], [1, 1, 1], stoneDark, 0.01);
+    const g2 = new THREE.BoxGeometry(0.05, 0.5, 0.3).rotateY(-a);
+    b.shape(g2, [x + Math.cos(a) * 1.33, 2.95, mid + Math.sin(a) * 1.33], [1, 1, 1], "#efe6d2", 0);
+  }
+  b.shape(oct, [x, 3.95, mid], [1.6, 0.2, 1.6], "#ddd4bf", 0.03);
+  b.shape(round, [x, 4.45, mid], [1.05, 0.85, 1.05], stone, 0.04);
+  b.shape(ring(1.07, 0.07), [x, 4.45, mid], [1, 1, 1], verd, 0); // guirnalda
+  b.shape(round, [x, 4.95, mid], [1.3, 0.2, 1.3], "#ddd4bf", 0.03);
+  b.shape(round, [x, 5.2, mid], [1.0, 0.3, 1.0], granite, 0.03);
+
+  // Ocho figuras de bronce sentadas en el zócalo, con un pez del que sale un chorro al pilón
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+    const c = Math.cos(a);
+    const n = Math.sin(a);
+    const P = (r: number, y: number, side = 0) => V(c * r - n * side, y, n * r + c * side);
+    b.shape(ball, [P(1.85, 2.15).x, 2.15, P(1.85, 2.15).z], [0.26, 0.34, 0.26], bronze, 0.03); // cuerpo
+    b.shape(ball, [P(1.98, 2.6).x, 2.6, P(1.98, 2.6).z], [0.17, 0.18, 0.17], bronze, 0.03); // cabeza
+    for (const sd of [-0.12, 0.12]) b.shape(cone, [P(1.95, 2.8, sd).x, 2.8, P(1.95, 2.8, sd).z], [0.04, 0.14, 0.04], bronze, 0); // cuernos
+    limb(b, P(2.0, 1.95, -0.15), P(2.3, 1.85, -0.18), 0.07, bronze); // piernas colgando
+    limb(b, P(2.0, 1.95, 0.15), P(2.3, 1.85, 0.18), 0.07, bronze);
+    limb(b, P(1.95, 2.3, -0.2), P(2.25, 2.15, 0), 0.06, bronze); // brazos sujetando el pez
+    limb(b, P(1.95, 2.3, 0.2), P(2.25, 2.15, 0), 0.06, bronze);
+    limb(b, P(2.1, 2.1, 0), P(2.55, 2.25, 0), 0.12, verd); // pez
+    b.shape(cone, [P(2.12, 2.07, 0).x, 2.07, P(2.12, 2.07, 0).z], [0.12, 0.18, 0.12], verd, 0.02);
+    // Chorro en arco hasta el agua
+    tube(b, [P(2.62, 2.28), P(3.1, 2.45), P(3.55, 1.7), P(3.75, 0.85)], 0.05, jet);
+  }
+
+  // Roca de bronce
+  for (const [dx, dy, dz, r] of [[0, 5.55, 0, 0.62], [0.35, 5.5, 0.3, 0.45], [-0.3, 5.48, -0.32, 0.48], [0.1, 5.85, -0.1, 0.38]] as const)
+    b.shape(new THREE.DodecahedronGeometry(1, 0).rotateY(dx * 7), [x + dx, dy, mid + dz], [r, r * 0.8, r], bronze, 0.03);
+
+  // Lucifer cayendo de espaldas (mira hacia el paseo)
+  const f = -s; // hacia el paseo
+  const hip = V(f * 0.05, 6.15, 0);
+  const chest = V(f * 0.4, 6.75, 0.1);
+  const head = V(f * 0.7, 7.15, 0.15);
+  limb(b, hip, chest, 0.27, bronze, 0.035); // tronco
+  b.shape(ball, [head.x, head.y, head.z], [0.22, 0.24, 0.22], bronze, 0.03);
+  b.shape(ball, [head.x - f * 0.05, head.y + 0.08, head.z], [0.24, 0.2, 0.25], "#34402f", 0.02); // melena
+  // Piernas: una apoyada en la roca y otra doblada en el aire
+  limb(b, hip, V(f * -0.3, 5.75, -0.45), 0.13, bronze);
+  limb(b, V(f * -0.3, 5.75, -0.45), V(f * 0.15, 5.65, -0.85), 0.11, bronze);
+  limb(b, hip, V(f * 0.45, 6.35, 0.55), 0.13, bronze);
+  limb(b, V(f * 0.45, 6.35, 0.55), V(f * 0.2, 5.85, 0.8), 0.11, bronze);
+  // Brazos: uno alzado al cielo, el otro agarrado a la roca
+  limb(b, chest, V(f * 0.65, 7.45, -0.3), 0.09, bronze);
+  limb(b, V(f * 0.65, 7.45, -0.3), V(f * 0.85, 8.1, -0.45), 0.08, bronze);
+  limb(b, chest, V(f * 0.1, 6.35, 0.55), 0.09, bronze);
+  // Alas abiertas: plumas largas en abanico desde la espalda
+  for (const side of [-1, 1]) {
+    const root = V(f * 0.25, 6.85, side * 0.25);
+    for (let i = 0; i < 6; i++) {
+      const ang = 0.15 + i * 0.22;
+      const len = 1.9 - i * 0.18;
+      const tip = V(f * (0.1 - i * 0.12), 6.85 + Math.cos(ang) * len * 0.75, side * (0.25 + Math.sin(ang) * len));
+      limb(b, root, tip, 0.1 - i * 0.008, i % 2 ? verd : bronze, 0.02);
     }
   }
-  b.shape(CYL8, [x, 3.4, mid], [1.4, 2.4, 1.4], "#e4dac4", 0.05);
-  b.shape(CYL16, [x, 5.0, mid], [1.0, 0.8, 1.0], stone, 0.04);
-  // El ángel cayendo: cuerpo inclinado, alas abiertas y la serpiente enroscada
-  b.shape(ball, [x, 6.1, mid], [0.55, 0.85, 0.45], bronze, 0.05);
-  b.shape(ball, [x - s * 0.25, 7.05, mid], [0.3, 0.3, 0.3], bronze, 0.04);
-  b.shape(ball, [x + s * 0.5, 6.4, mid + 0.4], [0.18, 0.55, 0.18], bronze, 0.03); // brazo alzado
-  for (const dz of [-1, 1]) b.shape(new THREE.BoxGeometry(0.12, 1.3, 1.6).rotateY(dz * 0.5), [x + s * 0.2, 6.9, mid + dz * 1.0], [1, 1, 1], bronze, 0.04);
-  b.shape(new THREE.TorusGeometry(0.55, 0.12, 6, 14), [x, 5.7, mid], [1, 1, 1], "#2f5a3a", 0.03);
+  // Serpiente enroscada al cuerpo y la pierna
+  const coil: THREE.Vector3[] = [];
+  for (let i = 0; i <= 14; i++) {
+    const u = i / 14;
+    const a = u * Math.PI * 5;
+    const c = new THREE.Vector3().lerpVectors(V(f * -0.25, 5.8, -0.4), chest, u);
+    coil.push(new THREE.Vector3(c.x + Math.cos(a) * 0.3, c.y + Math.sin(a) * 0.06, c.z + Math.sin(a) * 0.3));
+  }
+  tube(b, coil, 0.06, "#2c3a2b", 0.015);
+  const last = coil[coil.length - 1];
+  b.shape(ball, [last.x + f * 0.15, last.y + 0.1, last.z], [0.1, 0.07, 0.14], "#2c3a2b", 0.015);
 }
