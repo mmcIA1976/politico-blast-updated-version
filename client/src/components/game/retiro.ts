@@ -78,15 +78,15 @@ export function parterre(b: Builder, x: number, z: number, flowers: string[]) {
 // ---------- Palacio de Cristal con su estanque (side: lado del paseo; mid: centro en z) ----------
 export function palacioCristal(b: Builder, s: number, mid: number) {
   const X = (d: number) => s * d; // distancia al eje del paseo
-  // Estanque delante, con borde de piedra y escalinata que baja al agua
-  b.box([4.2, 0.06, 22], [X(16), -0.02, mid], "#3f86b8");
-  for (const dz of [-11.2, 11.2]) b.box([4.6, 0.35, 0.4], [X(16), 0.12, mid + dz], "#d9cdb3", 0.03);
-  b.box([0.4, 0.35, 22.8], [X(13.9), 0.12, mid], "#d9cdb3", 0.03);
-  for (let i = 0; i < 4; i++) b.box([0.6, 0.25 + i * 0.25, 7], [X(17.4 + i * 0.6), 0.12 + i * 0.12, mid], i % 2 ? "#e8dcc4" : "#d9cdb3", 0.03);
-  // Cipreses de los pantanos dentro del agua
-  for (const dz of [-8, 7.5]) {
-    b.shape(CYL8, [X(15.6), 1.4, mid + dz], [0.28, 2.8, 0.28], "#6b4430", 0.04);
-    b.shape(cone, [X(15.6), 3.8, mid + dz], [1.3, 3.4, 1.3], "#4f7a3a", 0.06);
+  // Explanada de albero delante del pórtico, con escalinata, parterres de boj y dos cipreses
+  b.box([5, 0.06, 20], [X(15.4), 0.02, mid], "#e2cc98");
+  for (const dz of [-10.1, 10.1]) b.box([5, 0.18, 0.2], [X(15.4), 0.08, mid + dz], "#d9cdb3", 0.02);
+  for (let i = 0; i < 3; i++) b.box([0.45, 0.3 + i * 0.3, 6], [X(16.25 + i * 0.45), 0.15 + i * 0.15, mid], i % 2 ? "#e8dcc4" : "#d9cdb3", 0.03);
+  for (const dz of [-6.4, 6.4]) {
+    b.box([2.6, 0.3, 4.4], [X(15.6), 0.15, mid + dz], "#2f6e34", 0.04);
+    b.box([2.1, 0.06, 3.8], [X(15.6), 0.32, mid + dz], "#4f9a4a", 0);
+    b.shape(CYL8, [X(15.6), 0.9, mid + dz], [0.16, 1.2, 0.16], "#6b4430", 0.03);
+    b.shape(cone, [X(15.6), 2.6, mid + dz], [0.7, 3.2, 0.7], "#2a5f35", 0.05);
   }
   // Zócalo de ladrillo con franja de cerámica azul
   const x0 = X(23.5);

@@ -6,6 +6,7 @@ import { Gabarra, Trainera } from "./Boats";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { G, HAIR, JACKETS, Part, PersonFigure, SKINS, TROUSERS, m, newRig, poseRig, type Kind as PKind, type Person, type Rig } from "./CityLife";
+import { levelStart } from "./rideConfig";
 import { cityTheme, lakeZone, type CityTheme } from "./cityThemes";
 
 // Vida y ambiente en los parques: paseantes, corredores, ciclistas y perros; puestos de
@@ -255,8 +256,12 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const parts = useRef<(THREE.Group | null)[][]>([]);
 
   // Puestos fijos en el césped del lado derecho (el izquierdo tiene el estanque)
-  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "txikiteo", "balloons"] : ["icecream", "balloons", "puppets"];
+  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "txikiteo", "balloons"] : ["icecream", "balloons"];
   const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: 12 + i * 22 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
+  const landmarkMids = useMemo(
+    () => (theme.landmarks ?? []).filter((l) => l.side === 1).map((l) => Math.floor((levelStart(level) + l.at) / 30) * 30 + 15),
+    [theme, level],
+  );
   const stallState = useRef(stallBase.map((s) => ({ ...s })));
   const stallRefs = useRef<(THREE.Group | null)[]>([]);
 
@@ -376,9 +381,12 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
 
     stallState.current.forEach((s, i) => {
       s.z = wrap(s.z, 66);
-      // Lejos de la glorieta del monumento
+      // No delante de los edificios singulares de su lado (Palacio de Cristal, Ángel Caído...)
       const g = stallRefs.current[i];
-      if (g) g.position.z = s.z - stallBase[i].z;
+      if (g) {
+        g.position.z = s.z - stallBase[i].z;
+        g.visible = !landmarkMids.some((mz) => Math.abs(s.z - mz) < 13);
+      }
     });
 
     if (lake) {

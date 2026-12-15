@@ -135,20 +135,8 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       const tx = s * (19.6 + rnd() * 3.2);
       if (inPlaza(s, tz)) continue;
       // Ni dentro del estanquillo de patos ni encima del parterre
-      if (seed % 3 === s + 1 && !p.turia && !p.ria && Math.abs(tz - 22) < 4) continue;
       if (Math.abs(tz - 10) < 3.6) continue;
       tree(b, rnd, t, tx, tz);
-    }
-    // Estanque con patos de vez en cuando
-    if (seed % 3 === s + 1 && !inPlaza(s, 22) && !p.turia && !p.ria) {
-      const px = s * 21.2;
-      b.shape(disc, [px, 0.02, 22], [2.9, 0.1, 2.4], "#e8dcc4", 0.03);
-      b.shape(disc, [px, 0.05, 22], [2.5, 0.1, 2], "#4aa3df");
-      for (const [dx, dz] of [[-0.9, 0.4], [0.6, -0.5], [1.3, 0.6]]) {
-        b.shape(leaf, [px + dx, 0.2, 22 + dz], [0.28, 0.2, 0.38], "#ffd400", 0.03);
-        b.shape(leaf, [px + dx, 0.42, 22 + dz + 0.22], [0.16, 0.16, 0.16], "#ffd400", 0.03);
-        b.box([0.1, 0.06, 0.16], [px + dx, 0.42, 22 + dz + 0.4], "#ff8a1a", 0);
-      }
     }
     // Verja de hierro y, justo detrás, la acera y las fachadas de la ciudad
     if (s === lakeSide) continue;
