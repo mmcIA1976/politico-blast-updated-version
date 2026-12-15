@@ -1,3 +1,4 @@
+import { sfxPlayerHit } from "@/lib/retroSfx";
 import { create } from "zustand";
 
 interface SpeechRequest {
@@ -142,19 +143,9 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
   
   playPlayerDamage: () => {
-    const { explosionSound, isMuted } = get();
-    if (isMuted) return;
-    
-    // Reproducir sonido de explosión a volumen alto (optimización: sin speech synthesis)
-    if (explosionSound) {
-      const soundClone = explosionSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 1.0; // Volumen alto
-      soundClone.playbackRate = 1.2; // Más rápido para impacto
-      soundClone.play().catch(error => {
-        console.log("Player damage sound play prevented:", error);
-      });
-      console.log("PLAYER HIT - Playing explosion sound");
-    }
+    if (get().isMuted) return;
+    // Golpe grabado + zumbido de energía (antes era la explosión acelerada)
+    sfxPlayerHit();
   },
   
   playEnemyScream: (isBoss = false, isZooPhase = false, isBoss2 = false, level = 0) => {

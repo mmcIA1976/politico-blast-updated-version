@@ -150,71 +150,132 @@ function band(c: AudioContext, buf: AudioBuffer, freq0: number, freq1: number, q
   s.stop(t + dur + 0.02);
 }
 
-// Disparo del jugador: bláster suave y con cuerpo (sin agudos chillones): sierra filtrada en
-// estéreo que cae de tono, golpe grave y una cola corta de reverberación
+// ---------- Sonidos grabados (Kenney Sci-Fi Sounds e Impact Sounds, CC0) ----------
+// Rutas escritas una a una para que el empaquetado en un solo HTML las incluya
+const SAMPLE_URLS: Record<string, string> = {
+  laserSmall_000: "/sounds/sfx/laserSmall_000.mp3",
+  laserSmall_003: "/sounds/sfx/laserSmall_003.mp3",
+  laserSmall_004: "/sounds/sfx/laserSmall_004.mp3",
+  laserLarge_000: "/sounds/sfx/laserLarge_000.mp3",
+  laserLarge_001: "/sounds/sfx/laserLarge_001.mp3",
+  impactPunch_medium_000: "/sounds/sfx/impactPunch_medium_000.mp3",
+  impactPunch_medium_001: "/sounds/sfx/impactPunch_medium_001.mp3",
+  impactPunch_medium_002: "/sounds/sfx/impactPunch_medium_002.mp3",
+  impactPunch_heavy_000: "/sounds/sfx/impactPunch_heavy_000.mp3",
+  impactPunch_heavy_001: "/sounds/sfx/impactPunch_heavy_001.mp3",
+  impactPunch_heavy_002: "/sounds/sfx/impactPunch_heavy_002.mp3",
+  impactMetal_light_000: "/sounds/sfx/impactMetal_light_000.mp3",
+  impactMetal_light_001: "/sounds/sfx/impactMetal_light_001.mp3",
+  forceField_000: "/sounds/sfx/forceField_000.mp3",
+};
+const buffers = new Map<string, AudioBuffer>();
+let loading = false;
+function loadSamples(c: AudioContext) {
+  if (loading) return;
+  loading = true;
+  for (const [name, url] of Object.entries(SAMPLE_URLS)) {
+    fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((b) => c.decodeAudioData(b))
+      .then((buf) => buffers.set(name, buf))
+      .catch(() => {});
+  }
+}
+// Precarga en cuanto el jugador toca algo (los navegadores no dejan crear audio antes)
+if (typeof window !== "undefined") {
+  const warm = () => {
+    const c = audio();
+    if (c) loadSamples(c);
+    window.removeEventListener("pointerdown", warm);
+    window.removeEventListener("keydown", warm);
+  };
+  window.addEventListener("pointerdown", warm);
+  window.addEventListener("keydown", warm);
+}
+
+type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number };
+// Reproduce una de las muestras (al azar) con tono, filtro y reverberación
+function sample(names: string[], o: PlayOpts) {
+  const c = audio();
+  if (!c) return false;
+  loadSamples(c);
+  const name = names[Math.floor(Math.random() * names.length)];
+  const buf = buffers.get(name);
+  if (!buf) return false;
+  const t = c.currentTime + (o.at ?? 0);
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = (o.rate ?? 1) * jitter(o.jitter ?? 0.05);
+  const g = c.createGain();
+  g.gain.value = o.vol;
+  let node: AudioNode = src;
+  if (o.lowpass) {
+    const f = c.createBiquadFilter();
+    f.type = "lowpass";
+    f.frequency.value = o.lowpass;
+    f.Q.value = 0.5;
+    node.connect(f);
+    node = f;
+  }
+  node.connect(g);
+  g.connect(master!);
+  if (o.reverb) {
+    const r = c.createGain();
+    r.gain.value = o.reverb;
+    g.connect(r).connect(bus(c));
+  }
+  if (o.maxDur) {
+    // Recorta con un fundido para quedarse solo con el principio
+    g.gain.setValueAtTime(o.vol, t + o.maxDur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + o.maxDur);
+    src.start(t);
+    src.stop(t + o.maxDur + 0.02);
+  } else src.start(t);
+  return true;
+}
+
+// Tu disparo: láser grabado, algo más grave y sin agudos chillones, con un golpe grave
+// sintetizado debajo para que tenga pegada
 export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
   const c = audio();
   if (!c) return;
-  const j = jitter(0.04);
   if (style === "power") {
-    laser(c, 380 * j, 55, 1500, 220, 0.3, 0.16, 2);
-    thump(c, 95, 32, 0.22, 0.5);
-    band(c, white!, 700, 220, 1, 0.3, 0.1);
+    sample(["laserLarge_000"], { vol: 0.6, rate: 0.85, lowpass: 4200, reverb: 0.5 });
+    thump(c, 95, 32, 0.2, 0.45);
     return;
   }
-  const dur = style === "rapid" ? 0.085 : 0.12;
-  laser(c, (style === "rapid" ? 720 : 600) * j, 150, 2300, 380, dur, 0.12, 2);
-  thump(c, 115, 42, 0.09, 0.34);
-  band(c, white!, 1100, 350, 1, dur * 1.2, 0.05);
+  const ok = sample(["laserSmall_000", "laserSmall_003", "laserSmall_004"], { vol: style === "rapid" ? 0.62 : 0.75, rate: style === "rapid" ? 1.05 : 0.92, lowpass: 5000, reverb: 0.35 });
+  thump(c, 110, 40, 0.08, ok ? 0.26 : 0.34);
 }
 
-// Disparo enemigo: pulso de plasma grave y redondo (FM suave) que cae de tono, por debajo
-// de tus disparos
+// Disparo enemigo: láser grande muy grave y filtrado, claramente distinto del tuyo
 let lastEnemy = -1;
 export function sfxEnemyShot() {
   const c = audio();
   if (!c) return;
-  const t = c.currentTime;
-  if (t - lastEnemy < 0.07) return;
-  lastEnemy = t;
-  const j = jitter(0.06);
-  const car = c.createOscillator();
-  car.type = "sine";
-  car.frequency.setValueAtTime(300 * j, t);
-  car.frequency.exponentialRampToValueAtTime(80 * j, t + 0.24);
-  const mod = c.createOscillator();
-  mod.frequency.setValueAtTime(150 * j, t);
-  const idx = c.createGain();
-  idx.gain.setValueAtTime(260, t);
-  idx.gain.exponentialRampToValueAtTime(10, t + 0.24);
-  mod.connect(idx).connect(car.frequency);
-  const f = c.createBiquadFilter();
-  f.type = "lowpass";
-  f.frequency.value = 1300;
-  const g = c.createGain();
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.16, t + 0.012);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
-  car.connect(f).connect(g);
-  g.connect(master!);
-  g.connect(bus(c));
-  car.start(t);
-  mod.start(t);
-  car.stop(t + 0.28);
-  mod.stop(t + 0.28);
+  if (c.currentTime - lastEnemy < 0.08) return;
+  lastEnemy = c.currentTime;
+  sample(["laserLarge_001"], { vol: 0.2, rate: 0.68, jitter: 0.07, lowpass: 2400, reverb: 0.45, maxDur: 0.45 });
 }
 
-// Acierto en un enemigo: golpe sordo y corto (ruido grave filtrado y un bombo)
+// Aciertas a un enemigo: puñetazo grabado con un toque metálico suave
 let lastHit = -1;
 export function sfxEnemyHit() {
   const c = audio();
   if (!c) return;
-  if (c.currentTime - lastHit < 0.04) return;
+  if (c.currentTime - lastHit < 0.05) return;
   lastHit = c.currentTime;
-  const j = jitter(0.08);
-  band(c, white!, 900 * j, 300, 1.2, 0.09, 0.28, false);
-  band(c, white!, 520 * j, 440 * j, 4, 0.12, 0.22);
-  thump(c, 120, 40, 0.11, 0.42);
+  sample(["impactPunch_medium_000", "impactPunch_medium_001", "impactPunch_medium_002"], { vol: 0.55, jitter: 0.08 });
+  sample(["impactMetal_light_000", "impactMetal_light_001"], { vol: 0.12, rate: 0.8, lowpass: 3000 });
+}
+
+// Te alcanzan: golpe fuerte grabado más un zumbido de energía que se apaga
+export function sfxPlayerHit() {
+  const c = audio();
+  if (!c) return;
+  sample(["impactPunch_heavy_000", "impactPunch_heavy_001", "impactPunch_heavy_002"], { vol: 0.8, jitter: 0.05 });
+  sample(["forceField_000"], { vol: 0.45, rate: 1.2, lowpass: 3500, maxDur: 0.5, reverb: 0.4 });
+  thump(c, 80, 30, 0.25, 0.5);
 }
 
 // Te han dado: arpegio descendente de cuadrada con ruido, el clásico "¡ay!" de recreativa
