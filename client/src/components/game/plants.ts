@@ -40,7 +40,10 @@ export function shrub(b: Builder, x: number, z: number, size: number, rnd: Rnd, 
 // Seto de boj recortado (tramo recto)
 export function hedge(b: Builder, x: number, z: number, len: number, alongZ: boolean, h = 0.55, w = 0.6) {
   b.box(alongZ ? [w, h, len] : [len, h, w], [x, h / 2, z], "#2f6e34", 0.035);
-  b.box(alongZ ? [w * 0.8, 0.06, len - 0.1] : [len - 0.1, 0.06, w * 0.8], [x, h + 0.02, z], "#3f8040", 0);
+  // Lomo redondeado y más claro donde da el sol
+  const g = new THREE.CylinderGeometry(w * 0.5, w * 0.5, len, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
+  if (alongZ) g.rotateY(Math.PI / 2);
+  b.shape(g, [x, h, z], [1, 0.45, 1], "#3a7c3c", 0.03);
 }
 
 // Ciprés o tejo podado en cono
@@ -90,4 +93,59 @@ export function flowerBed(b: Builder, x: number, z: number, w: number, l: number
     const fz = z - l / 2 + (Math.floor(i / 2) + 0.5) * (l / 3);
     shrub(b, fx, fz, 0.45, rnd, flowers[i % flowers.length], 0.15);
   }
+}
+
+// Árbol de parque con tronco que se abre en ramas y copa de muchas masas de hoja.
+// "castano": castaño de indias (copa alta y densa, verde oscuro, a veces con flor blanca);
+// "platano": plátano de sombra (tronco moteado, copa ancha y más clara).
+const bark = new THREE.CylinderGeometry(1, 1.25, 1, 8);
+const crown = new THREE.DodecahedronGeometry(1, 1);
+export function parkTree(b: Builder, x: number, z: number, size: number, rnd: Rnd, kind: "castano" | "platano" = "castano", bloom = false) {
+  const pl = kind === "platano";
+  const trunkH = (pl ? 2.0 : 1.7) * size;
+  const tr = 0.2 * size;
+  b.shape(bark, [x, trunkH / 2, z], [tr, trunkH, tr], pl ? "#9a8f78" : "#5e3c28", 0.04);
+  if (pl) for (let i = 0; i < 4; i++) b.shape(speck, [x + Math.cos(i * 1.7) * tr * 0.95, trunkH * (0.25 + i * 0.18), z + Math.sin(i * 1.7) * tr * 0.95], [0.12 * size, 0.18 * size, 0.06 * size], "#d9d1b8", 0);
+  b.shape(new THREE.CylinderGeometry(1, 1, 1, 10), [x, 0.03, z], [tr * 3.2, 0.06, tr * 3.2], "#7a5f4a"); // alcorque
+  // Ramas principales
+  const crownY = trunkH + (pl ? 1.3 : 1.6) * size;
+  const spread = (pl ? 1.5 : 1.1) * size;
+  const n = 3;
+  const tips: [number, number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd();
+    const tx = x + Math.cos(a) * spread * 0.55;
+    const tz = z + Math.sin(a) * spread * 0.55;
+    const ty = trunkH + 0.9 * size;
+    tips.push([tx, ty, tz]);
+    const d = new THREE.Vector3(tx - x, ty - trunkH * 0.85, tz - z);
+    const g = new THREE.CylinderGeometry(0.07 * size, 0.12 * size, d.length(), 6);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+    b.shape(g, [(x + tx) / 2, (trunkH * 0.85 + ty) / 2, (z + tz) / 2], [1, 1, 1], pl ? "#8f846c" : "#5e3c28", 0.025);
+  }
+  // Copa: masa central, anillo de masas laterales y alguna arriba
+  const greens = pl ? ["#5f9a42", "#6aa84a", "#4f8c3c", "#7ab255"] : ["#2f6e34", "#3b7d3a", "#2a6332", "#46883e"];
+  const g = () => greens[Math.floor(rnd() * greens.length)];
+  const R = (pl ? 1.35 : 1.15) * size;
+  b.shape(crown, [x, crownY, z], [R * 1.15, R * (pl ? 0.8 : 1.0), R * 1.15], g(), 0.045);
+  const m = 6;
+  for (let i = 0; i < m; i++) {
+    const a = (i / m) * Math.PI * 2 + rnd() * 0.6;
+    const d = spread * (0.75 + rnd() * 0.25);
+    const r = R * (0.55 + rnd() * 0.2);
+    b.shape(crown, [x + Math.cos(a) * d, crownY - 0.2 * size + rnd() * 0.5 * size, z + Math.sin(a) * d], [r, r * (pl ? 0.75 : 0.85), r], g(), 0.04);
+  }
+  for (let i = 0; i < 2; i++) {
+    const a = rnd() * 6.28;
+    const r = R * (0.5 + rnd() * 0.15);
+    b.shape(crown, [x + Math.cos(a) * spread * 0.35, crownY + R * 0.75, z + Math.sin(a) * spread * 0.35], [r, r * 0.85, r], g(), 0.04);
+  }
+  // Flores blancas en piña del castaño (primavera)
+  if (bloom && !pl)
+    for (let i = 0; i < 10; i++) {
+      const a = rnd() * 6.28;
+      const d = spread * (0.9 + rnd() * 0.45);
+      b.shape(cone, [x + Math.cos(a) * d, crownY + (rnd() - 0.2) * R, z + Math.sin(a) * d], [0.13 * size, 0.42 * size, 0.13 * size], "#f7f2e6", 0.015);
+    }
+  void tips;
 }

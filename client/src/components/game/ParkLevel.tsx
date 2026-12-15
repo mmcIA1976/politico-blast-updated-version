@@ -6,7 +6,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 import { builder, seeded } from "./cityBuilder";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { TILE, grassTexture, gravelTexture, waterTexture } from "./parkTextures";
+import { TILE, grassTexture, alberoTexture, gravelTexture, waterTexture } from "./parkTextures";
 import { building } from "./buildings";
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, lakeZone, monumentZone, type CityTheme } from "./cityThemes";
 import { alfonsoXII, puenteVizcaya, puertaAlcala, scaled, torresSerranos } from "./monuments";
@@ -14,8 +14,8 @@ import { TURIA_WALL_H, artesCiencias, banderines, falla, picnic, turiaWall } fro
 import { levelStart } from "./rideConfig";
 import { TuriaBridges } from "./TuriaBridges";
 import { guggenheim, gruaCarola, riaQuay, zubizuri } from "./bilbao";
-import { flowerBed, gardenRing } from "./plants";
-import { angelCaido, farolaFernandina, ironBench, palacioCristal, parterre } from "./retiro";
+import { flowerBed, gardenRing, hedge, parkTree } from "./plants";
+import { alfonsoMonument, angelCaido, farolaFernandina, ironBench, palacioCristal, parterre } from "./retiro";
 
 // Niveles de parque: paseo de arena entre jardines, con la ciudad al fondo tras la verja
 const SEG = 30;
@@ -24,6 +24,7 @@ const trunk = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
 const leaf = new THREE.IcosahedronGeometry(1, 1);
 const cone = new THREE.ConeGeometry(1, 1, 8);
 const disc = new THREE.CylinderGeometry(1, 1, 1, 32);
+const topBall = new THREE.DodecahedronGeometry(1, 1);
 const palmLeaf = (a: number) => new THREE.BoxGeometry(0.35, 0.06, 1.8).translate(0, 0, 0.9).rotateX(0.45).rotateY(a);
 
 type B = ReturnType<typeof builder>;
@@ -38,7 +39,10 @@ function tree(b: B, rnd: () => number, t: CityTheme, x: number, z: number) {
     for (let i = 0; i < 7; i++) b.shape(palmLeaf((i / 7) * Math.PI * 2), [x + Math.sin(h * 0.3) * 0.2, h + 0.1, z], [1, 1, 1], i % 2 ? "#3a9a44" : "#2f8a3a", 0.03);
     return;
   }
-  if (r < 0.75) {
+  if (r < 0.75 && !t.oranges) {
+    // Árbol de parque: plátano o castaño con copa de varias masas
+    parkTree(b, x, z, 0.75 + size * 0.3, rnd, rnd() < 0.5 ? "platano" : "castano");
+  } else if (r < 0.75) {
     // Árbol de copa redonda
     b.shape(trunk, [x, 0.8 * size, z], [size, size, size], "#6b4430", 0.05);
     b.shape(leaf, [x, 2.2 * size, z], [1.2 * size, 1.1 * size, 1.2 * size], t.greens[Math.floor(rnd() * t.greens.length)], 0.07);
@@ -109,6 +113,10 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       for (const az of [0.5, 10, 20]) {
         if (inPlaza(s, az)) continue;
         const ax = s * 13.9;
+        if (p.retiro) {
+          parkTree(b, ax, az, 1.25, rnd, "castano");
+          continue;
+        }
         b.box([1.4, 0.03, 1.4], [ax, 0.02, az], "#7a5f4a");
         b.shape(trunk, [ax, 1.6, az], [1.3, 2, 1.3], "#5e3c28", 0.05);
         b.shape(leaf, [ax, 4.2, az], [2.1, 1.5, 2.1], "#3f8f3f", 0.08);
@@ -117,11 +125,11 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
         for (let k = 0; k < 4; k++) b.shape(leaf, [ax + Math.cos(k * 1.6) * 1.6, 4.3 + (k % 2) * 0.5, az + Math.sin(k * 1.6) * 1.6], [0.16, 0.22, 0.16], "#f2efe0", 0.03);
       }
     }
-    // Seto bajo con huecos y bolas de boj
+    // Seto bajo de boj recortado, con huecos y bolas de boj podadas entre tramos
     for (let z = 0.5; z < SEG; z += 7) {
       if (inPlaza(s, z + 2.5)) continue;
-      b.box([0.9, 0.8, 5], [s * 17.5, 0.4, z + 2.5], "#3f8a3f", 0.05);
-      b.shape(leaf, [s * 17.5, 0.95, z + 5.6], [0.6, 0.6, 0.6], "#4f9a4a", 0.05);
+      hedge(b, s * 17.5, z + 2.3, 4.6, true, 0.5, 0.55);
+      b.shape(topBall, [s * 17.5, 0.42, z + 5.6], [0.42, 0.4, 0.42], "#2f6e34", 0.035);
     }
     // Retiro: bancos de forja junto al paseo y parterres de boj a la francesa
     if (p.retiro) {
@@ -222,7 +230,8 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       b.box([27, 0.5, 0.8], [s * 27.6, 0.2, ez], "#e8dcc4", 0.04);
       b.box([27, 0.12, 1.4], [s * 27.6, 0.48, ez], "#f2e6d0", 0.03);
     }
-    alfonsoXII(scaled(b, s * 24, mid, 0.55, 0.42, 0), s * 24, mid, s);
+    if (p.retiro) alfonsoMonument(b, s, mid);
+    else alfonsoXII(scaled(b, s * 24, mid, 0.55, 0.42, 0), s * 24, mid, s);
   }
 
   // Glorieta con el monumento en el centro del paseo
@@ -290,7 +299,7 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const grassMat = useMemo(() => new THREE.MeshToonMaterial({ map: grassTexture(theme.park!.lawn, theme.park!.lawnDark), gradientMap: toonRamp }), [theme]);
-  const pathMat = useMemo(() => new THREE.MeshToonMaterial({ map: gravelTexture(theme.park!.path), gradientMap: toonRamp }), [theme]);
+  const pathMat = useMemo(() => new THREE.MeshToonMaterial({ map: theme.park!.retiro ? alberoTexture(theme.park!.path) : gravelTexture(theme.park!.path), gradientMap: toonRamp }), [theme]);
   const lakeWater = useMemo(() => {
     if (!theme.park?.lake) return null;
     const w = waterTexture().clone();

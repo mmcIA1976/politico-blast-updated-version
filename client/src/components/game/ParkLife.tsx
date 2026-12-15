@@ -7,6 +7,7 @@ import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { G, HAIR, JACKETS, Part, PersonFigure, SKINS, TROUSERS, m, newRig, poseRig, type Kind as PKind, type Person, type Rig } from "./CityLife";
 import { levelStart } from "./rideConfig";
+import { Accordionist, BalloonSeller, Barquillero, IceCreamCart } from "./RetiroStalls";
 import { cityTheme, lakeZone, type CityTheme } from "./cityThemes";
 
 // Vida y ambiente en los parques: paseantes, corredores, ciclistas y perros; puestos de
@@ -73,7 +74,7 @@ function Dog({ color, refs, i }: { color: string; refs: React.MutableRefObject<(
   );
 }
 
-function Stalls({ positions }: { positions: { kind: string; x: number; z: number }[] }) {
+function Stalls({ positions, retiro = false }: { positions: { kind: string; x: number; z: number }[]; retiro?: boolean }) {
   const balloons = useRef<THREE.Group[]>([]);
   const puppets = useRef<THREE.Group[]>([]);
   useFrame((state) => {
@@ -87,7 +88,11 @@ function Stalls({ positions }: { positions: { kind: string; x: number; z: number
     <>
       {positions.map((p, k) => (
         <group key={k} position={[p.x, 0, p.z]} rotation={[0, p.x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}>
-          {p.kind === "icecream" && (
+          {p.kind === "icecream" && retiro && <IceCreamCart />}
+          {p.kind === "barquillero" && <Barquillero />}
+          {p.kind === "accordion" && <Accordionist />}
+          {p.kind === "balloons" && retiro && <BalloonSeller />}
+          {p.kind === "icecream" && !retiro && (
             <>
               <Part geo={P.box} color="#ffffff" at={[0, 0.6, 0]} scale={[1.5, 0.8, 0.8]} line={1.06} />
               <Part geo={P.box} color="#ff7ad9" at={[0, 0.6, 0.41]} scale={[1.5, 0.2, 0.02]} line={0} />
@@ -172,7 +177,7 @@ function Stalls({ positions }: { positions: { kind: string; x: number; z: number
               ))}
             </>
           )}
-          {p.kind === "balloons" && (
+          {p.kind === "balloons" && !retiro && (
             <>
               <Part geo={G.body} color="#e8392f" at={[0, 1.0, 0]} />
               <Part geo={G.head} color="#e0a77a" at={[0, 1.55, 0]} />
@@ -256,8 +261,8 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const parts = useRef<(THREE.Group | null)[][]>([]);
 
   // Puestos fijos en el césped del lado derecho (el izquierdo tiene el estanque)
-  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "txikiteo", "balloons"] : ["icecream", "balloons"];
-  const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: 12 + i * 22 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "txikiteo", "balloons"] : theme.park?.retiro ? ["icecream", "barquillero", "balloons", "accordion"] : ["icecream", "balloons"];
+  const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: stallKinds.length > 3 ? 6 + i * 16 : 12 + i * 22 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
   const landmarkMids = useMemo(
     () => (theme.landmarks ?? []).filter((l) => l.side === 1).map((l) => Math.floor((levelStart(level) + l.at) / 30) * 30 + 15),
     [theme, level],
@@ -395,9 +400,9 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         const g = boatRefs.current[i];
         if (g) {
           // Vuelta al estanque por fuera del monumento, siempre de proa
-          const rx = 9.8;
-          const rz = 12.6;
-          g.position.set(lake.side * 25 + Math.cos(a) * rx, 0.05, lake.z + Math.sin(a) * rz);
+          const rx = 11;
+          const rz = 13.4;
+          g.position.set(lake.side * 27 + Math.cos(a) * rx, 0.05, lake.z + Math.sin(a) * rz);
           g.rotation.y = Math.atan2(-Math.sin(a) * rx, Math.cos(a) * rz);
           g.rotation.z = Math.sin(t * 2 + i) * 0.04;
         }
@@ -473,7 +478,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
       ))}
       {stallBase.map((s, i) => (
         <group key={i} ref={(el) => (stallRefs.current[i] = el)}>
-          <Stalls positions={[s]} />
+          <Stalls positions={[s]} retiro={!!theme.park?.retiro} />
         </group>
       ))}
       {boats.map((b, i) => (

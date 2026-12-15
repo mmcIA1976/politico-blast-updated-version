@@ -245,3 +245,118 @@ export function angelCaido(b: Builder, s: number, mid: number) {
   const last = coil[coil.length - 1];
   b.shape(ball, [last.x + f * 0.15, last.y + 0.1, last.z], [0.1, 0.07, 0.14], "#2c3a2b", 0.015);
 }
+
+// ---------- Monumento a Alfonso XII en el Estanque Grande ----------
+// Plataforma de granito con escalinata al agua y leones, gran columnata semicircular con
+// balaustrada y pabellones en los extremos, pedestal con grupos escultóricos y la columna
+// con la estatua ecuestre en bronce. side: lado del estanque; mira hacia el paseo.
+export function alfonsoMonument(b: Builder, s: number, mid: number) {
+  const x = s * 27.5;
+  const f = -s; // hacia el paseo
+  const V = (dx: number, y: number, dz: number) => new THREE.Vector3(x + dx, y, mid + dz);
+  const stone = "#ece3cf";
+  const stone2 = "#ddd2ba";
+  const granite = "#c2b9a4";
+  const bronze = "#465a47";
+  const verd = "#668a6b";
+  const col = new THREE.CylinderGeometry(1, 1, 1, 14);
+
+  // Plataforma en el agua con cornisa y escalinata ancha hacia el paseo
+  b.box([10, 0.9, 17], [x - f * 0.5, 0.45, mid], granite, 0.08);
+  b.box([10.3, 0.18, 17.3], [x - f * 0.5, 0.92, mid], stone2, 0.04);
+  for (let i = 0; i < 5; i++) b.box([0.55, 0.18 + i * 0.18, 7.5 - i * 0.2], [x + f * (5.6 - i * 0.5), 0.09 + i * 0.09, mid], i % 2 ? stone : stone2, 0.03);
+  // Leones tumbados sobre pedestales a los lados de la escalinata
+  for (const dz of [-4.5, 4.5]) {
+    const lx = f * 4.2;
+    b.box([2.2, 0.9, 1.1], [x + lx, 1.4, mid + dz], stone2, 0.05);
+    b.box([2.4, 0.15, 1.3], [x + lx, 1.9, mid + dz], stone, 0.03);
+    limb(b, V(lx - f * 0.7, 2.3, dz), V(lx + f * 0.35, 2.3, dz), 0.32, bronze, 0.03); // cuerpo
+    b.shape(ball, [x + lx + f * 0.65, 2.65, mid + dz], [0.42, 0.45, 0.42], verd, 0.03); // melena
+    b.shape(ball, [x + lx + f * 0.9, 2.6, mid + dz], [0.22, 0.24, 0.2], bronze, 0.02); // hocico
+    for (const pz of [-0.2, 0.2]) limb(b, V(lx + f * 0.4, 2.05, dz + pz), V(lx + f * 1.05, 2.05, dz + pz), 0.1, bronze, 0.02); // patas
+    limb(b, V(lx - f * 0.7, 2.2, dz), V(lx - f * 1.05, 2.05, dz + 0.4), 0.05, bronze, 0.01); // cola
+  }
+
+  // Columnata semicircular detrás de la estatua, con basas, capiteles, entablamento y balaustrada
+  const R = 6.4;
+  const H = 4.6;
+  const N = 14;
+  const arc = (a: number, r = R) => V(-f * Math.cos(a) * r - f * 0.8, 0, Math.sin(a) * r);
+  for (let i = 0; i <= N; i++) {
+    const a = -Math.PI / 2 + (i / N) * Math.PI;
+    const p = arc(a);
+    b.box([0.75, 0.3, 0.75], [p.x, 1.15, p.z], stone2, 0.03);
+    b.shape(col, [p.x, 1.3 + H / 2, p.z], [0.26, H, 0.26], stone, 0.03);
+    b.box([0.7, 0.22, 0.7], [p.x, 1.3 + H + 0.11, p.z], stone2, 0.02);
+  }
+  for (let i = 0; i < N; i++) {
+    const a0 = -Math.PI / 2 + (i / N) * Math.PI;
+    const a1 = -Math.PI / 2 + ((i + 1) / N) * Math.PI;
+    const p0 = arc(a0);
+    const p1 = arc(a1);
+    const len = p0.distanceTo(p1) + 0.12;
+    const ang = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+    const mx = (p0.x + p1.x) / 2;
+    const mz = (p0.z + p1.z) / 2;
+    b.shape(new THREE.BoxGeometry(0.9, 0.55, len).rotateY(ang), [mx, 1.3 + H + 0.5, mz], [1, 1, 1], stone, 0.04); // arquitrabe y friso
+    b.shape(new THREE.BoxGeometry(1.15, 0.2, len).rotateY(ang), [mx, 1.3 + H + 0.87, mz], [1, 1, 1], stone2, 0.03); // cornisa
+    b.shape(new THREE.BoxGeometry(0.5, 0.12, len).rotateY(ang), [mx, 1.3 + H + 1.5, mz], [1, 1, 1], stone, 0.02); // pasamanos
+    for (const u of [0.25, 0.5, 0.75]) {
+      const q = new THREE.Vector3().lerpVectors(p0, p1, u);
+      b.shape(col, [q.x, 1.3 + H + 1.2, q.z], [0.09, 0.5, 0.09], stone, 0); // balaustres
+    }
+  }
+  // Pabellones de los extremos con grupos escultóricos encima
+  for (const sd of [-1, 1]) {
+    const p = arc(sd * Math.PI / 2);
+    const px = p.x + f * 0.3;
+    b.box([2, H + 1.3, 1.6], [px, 1.3 + (H + 1.3) / 2 - 0.3, p.z + sd * 0.4], stone, 0.06);
+    b.box([2.3, 0.3, 1.9], [px, 1.3 + H + 1.2, p.z + sd * 0.4], stone2, 0.04);
+    b.box([0.12, 1.8, 0.9], [px + f * 1.02, 3.3, p.z + sd * 0.4], stone2, 0.02); // relieve
+    b.box([1.3, 0.6, 1.1], [px, 1.3 + H + 1.65, p.z + sd * 0.4], granite, 0.03);
+    b.shape(ball, [px, 1.3 + H + 2.4, p.z + sd * 0.4], [0.45, 0.6, 0.42], bronze, 0.03);
+    b.shape(ball, [px, 1.3 + H + 3.15, p.z + sd * 0.4], [0.22, 0.24, 0.22], bronze, 0.02);
+    limb(b, V(px - x, 1.3 + H + 2.7, p.z - mid + sd * 0.4), V(px - x + f * 0.3, 1.3 + H + 3.6, p.z - mid + sd * 0.6), 0.07, bronze, 0.02);
+  }
+
+  // Pedestal escalonado con grupos escultóricos en las esquinas
+  b.box([5.2, 0.6, 5.2], [x, 1.2, mid], granite, 0.06);
+  b.box([4.4, 0.6, 4.4], [x, 1.8, mid], stone2, 0.05);
+  b.box([3.4, 2.4, 3.4], [x, 3.3, mid], stone, 0.07);
+  for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+    const gx = x + dx * 1.95;
+    const gz = mid + dz * 1.95;
+    b.shape(ball, [gx, 2.75, gz], [0.42, 0.55, 0.42], bronze, 0.03);
+    b.shape(ball, [gx, 3.45, gz], [0.22, 0.24, 0.22], bronze, 0.02);
+    b.shape(ball, [gx + dx * 0.3, 2.35, gz + dz * 0.3], [0.35, 0.18, 0.3], verd, 0.02);
+  }
+  b.box([0.1, 1.4, 2.2], [x + f * 1.72, 3.3, mid], stone2, 0.02); // relieve frontal
+  b.box([3.8, 0.3, 3.8], [x, 4.65, mid], stone2, 0.04);
+  // Columna con fuste estriado (aristas) y capitel
+  b.shape(new THREE.CylinderGeometry(0.75, 0.85, 4.6, 16), [x, 7.1, mid], [1, 1, 1], stone, 0.05);
+  for (const y of [5.3, 9.0]) b.shape(new THREE.TorusGeometry(0.82, 0.08, 5, 20).rotateX(Math.PI / 2), [x, y, mid], [1, 1, 1], stone2, 0);
+  b.box([2.2, 0.35, 2.2], [x, 9.55, mid], stone2, 0.04);
+  b.box([2.5, 0.25, 2.5], [x, 9.85, mid], stone, 0.03);
+
+  // Estatua ecuestre: caballo encabritado al paso, mirando al paseo, y el rey con bastón
+  const by = 10.0;
+  const hb = V(f * 0.1, by + 1.05, 0); // cuerpo
+  limb(b, V(-f * 0.55, by + 1.0, 0), V(f * 0.6, by + 1.15, 0), 0.38, bronze, 0.035);
+  limb(b, V(f * 0.6, by + 1.3, 0), V(f * 0.95, by + 1.95, 0), 0.2, bronze, 0.03); // cuello
+  limb(b, V(f * 0.95, by + 1.95, 0), V(f * 1.3, by + 1.8, 0), 0.15, bronze, 0.03); // cabeza
+  b.shape(cone, [x + f * 0.9, by + 2.2, mid], [0.05, 0.16, 0.05], bronze, 0); // orejas
+  limb(b, V(f * 0.55, by + 1.3, 0), V(f * 0.85, by + 1.95, 0.05), 0.1, verd, 0); // crin
+  for (const pz of [-0.18, 0.18]) {
+    limb(b, V(f * 0.5, by + 0.85, pz), V(f * 0.55, by + 0.05, pz), 0.08, bronze, 0.02); // patas delanteras
+    limb(b, V(-f * 0.45, by + 0.85, pz), V(-f * 0.5, by + 0.05, pz), 0.08, bronze, 0.02); // traseras
+  }
+  limb(b, V(f * 0.55, by + 0.9, 0.18), V(f * 0.85, by + 0.55, 0.18), 0.08, bronze, 0.02); // mano alzada
+  limb(b, V(-f * 0.6, by + 1.1, 0), V(-f * 0.85, by + 0.5, 0), 0.07, bronze, 0.02); // cola
+  // Jinete
+  limb(b, V(0, by + 1.45, 0), V(f * 0.05, by + 2.2, 0), 0.24, bronze, 0.03);
+  b.shape(ball, [x + f * 0.08, by + 2.5, mid], [0.17, 0.19, 0.17], bronze, 0.02);
+  for (const pz of [-0.32, 0.32]) limb(b, V(0, by + 1.4, pz * 0.7), V(f * 0.15, by + 0.85, pz), 0.08, bronze, 0.02); // piernas
+  limb(b, V(f * 0.05, by + 2.05, 0.25), V(f * 0.5, by + 2.3, 0.45), 0.06, bronze, 0.02); // brazo con bastón
+  limb(b, V(f * 0.5, by + 2.3, 0.45), V(f * 0.8, by + 2.55, 0.5), 0.025, "#2f3a2f", 0);
+  void hb;
+}

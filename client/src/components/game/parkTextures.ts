@@ -347,3 +347,62 @@ export function panotTexture(base: string) {
   cache.set(key, t);
   return t;
 }
+
+// Albero de Madrid: arena fina compactada, con manchas de pisada, granito menudo y alguna
+// piedrecilla suelta; sin las piedras gordas de la gravilla.
+export function alberoTexture(path: string) {
+  const key = "a" + path;
+  if (cache.has(key)) return cache.get(key)!;
+  const { c, g } = canvas();
+  const rnd = seededRandom(41);
+  g.fillStyle = path;
+  g.fillRect(0, 0, SIZE, SIZE);
+  // Zonas más pisadas (oscuras y lisas) y arena suelta (más clara)
+  for (let i = 0; i < 120; i++) {
+    const x = rnd() * SIZE, y = rnd() * SIZE, r = 30 + rnd() * 70;
+    const dark = rnd() < 0.5;
+    wrap((dx, dy) => {
+      const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r);
+      gr.addColorStop(0, dark ? "rgba(120,80,30,0.05)" : "rgba(255,245,215,0.06)");
+      gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr;
+      g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2);
+    }, x, y, r);
+  }
+  // Grano fino de arena
+  for (let i = 0; i < 30000; i++) {
+    g.fillStyle = shade(path, (rnd() - 0.5) * 3);
+    g.globalAlpha = 0.5 + rnd() * 0.4;
+    const w = rnd() < 0.3 ? 2 : 1.2;
+    g.fillRect(rnd() * SIZE, rnd() * SIZE, w, w);
+  }
+  // Granito menudo y alguna piedrecilla
+  const bits = [shade(path, -1.0), shade(path, 0.9), "#c9c1b0", "#9a8f7c", "#efe6d0"];
+  for (let i = 0; i < 1800; i++) {
+    const x = rnd() * SIZE, y = rnd() * SIZE;
+    const rx = 1.0 + rnd() * (rnd() < 0.12 ? 2.4 : 1.3), ry = rx * (0.6 + rnd() * 0.4), a = rnd() * Math.PI;
+    const col = bits[Math.floor(rnd() * bits.length)];
+    wrap((dx, dy) => {
+      g.globalAlpha = 0.35;
+      g.fillStyle = "#5a4020";
+      g.beginPath(); g.ellipse(x + dx + 0.6, y + dy + 0.8, rx, ry, a, 0, Math.PI * 2); g.fill();
+      g.globalAlpha = 0.9;
+      g.fillStyle = col;
+      g.beginPath(); g.ellipse(x + dx, y + dy, rx, ry, a, 0, Math.PI * 2); g.fill();
+    }, x, y, 4);
+  }
+  // Huellas de pisadas sueltas
+  for (let i = 0; i < 40; i++) {
+    const x = rnd() * SIZE, y = rnd() * SIZE, a = rnd() * Math.PI * 2;
+    wrap((dx, dy) => {
+      g.globalAlpha = 0.07;
+      g.fillStyle = "#6b4a20";
+      g.beginPath(); g.ellipse(x + dx, y + dy, 5, 11, a, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(x + dx + Math.cos(a) * 12, y + dy + Math.sin(a) * 12, 5, 11, a, 0, Math.PI * 2); g.fill();
+    }, x, y, 20);
+  }
+  g.globalAlpha = 1;
+  const t = finish(c);
+  cache.set(key, t);
+  return t;
+}

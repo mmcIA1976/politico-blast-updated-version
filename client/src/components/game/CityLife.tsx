@@ -45,7 +45,7 @@ type Walker = { x: number; z: number; dir: 1 | -1; speed: number; jacket: string
 // ---------- Peatones de Santiago articulados ----------
 // Cuerpo de proporciones adultas con caderas, rodillas, hombros, codos y cabeza, para que
 // anden con zancada de verdad, se paren, celebren o salgan corriendo.
-export type Kind = "pilgrim" | "umbrella" | "local" | "jogger" | "dogwalker" | "cyclist" | "rower";
+export type Kind = "pilgrim" | "umbrella" | "local" | "jogger" | "dogwalker" | "cyclist" | "rower" | "vendor";
 export type Person = {
   x: number; z: number; baseX: number; dir: 1 | -1; speed: number; jacket: string; skin: string; trousers: string; hat: boolean; hair: string;
   kind: Kind; umbrella: string; phase: number; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
