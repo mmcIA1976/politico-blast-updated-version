@@ -285,11 +285,10 @@ export function Enemies() {
               <ScooterEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
             )}
             {enemy.type === "militante" && (
-              <SpawnFx kind="drop" spawnTime={enemy.spawnTime}>
-                <AttackPose id={enemy.id} style="hop" strength={0.5}>
-                  <MilitanteEnemy id={enemy.id} health={enemy.health} maxHealth={enemy.maxHealth} />
-                </AttackPose>
-              </SpawnFx>
+              // Ya están en su sitio, como la gente del parque (sin caer del cielo)
+              <AttackPose id={enemy.id} style="hop" strength={0.5}>
+                <MilitanteEnemy id={enemy.id} health={enemy.health} maxHealth={enemy.maxHealth} />
+              </AttackPose>
             )}
             {enemy.type === "booth" && (
               <BoothEnemy health={enemy.health} maxHealth={enemy.maxHealth} />

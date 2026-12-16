@@ -718,8 +718,8 @@ export function GameManager() {
     const remainingToSpawn = maxEnemies - levelEnemiesSpawned.current;
     // Contar TODOS los enemigos excepto bosses para el límite de 4 en pantalla
     // (la caseta no cuenta: es un objeto fijo del nivel)
-    const currentEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "booth").length;
-    const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth").length;
+    const currentEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "booth" && e.type !== "militante").length;
+    const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth" && e.type !== "militante").length;
     
     // Límite de 4 enemigos en pantalla (excepto bosses)
     // Caseta de armadura: está ya colocada desde que empieza el nivel, a mitad de recorrido,
@@ -869,7 +869,7 @@ export function GameManager() {
       const spots = militanteSpots(level);
       spots.forEach((sp, gi) => {
         const key = `${level}-${gi}`;
-        if (militantesSpawned.current[key] || playerPosition.z < sp.z - 30 || playerPosition.z > sp.z - 6) return;
+        if (militantesSpawned.current[key] || playerPosition.z < sp.z - 70 || playerPosition.z > sp.z - 6) return;
         militantesSpawned.current[key] = true;
         const n = gi % 2 === 0 ? 3 : 2;
         for (let i = 0; i < n; i++) {
@@ -1300,7 +1300,7 @@ export function GameManager() {
           return enemy;
         }
         
-        const newShootTimer = Math.max(0, enemy.shootTimer - delta);
+        let newShootTimer = Math.max(0, enemy.shootTimer - delta);
         
         // Los enemigos rodean la plaza del monumento en lugar de atravesarlo
         if (monument && enemy.type !== "boss" && enemy.type !== "toucan") {
@@ -1313,6 +1313,8 @@ export function GameManager() {
             newZ = monument.z + (md ? mdz * k : 0);
           }
         }
+        // Las militantes están ahí como gente más: no atacan hasta que te acercas
+        if (enemy.type === "militante" && newZ - playerPosition.z > 24) newShootTimer = Math.max(newShootTimer, 1.2);
         const isAheadOfPlayer = newZ > playerPosition.z - 3;
         
         if (newShootTimer <= 0 && isAheadOfPlayer) {
