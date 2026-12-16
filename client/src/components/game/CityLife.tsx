@@ -47,7 +47,7 @@ type Walker = { x: number; z: number; dir: 1 | -1; speed: number; jacket: string
 // ---------- Peatones de Santiago articulados ----------
 // Cuerpo de proporciones adultas con caderas, rodillas, hombros, codos y cabeza, para que
 // anden con zancada de verdad, se paren, celebren o salgan corriendo.
-export type Kind = "pilgrim" | "umbrella" | "local" | "jogger" | "dogwalker" | "cyclist" | "rower" | "vendor";
+export type Kind = "pilgrim" | "umbrella" | "local" | "jogger" | "dogwalker" | "cyclist" | "rower" | "vendor" | "tourist";
 export type Person = {
   x: number; z: number; baseX: number; dir: 1 | -1; speed: number; jacket: string; skin: string; trousers: string; hat: boolean; hair: string;
   kind: Kind; umbrella: string; phase: number; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
@@ -311,32 +311,72 @@ function Cyclist({ color }: { color: string }) {
   );
 }
 
+// Bici urbana (Bicing) para los ciclistas articulados del carril bici
+const CBG = {
+  wheel: new THREE.TorusGeometry(0.34, 0.05, 6, 16),
+  bar: new THREE.CylinderGeometry(0.035, 0.035, 1, 6),
+  box: new THREE.BoxGeometry(1, 1, 1),
+};
+function CityBike({ color, wheels }: { color: string; wheels: (el: THREE.Group | null, k: number) => void }) {
+  return (
+    <group>
+      {[-0.55, 0.55].map((z, k) => (
+        <group key={z} position={[0, 0.36, z]}>
+          <group ref={(el) => wheels(el, k)}>
+            <group rotation={[0, Math.PI / 2, 0]}>
+              <Part geo={CBG.wheel} color="#1d1b22" at={[0, 0, 0]} line={1.1} />
+              <Part geo={CBG.bar} color="#9a9aa6" at={[0, 0, 0]} scale={[0.4, 0.62, 0.4]} line={0} />
+              <Part geo={CBG.bar} color="#9a9aa6" at={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} scale={[0.4, 0.62, 0.4]} line={0} />
+            </group>
+          </group>
+        </group>
+      ))}
+      <Part geo={CBG.bar} color={color} at={[0, 0.6, 0]} rot={[Math.PI / 2, 0, 0]} scale={[1, 1.05, 1]} line={1.3} />
+      <Part geo={CBG.bar} color={color} at={[0, 0.5, -0.32]} rot={[0.5, 0, 0]} scale={[1, 0.5, 1]} line={1.3} />
+      <Part geo={CBG.bar} color="#3a3a48" at={[0, 0.82, 0.5]} rot={[-0.25, 0, 0]} scale={[1, 0.62, 1]} line={1.3} />
+      <Part geo={CBG.bar} color="#3a3a48" at={[0, 1.12, 0.56]} rot={[0, 0, Math.PI / 2]} scale={[1, 0.6, 1]} line={1.3} />
+      <Part geo={CBG.box} color="#1d1b22" at={[0, 0.88, -0.24]} scale={[0.18, 0.06, 0.32]} line={1.1} />
+      <Part geo={CBG.box} color="#e8392f" at={[0, 0.85, 0.72]} scale={[0.36, 0.22, 0.28]} line={1.08} />
+    </group>
+  );
+}
+
 function BarcelonaLife() {
-  const tourists = useMemo<Tourist[]>(() => {
-    const out: Tourist[] = [];
-    for (let i = 0; i < 10; i++) {
+  // Turistas con cámara, mochila y gorra, vecinos que miran el móvil y gente que pasea.
+  // Se paran a hacer fotos, y echan a correr si hay tiros cerca.
+  const walkers = useMemo<Person[]>(() => {
+    const out: Person[] = [];
+    for (let i = 0; i < 12; i++) {
       const side = i % 2 ? 1 : -1;
+      const baseX = side * (15.4 + (i % 3) * 0.9);
+      const kind: Kind = i % 3 === 2 ? "local" : "tourist";
       out.push({
-        x: side * (15.4 + (i % 3) * 0.9),
-        z: i * 7,
-        dir: i % 3 === 0 ? -1 : 1,
-        speed: 0.9 + (i % 4) * 0.2,
-        jacket: TSHIRTS[i % TSHIRTS.length],
-        skin: SKINS[(i + 1) % SKINS.length],
-        hat: false,
-        phase: i * 1.3,
-        gear: i % 2 ? "camera" : "map",
-        cap: ["#e8392f", "#2d5c9e", "#ffffff", "#ffd34d"][i % 4],
+        x: baseX, baseX, z: i * 6, dir: i % 3 === 0 ? -1 : 1, speed: 0.95 + (i % 4) * 0.18,
+        jacket: kind === "tourist" ? TSHIRTS[i % TSHIRTS.length] : JACKETS[i % JACKETS.length], skin: SKINS[(i + 1) % SKINS.length],
+        trousers: kind === "tourist" ? ["#d9c9a0", "#3a3a48", "#2d3e5c", "#8a7f6a"][i % 4] : TROUSERS[i % TROUSERS.length],
+        hat: kind === "tourist" && i % 2 === 0, hair: HAIR[i % HAIR.length], kind, umbrella: ["#e8392f", "#2d5c9e", "#ffffff", "#ffd34d"][i % 4],
+        phase: i * 1.3, state: "walk", t: 3 + (i % 5) * 1.7, cheered: false, blend: 1,
       });
     }
     return out;
   }, []);
-  const parts = useRef<(THREE.Group | null)[][]>([]);
+  const rigs = useMemo<Rig[]>(() => walkers.map(() => newRig()), [walkers]);
   const holders = useRef<(THREE.Group | null)[]>([]);
+  const cams = useRef<(THREE.Group | null)[]>([]);
 
   // Ciclistas por el carril bici pintado de verde, cada uno en su sentido
   const bikes = useMemo(() => [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 9.6 : -9.6, z: i * 18, dir: i % 2 ? -1 : 1, speed: 4.5 + i * 0.4, color: TSHIRTS[(i * 2) % TSHIRTS.length] })), []);
   const bikeRefs = useRef<(THREE.Group | null)[]>([]);
+  const riders = useMemo<Person[]>(
+    () =>
+      bikes.map((c, i) => ({
+        kind: "cyclist", x: 0, z: 0, baseX: 0, dir: 1, speed: c.speed, jacket: c.color, skin: SKINS[(i + 2) % SKINS.length], trousers: TROUSERS[i % TROUSERS.length],
+        hat: i % 2 === 0, hair: HAIR[(i + 1) % HAIR.length], umbrella: "#ffd400", phase: i * 1.7, state: "walk", t: 0, cheered: false, blend: 1,
+      })),
+    [bikes],
+  );
+  const riderRigs = useMemo(() => riders.map(() => newRig()), [riders]);
+  const bikeWheels = useRef<(THREE.Group | null)[][]>([]);
 
   // Estatua humana dorada: saluda con una reverencia cuando pasas cerca
   const statue = useRef({ x: 17.2, z: 40 });
@@ -353,19 +393,63 @@ function BarcelonaLife() {
     const pz = playerWorldPosition.z;
     const t = state.clock.elapsedTime;
 
-    tourists.forEach((w, i) => {
-      w.z += w.dir * w.speed * dt;
-      if (w.z < pz - 16) w.z += 70;
-      if (w.z > pz + 54) w.z -= 70;
-      const g = holders.current[i];
-      if (g) g.position.set(w.x, 0, w.z);
-      const p = parts.current[i];
-      if (p) {
-        const sw = Math.sin(t * w.speed * 5 + w.phase) * 0.5;
-        if (p[1]) p[1].rotation.x = sw;
-        if (p[2]) p[2].rotation.x = -sw;
-        if (p[0]) p[0].position.y = Math.abs(Math.sin(t * w.speed * 5 + w.phase)) * 0.05;
+    const game = useArcadeGame.getState();
+    const threat = (x: number, z: number) => {
+      for (const b of game.bullets) if (Math.abs(b.position.x - x) < 6 && Math.abs(b.position.z - z) < 6) return b.position.z;
+      for (const g of game.grenades) if (g.exploding && Math.hypot(g.position.x - x, g.position.z - z) < 10) return g.position.z;
+      return null;
+    };
+    walkers.forEach((w, i) => {
+      w.t -= dt;
+      const tz = w.state === "flee" ? null : threat(w.x, w.z);
+      if (tz !== null) {
+        w.state = "flee";
+        w.t = 2.8;
+        w.dir = w.z >= tz ? 1 : -1;
       }
+      if (w.state === "walk") {
+        w.z += w.dir * w.speed * dt;
+        // No se paran en mitad de la calle lateral
+        if (w.t <= 0 && !inSideStreet(3, w.z, 1)) {
+          w.state = "pause";
+          w.t = 2 + Math.random() * 2.6;
+        }
+      } else if (w.state === "flee") {
+        w.z += w.dir * 4.8 * dt;
+        if (w.t <= 0) {
+          w.state = "walk";
+          w.t = 6 + Math.random() * 6;
+        }
+      } else if (w.t <= 0) {
+        w.state = "walk";
+        w.t = 5 + Math.random() * 7;
+      }
+      const target = w.state === "walk" || w.state === "flee" ? 1 : 0;
+      w.blend += (target - w.blend) * Math.min(1, dt * 6);
+      if (w.z < pz - 16) w.z += 72;
+      if (w.z > pz + 56) w.z -= 72;
+      const g = holders.current[i];
+      if (g) {
+        g.position.set(w.x, 0, w.z);
+        // Parados, los turistas se giran hacia la calle para hacer la foto
+        const face = w.state === "pause" && w.kind === "tourist" ? -Math.sign(w.baseX) * Math.PI / 2 : w.dir > 0 ? 0 : Math.PI;
+        g.rotation.y = face;
+      }
+      poseRig(rigs[i], w, t);
+      const r = rigs[i];
+      const photo = w.kind === "tourist" && w.state === "pause";
+      if (photo && r.armR && r.armL && r.foreR && r.foreL && r.head) {
+        // Cámara a la cara con las dos manos
+        r.armR.rotation.x = -1.25;
+        r.foreR.rotation.x = -1.55;
+        r.armL.rotation.x = -1.25;
+        r.foreL.rotation.x = -1.55;
+        r.armR.rotation.z = 0.25;
+        r.armL.rotation.z = -0.25;
+        r.head.rotation.x = 0;
+      }
+      const cam = cams.current[i];
+      if (cam) cam.visible = w.kind === "tourist";
     });
 
     bikes.forEach((c, i) => {
@@ -377,6 +461,8 @@ function BarcelonaLife() {
         g.position.set(c.x, 0, c.z);
         g.rotation.set(0, c.dir > 0 ? 0 : Math.PI, Math.sin(t * 3 + i) * 0.04);
       }
+      poseRig(riderRigs[i], riders[i], t);
+      (bikeWheels.current[i] || []).forEach((wh) => wh && (wh.rotation.x -= dt * c.speed * 3));
     });
 
     const st = statue.current;
@@ -403,14 +489,34 @@ function BarcelonaLife() {
 
   return (
     <>
-      {tourists.map((w, i) => (
+      {walkers.map((w, i) => (
         <group key={i} ref={(el) => (holders.current[i] = el)}>
-          <TouristFig w={w} refs={parts} i={i} />
+          <PersonFigure
+            p={w}
+            rig={rigs[i]}
+            extra={
+              w.kind === "tourist"
+                ? {
+                    // Mochila a la espalda y cámara de fotos colgando de la mano
+                    torso: <Part geo={BG.box} color={["#2d5c9e", "#3a3a48", "#c4362f"][i % 3]} at={[0, 0.3, -0.24]} scale={[0.3, 0.36, 0.16]} line={1.08} />,
+                    handR: (
+                      <group ref={(el) => (cams.current[i] = el)} position={[-0.05, -0.02, 0.06]}>
+                        <Part geo={BG.cam} color="#1e1b22" at={[0, 0, 0]} line={1.1} />
+                        <Part geo={BG.lens} color="#3a3a48" at={[0, 0, 0.1]} line={0} />
+                      </group>
+                    ),
+                  }
+                : undefined
+            }
+          />
         </group>
       ))}
       {bikes.map((c, i) => (
         <group key={i} ref={(el) => (bikeRefs.current[i] = el)}>
-          <Cyclist color={c.color} />
+          <CityBike color={c.color} wheels={(el, k) => ((bikeWheels.current[i] ??= [])[k] = el)} />
+          <group position={[0, 0.02, -0.22]}>
+            <PersonFigure p={riders[i]} rig={riderRigs[i]} />
+          </group>
         </group>
       ))}
       <group ref={statueRef}>
