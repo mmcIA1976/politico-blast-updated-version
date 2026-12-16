@@ -745,6 +745,7 @@ export function RideStage() {
             if (!r.air && Math.abs(r.x - c.x) < 1.0 + CAR_HALF_W && Math.abs(r.z - c.z) < 4.3) crash("¡CONTRA LA PATRULLA!");
             continue;
           }
+          const z0 = c.z;
           // ¿Viene un río? Decide: saltar por la rampa o frenar derrapando antes del agua
           const j = r.jumps.find((q) => q.z + GAP_END > c.z && q.z - c.z < 26);
           if (j && (c.plan === null || c.planJ !== j.z) && c.z < j.z) {
@@ -803,9 +804,33 @@ export function RideStage() {
               }
             } else if (r.t > c.next) c.aim = CHASE_AIM;
           }
-          c.vx += (c.lane - c.x) * dt * 2;
+          // Barricada delante: busca el hueco más cercano y se mete por él
+          const wall = r.walls.find((w) => w.z > c.z - 0.5 && w.z - c.z < 24);
+          if (wall && !c.air) {
+            const gaps: number[] = [];
+            if (wall.segs.length && wall.segs[0][0] > -ROAD_HALF + 2) gaps.push((-ROAD_HALF + wall.segs[0][0]) / 2);
+            for (let k = 1; k < wall.segs.length; k++) gaps.push((wall.segs[k - 1][1] + wall.segs[k][0]) / 2);
+            const last = wall.segs[wall.segs.length - 1];
+            if (last && last[1] < ROAD_HALF - 2) gaps.push((last[1] + ROAD_HALF) / 2);
+            if (gaps.length) c.lane = gaps.reduce((a, b) => (Math.abs(b - c.x) < Math.abs(a - c.x) ? b : a));
+          }
+          c.vx += (c.lane - c.x) * dt * (wall ? 5 : 2);
           c.vx *= Math.pow(0.2, dt);
           c.x += c.vx * dt;
+          // Si al llegar a la barricada no ha podido meterse por el hueco, se estrella contra ella
+          if (wall && !c.air && z0 < wall.z && c.z >= wall.z - 2.2 && wall.segs.some(([a, b]) => c.x > a - 0.95 && c.x < b + 0.95)) {
+            c.z = wall.z - 2.3;
+            c.phase = "dead";
+            c.dieT = 0;
+            c.speed = 0;
+            blast(c.x, 0.9, c.z + 1.6, 1.4);
+            continue;
+          }
+          // Los bidones en llamas revientan al embestirlos
+          for (const b of r.barrels) if (b.alive && Math.abs(b.z - c.z) < 2.3 && Math.abs(b.x - c.x) < 1.4) {
+            b.alive = false;
+            blast(b.x, 0.8, b.z, 0.9);
+          }
           // Salto por la rampa del río
           if (!c.air && j && c.plan === "jump") {
             if (Math.abs(c.x - j.x) < RAMP_W / 2 && c.z >= j.z && c.z <= j.z + RAMP_L) c.y = ((c.z - j.z) / RAMP_L) * RAMP_H;
