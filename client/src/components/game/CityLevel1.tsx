@@ -11,7 +11,9 @@ import { building } from "./buildings";
 import { casaBatllo, flowerStall, laPedrera, palm } from "./gaudi";
 import { castanera, farolillos, plazaEspana, torreDelOro } from "./sevilla";
 import { levelStart } from "./rideConfig";
-import { giralda, sagradaFamilia, santiago, scaled } from "./monuments";
+import { giralda, santiago, scaled } from "./monuments";
+import { sagradaFamilia2 } from "./sagrada";
+import { gardenRing } from "./plants";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 const SEG = 30; // largo de cada tramo de calle
@@ -78,13 +80,8 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
   // Rotonda de verdad: isla ajardinada, marcas circulares, ceda el paso e isletas
   if (ring) {
     const r = MONUMENT_RADIUS;
-    b.shape(disc, [0, 0.11, mid], [r, 0.22, r], "#f2e6d0", 0.03);
-    b.shape(disc, [0, 0.14, mid], [r - 0.4, 0.26, r - 0.4], "#5aa84f");
-    b.shape(disc, [0, 0.16, mid], [r - 2.2, 0.3, r - 2.2], "#e9dcc4", 0.02);
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      b.shape(leafGeo, [Math.cos(a) * (r - 1.3), 0.45, mid + Math.sin(a) * (r - 1.3)], [0.32, 0.3, 0.32], i % 2 ? "#ff5a8a" : "#ffd34d", 0.03);
-    }
+    // Glorieta ajardinada: seto de boj, arbustos con flor y tejos (sin bolas de colores)
+    gardenRing(b, 0, mid, r, "#5aa84f", ["#ff5a8a", "#ffd34d", "#ffffff", "#b44dff"]);
     for (let i = 0; i < 40; i++) {
       const a = (i / 40) * Math.PI * 2;
       if (i % 2) continue;
@@ -95,7 +92,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       b.box([0.9, 0.22, 2.4], [0, 0.11, zz + (zz < mid ? -1 : 1)], "#f2e6d0", 0.04);
     }
     const mb = scaled(b, 0, mid, 0.5, 0.3, 0.3);
-    if (t.monument?.kind === "sagrada") sagradaFamilia(mb, 0, mid);
+    if (t.monument?.kind === "sagrada") sagradaFamilia2(scaled(b, 0, mid, 0.5, 0.36, 0.3), 0, mid);
     else if (t.monument?.kind === "giralda") giralda(mb, 1.5, mid + 3);
     else if (t.monument?.kind === "santiago") santiago(mb, 0, mid + 1);
   }
@@ -215,7 +212,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
             for (let k = 0; k < 6; k++) b.shape(leafGeo, [tx + Math.cos(k) * 0.95, 2 + (k % 3) * 0.3, mid + dz + Math.sin(k) * 0.95], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
           }
         } else if (t.monument?.kind === "santiago") santiago(mb, mx, mid + 1);
-        else if (t.monument?.kind === "sagrada") sagradaFamilia(mb, mx, mid);
+        else if (t.monument?.kind === "sagrada") sagradaFamilia2(mb, mx, mid);
         // Bancos de piedra frente al monumento
         for (const zz of [PLAZA_A + 2, PLAZA_B - 2]) b.box([0.6, 0.45, 2.4], [s * 16.6, 0.25, zz], "#c9c2b0", 0.05);
       }
