@@ -121,11 +121,6 @@ export function sagradaFamilia2(b: Builder, x: number, z: number) {
   portal(b, x, fz - 0.9, 3.6, 8.2, 7);
   portal(b, x - 3.5, fz - 0.9, 2.4, 6.2, 11);
   portal(b, x + 3.5, fz - 0.9, 2.4, 6.2, 13);
-  // El ciprés de la caridad con palomas blancas y el pelícano
-  b.shape(cone, [x, 10.8, fz - 1.4], [1.25, 4.6, 1.25], "#2f7a3a", 0.06);
-  for (let i = 0; i < 7; i++) b.shape(ball, [x + Math.cos(i * 2.1) * (0.9 - i * 0.08), 9.2 + i * 0.5, fz - 1.4 + Math.sin(i * 2.1) * 0.6 - 0.6], [0.2, 0.15, 0.25], "#ffffff", 0.02);
-  b.shape(ball, [x, 13.4, fz - 1.4], [0.3, 0.3, 0.3], "#e8392f", 0.03);
-  b.box([0.1, 0.6, 0.1], [x, 13.9, fz - 1.4], "#ffffff", 0.02);
   // Cuatro campanarios del Nacimiento
   [-4.3, -1.6, 1.6, 4.3].forEach((dx, i) => bellTower(b, x + dx, fz - 0.2, 1.15, i === 1 || i === 2 ? 22 : 19.5, i));
 
