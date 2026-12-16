@@ -2,7 +2,7 @@ import { cityTheme } from "./cityThemes";
 
 // Minifases en vehículo entre ciudades. Al final de cada nivel de calle (1 a 6) un
 // bloqueo corta la calle y hay que subir al vehículo para escapar a la siguiente ciudad.
-export type Vehicle = "moto";
+export type Vehicle = "moto" | "patin";
 
 export const LEVEL_LENGTH = 59;
 export const RIDE_SECONDS = 30;
@@ -14,9 +14,10 @@ export const RAIL_X = 9.4; // quitamiedos
 export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 
 // police: patrullas de policía al otro lado de cada río, disparando desde los coches
-export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean }> = {
+// spikes: policías en los arcenes que tiran cadenas de pinchos (hay que saltarlas)
+export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean }> = {
   1: { vehicle: "moto", seed: 11, police: true },
-  2: { vehicle: "moto", seed: 23 },
+  2: { vehicle: "patin", seed: 23, spikes: true },
   3: { vehicle: "moto", seed: 37 },
   4: { vehicle: "moto", seed: 41 },
   5: { vehicle: "moto", seed: 59 },
@@ -49,14 +50,15 @@ export type RideEvent =
   | { kind: "barricade"; z: number; gaps: { x: number; w: number }[] }
   | { kind: "barrels"; z: number; xs: number[] }
   | { kind: "punks"; z: number; sides: (-1 | 1)[] }
-  | { kind: "jump"; z: number; x: number }; // rampa en x; después, el puente roto
+  | { kind: "jump"; z: number; x: number } // rampa en x; después, el puente roto
+  | { kind: "spikes"; z: number; side: -1 | 1; full: boolean }; // policía que tira una cadena de pinchos
 
 export const RAMP_W = 4.6;
 export const RAMP_L = 3.2;
 export const GAP_START = 4.2; // desde el inicio de la rampa
 export const GAP_END = 13.5;
 
-export function buildCourse(seed: number): RideEvent[] {
+export function buildCourse(seed: number, spikes = false): RideEvent[] {
   let r = seed * 9301 + 49297;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const pick = (a: number, b: number) => a + rnd() * (b - a);
@@ -67,10 +69,17 @@ export function buildCourse(seed: number): RideEvent[] {
   ];
   const out: RideEvent[] = [];
   let z = 55;
+  let sp = 0;
   const end = RIDE_LENGTH - 45;
-  for (const kind of plan) {
+  for (const k0 of plan) {
     if (z > end) break;
-    if (kind === "barrels") {
+    // Con policías de pinchos: uno de cada dos grupos de punkis y de bidones pasan a ser policías
+    let kind: RideEvent["kind"] = k0;
+    if (spikes && (k0 === "punks" || k0 === "barrels") && sp++ % 2 === 1) kind = "spikes";
+    if (kind === "spikes") {
+      out.push({ kind, z, side: rnd() < 0.5 ? -1 : 1, full: rnd() < 0.6 });
+      z += pick(18, 22);
+    } else if (kind === "barrels") {
       const n = 2 + Math.floor(rnd() * 2);
       const xs: number[] = [];
       for (let i = 0; i < n; i++) xs.push(lane());

@@ -13,6 +13,8 @@ import { cityTheme } from "./cityThemes";
 import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures";
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
+import { ElectricScooter } from "./ElectricScooter";
+import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
 import { speedFx } from "./SpeedTransition";
 import {
@@ -303,7 +305,25 @@ const COP_MAX_SHOTS = 2; // disparos de cada agente por puesto
 const COP_INTERVAL = 2.2; // segundos entre disparos de un mismo agente
 const COP_AIM = 0.5; // tiempo apuntando antes de disparar (aviso)
 
+// Policía de arcén que tira una cadena de pinchos de lado a lado de la calzada
+type Spiker = {
+  x: number; z: number; side: -1 | 1; full: boolean; alive: boolean;
+  anim: number; thrown: boolean; strip: number; dieT: number;
+  refs: React.MutableRefObject<CopRefs>; stripRef: React.MutableRefObject<THREE.Group | null>;
+};
+const STRIP_FULL = ROAD_HALF * 2;
+const STRIP_GAP = 3.4; // hueco que deja en el lado contrario cuando no cruza entera
+const STRIP_UNROLL = 0.45;
+const SCOOTER_JUMP = 7.6; // velocidad vertical del salto del patinete
+const stripLen = (s: Spiker) => (s.full ? STRIP_FULL : STRIP_FULL - STRIP_GAP);
+// Tramo de x que cubre la cadena ahora mismo (se despliega desde su arcén)
+const stripSpan = (s: Spiker): [number, number] => {
+  const cur = stripLen(s) * Math.min(1, s.strip / STRIP_UNROLL);
+  return s.side > 0 ? [ROAD_HALF - cur, ROAD_HALF] : [-ROAD_HALF, -ROAD_HALF + cur];
+};
+
 function makeRun(course: RideEvent[], police = false) {
+  const spikers: Spiker[] = [];
   const punks: Punkster[] = [];
   const barrels: Barrel[] = [];
   const walls: { z: number; segs: [number, number][] }[] = [];
@@ -313,6 +333,8 @@ function makeRun(course: RideEvent[], police = false) {
     if (e.kind === "punks") for (const side of e.sides) punks.push({ x: side * PUNK_X, z: e.z, side, alive: true, throws: 0, next: 0, anim: 0, dieT: 0, refs: { current: { root: null, arm: null, bottle: null } } });
     else if (e.kind === "barrels") for (const x of e.xs) barrels.push({ x, z: e.z + (v++ % 3) * 1.4, alive: true, ref: { current: null } });
     else if (e.kind === "jump") jumps.push({ z: e.z, x: e.x });
+    else if (e.kind === "spikes")
+      spikers.push({ x: e.side * PUNK_X, z: e.z, side: e.side, full: e.full, alive: true, anim: 0, thrown: false, strip: 0, dieT: 0, refs: { current: { root: null, arm: null, flash: null } }, stripRef: { current: null } });
     else {
       const gaps = [...e.gaps].sort((a, b) => a.x - b.x);
       const segs: [number, number][] = [];
@@ -339,7 +361,7 @@ function makeRun(course: RideEvent[], police = false) {
   return {
     x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0,
     lastShot: 0,
-    punks, barrels, walls, jumps, cops, cars,
+    punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
     copShots: Array.from({ length: MAX_COP_SHOTS }, (): CopShot => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, life: 0, rel: 99, ox: 0, oz: 0 })),
     molos: Array.from({ length: MAX_MOLOTOVS }, (): Molo => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, T: 1 })),
     puddles: Array.from({ length: MAX_PUDDLES }, (): Puddle => ({ on: false, x: 0, z: 0, life: 0 })),
@@ -355,13 +377,14 @@ const shotGlow = new THREE.MeshBasicMaterial({ color: "#ffb21e", toneMapped: fal
 export function RideStage() {
   // Se fija al montar: al terminar, el estado ya no tiene "ride" pero aún se pinta un instante
   const from = useRef(useArcadeGame.getState().ride?.from ?? 1).current;
-  const course = useMemo(() => buildCourse(RIDES[from]?.seed ?? from), [from]);
+  const course = useMemo(() => buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes), [from]);
+  const scooter = RIDES[from]?.vehicle === "patin";
   const [attempt, setAttempt] = useState(1);
   const run = useMemo(() => makeRun(course, !!RIDES[from]?.police), [course, attempt, from]); // nuevo estado en cada intento
   const startScore = useRef(useArcadeGame.getState().score);
   const { camera } = useThree();
   const [, getKeys] = useKeyboardControls<Controls>();
-  const { playHit, playGrenadeExplosion, playPlayerDamage } = useAudio();
+  const { playHit, playGrenadeExplosion, playPlayerDamage, playDodge } = useAudio();
   const finished = useRef(false);
 
   const bike = useRef<THREE.Group>(null);
@@ -405,10 +428,17 @@ export function RideStage() {
   };
 
   // Solo para pruebas: saltar a un punto del recorrido
-  (window as unknown as { __rideSkip?: (z: number) => void }).__rideSkip = (z: number) => {
+  (window as unknown as { __rideSkip?: (z: number, clear?: boolean) => void }).__rideSkip = (z: number, clear = false) => {
     run.z = z;
+    if (clear) {
+      // Solo pruebas: deja únicamente las cadenas de pinchos
+      run.barrels.forEach((b) => (b.alive = false));
+      run.walls.length = 0;
+      run.punks.forEach((p) => (p.alive = false));
+      run.jumps.length = 0;
+    }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const finish = () => {
     if (finished.current) return;
@@ -442,7 +472,16 @@ export function RideStage() {
     } else if (rideInfo.phase !== "done") {
       if (rideInfo.phase === "intro" && performance.now() - rideInfo.startedAt > 1200) rideInfo.phase = "go";
       r.t += dt;
-      const boost = keys.forward || tc.forward ? 3.5 : 0;
+      const up = !!(keys.forward || tc.forward);
+      const boost = up && !scooter ? 3.5 : 0;
+      // Patinete: ↑ salta (una vez por pulsación y solo con las ruedas en el suelo)
+      if (scooter && up && !r.jumpHeld && !r.air && !r.onRamp && rideInfo.phase === "go") {
+        r.air = true;
+        r.vy = SCOOTER_JUMP;
+        r.y = 0.02;
+        playDodge();
+      }
+      r.jumpHeld = up;
       const brake = keys.back || tc.back ? -5 : 0;
       const target = RIDE_SPEED + boost + brake;
       r.speed += (Math.min(target, RIDE_SPEED * Math.min(1, 0.25 + r.t * 0.8)) - r.speed) * Math.min(1, dt * 3);
@@ -500,6 +539,35 @@ export function RideStage() {
         for (const c of r.cars) if (Math.abs(r.x - c.x) < 1.5 && Math.abs(r.z - c.z) < 2.3) crash("¡CONTRA LA PATRULLA!");
         for (const c of r.cops) if (c.alive && Math.abs(r.x - c.x) < 0.6 && Math.abs(r.z - c.z) < 0.6) crash("¡DETENIDO!");
       }
+      // Cadenas de pinchos: solo pinchan con las ruedas en el suelo (comprobando el tramo
+      // recorrido en el fotograma, que a esta velocidad se avanza mucho)
+      if (r.y < 0.25)
+        for (const sp of r.spikers) {
+          if (sp.strip <= 0) continue;
+          const sz = sp.z - 1.2;
+          if (prevZ <= sz + 0.5 && r.z >= sz - 0.5) {
+            const [x0, x1] = stripSpan(sp);
+            if (r.x > x0 - 0.25 && r.x < x1 + 0.25) crash("¡PINCHAZO!");
+          }
+        }
+
+      // Policías de arcén: levantan el brazo (aviso) y tiran la cadena delante de ti
+      for (const sp of r.spikers) {
+        if (!sp.alive) sp.dieT += dt;
+        if (sp.thrown) {
+          sp.strip += dt;
+          continue;
+        }
+        if (!sp.alive) continue;
+        const ahead = sp.z - r.z;
+        if (sp.anim > 0) {
+          sp.anim -= dt;
+          if (sp.anim <= 0) {
+            sp.thrown = true;
+            sfxEnemyShot();
+          }
+        } else if (ahead < 30 && ahead > 12) sp.anim = 0.4;
+      }
 
       // Disparo con autopuntería suave hacia el blanco más cercano por delante
       if ((keys.shoot || tc.shooting) && t - r.lastShot > 0.16 && rideInfo.phase === "go") {
@@ -520,6 +588,7 @@ export function RideStage() {
           }
         };
         r.punks.forEach((p) => p.alive && consider(p.x, p.z));
+        r.spikers.forEach((p) => p.alive && consider(p.x, p.z));
         r.barrels.forEach((b) => b.alive && consider(b.x, b.z));
         const s = r.shots.find((q) => !q.on);
         if (s) Object.assign(s, { on: true, x: r.x + 0.25, y: r.y + 1.15, z: r.z + 1.3, dx, dz, life: 1.1 });
@@ -662,6 +731,14 @@ export function RideStage() {
             vfx("hitEnemy", c.x, 1.2, c.z);
           }
         }
+        for (const c of r.spikers) {
+          if (s.on && c.alive && (s.x - c.x) ** 2 + (s.z - c.z) ** 2 < 1.3 * 1.3) {
+            c.alive = false;
+            s.on = false;
+            st.addScore(250);
+            vfx("hitEnemy", c.x, 1.2, c.z);
+          }
+        }
         for (const c of r.cars) if (s.on && Math.abs(s.x - c.x) < 1.2 && Math.abs(s.z - c.z) < 2.2) s.on = false;
         for (const b of r.barrels) {
           if (s.on && b.alive && (s.x - b.x) ** 2 + (s.z - b.z) ** 2 < 0.8 * 0.8) {
@@ -690,7 +767,7 @@ export function RideStage() {
       tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -r.vx * 0.035);
       tilt.current.scale.set(1 + r.squash * 0.08, 1 - r.squash * 0.12, 1);
     }
-    wheels.current.forEach((w) => w && (w.rotation.x += (r.speed * dt) / 0.46));
+    wheels.current.forEach((w) => w && (w.rotation.x += (r.speed * dt) / (scooter ? 0.21 : 0.46)));
     if (shadow.current) {
       shadow.current.position.set(r.x, 0.04, r.z);
       shadow.current.scale.setScalar(Math.max(0.4, 1 - r.y * 0.12));
@@ -762,6 +839,25 @@ export function RideStage() {
       if (cr.arm) cr.arm.rotation.x += (target - cr.arm.rotation.x) * Math.min(1, dt * 14);
       if (cr.flash) cr.flash.visible = c.flashT > 0;
     }
+    for (const sp of r.spikers) {
+      const cr = sp.refs.current;
+      const g = sp.stripRef.current;
+      if (g) {
+        g.visible = sp.strip > 0;
+        g.scale.x = Math.max(0.001, (stripLen(sp) / STRIP_FULL) * Math.min(1, sp.strip / STRIP_UNROLL));
+      }
+      if (!cr.root) continue;
+      if (!sp.alive) {
+        cr.root.rotation.x = -Math.min(1.5, sp.dieT * 5);
+        cr.root.visible = sp.dieT < 1.6;
+        continue;
+      }
+      cr.root.rotation.y = Math.atan2(r.x - sp.x, r.z - sp.z);
+      // Brazo: arriba y atrás al preparar el lanzamiento, barrido hacia la calzada al tirar
+      const target = sp.anim > 0 ? -2.6 : sp.thrown && sp.strip < 0.35 ? -1.2 : -0.35;
+      if (cr.arm) cr.arm.rotation.x += (target - cr.arm.rotation.x) * Math.min(1, dt * 14);
+      if (cr.flash) cr.flash.visible = false;
+    }
     // Las balas de la policía son el mismo proyectil que el de los enemigos de la calle
     r.copShots.forEach((s, i) => {
       const o = copShotRefs.current[i];
@@ -825,6 +921,18 @@ export function RideStage() {
             <Cop ref={c.refs as React.MutableRefObject<CopRefs>} variant={i} />
           </group>
         ))}
+        {run.spikers.map((c, i) => (
+          <group key={`sp${i}`}>
+            <group position={[c.x, 0, c.z]} scale={1.4}>
+              <Cop ref={c.refs as React.MutableRefObject<CopRefs>} variant={i + 2} />
+            </group>
+            <group position={[c.side * ROAD_HALF, 0.02, c.z - 1.2]} rotation={[0, c.side > 0 ? Math.PI : 0, 0]}>
+              <group ref={(el) => (c.stripRef.current = el)} visible={false}>
+                <SpikeStrip />
+              </group>
+            </group>
+          </group>
+        ))}
         {run.punks.map((p, i) => (
           <group key={`p${i}`} position={[p.x, 0, p.z]} scale={1.4}>
             <Punk ref={p.refs as React.MutableRefObject<PunkRefs>} variant={i + from} />
@@ -835,10 +943,21 @@ export function RideStage() {
       {/* Moto con el soldado */}
       <group ref={bike}>
         <group ref={tilt}>
-          <Motorbike ref={wheels} />
-          <group position={[0, RIDER_Y, -0.32]}>
-            <Soldier riding />
-          </group>
+          {scooter ? (
+            <>
+              <ElectricScooter ref={wheels} />
+              <group position={[0, 0.8, -0.05]}>
+                <Soldier riding standing />
+              </group>
+            </>
+          ) : (
+            <>
+              <Motorbike ref={wheels} />
+              <group position={[0, RIDER_Y, -0.32]}>
+                <Soldier riding />
+              </group>
+            </>
+          )}
         </group>
       </group>
       <mesh ref={shadow} geometry={RG.disc}>

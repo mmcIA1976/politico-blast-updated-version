@@ -19,7 +19,7 @@ type Clip = "Idle" | "Idle_Shoot" | "Run_Gun" | "Run_Shoot";
 export const rideFx = { shot: 0 };
 const LEG_BONES = ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R"];
 
-export function Soldier({ riding = false }: { riding?: boolean } = {}) {
+export function Soldier({ riding = false, standing = false }: { riding?: boolean; standing?: boolean } = {}) {
   const { scene, animations } = useGLTF(MODEL_URL);
   const holder = useRef<THREE.Group>(null);
   const lean = useRef<THREE.Group>(null);
@@ -93,7 +93,7 @@ export function Soldier({ riding = false }: { riding?: boolean } = {}) {
         [RIDE_POSE.knee, 0],
       ];
       legs.forEach((b, i) => {
-        if (!b) return;
+        if (!b || standing) return; // de pie en el patinete: sin postura de sentado
         const prev = posed.current[i];
         if (prev && Math.abs(b.rotation.x - prev[0]) < 1e-6 && Math.abs(b.rotation.z - prev[1]) < 1e-6) return;
         b.rotation.x += add[i][0];

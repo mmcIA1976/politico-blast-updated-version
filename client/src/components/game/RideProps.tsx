@@ -1,6 +1,7 @@
 import { forwardRef, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { toonRamp } from "./comic";
 import { G as LG, SKINS } from "./CityLife";
 
@@ -417,3 +418,27 @@ export const Cop = forwardRef<CopRefs, { variant: number }>(function Cop({ varia
     </group>
   );
 });
+
+// Cadena de pinchos de la policía: banda negra y amarilla con dos filas de púas de acero.
+// Va de x=0 a x=+17,2 (se despliega escalando en x desde el arcén).
+const STRIP_GEO = (() => {
+  const L = 17.2;
+  const band: THREE.BufferGeometry[] = [];
+  const yellow: THREE.BufferGeometry[] = [];
+  const spikes: THREE.BufferGeometry[] = [];
+  band.push(new THREE.BoxGeometry(L, 0.08, 0.75).translate(L / 2, 0.04, 0));
+  for (let x = 0.2; x < L; x += 0.9) yellow.push(new THREE.BoxGeometry(0.45, 0.09, 0.77).translate(x + 0.22, 0.045, 0));
+  for (let x = 0.2; x < L; x += 0.36)
+    for (const z of [-0.2, 0.2]) spikes.push(new THREE.ConeGeometry(0.1, 0.38, 5).translate(x + (z > 0 ? 0.18 : 0), 0.27, z));
+  return { band: mergeGeometries(band), yellow: mergeGeometries(yellow), spikes: mergeGeometries(spikes) };
+})();
+const steel = new THREE.MeshToonMaterial({ color: "#d6d9e2", gradientMap: toonRamp });
+export function SpikeStrip() {
+  return (
+    <group>
+      <mesh geometry={STRIP_GEO.band} material={tm("#1e1b22")} />
+      <mesh geometry={STRIP_GEO.yellow} material={tm("#ffd23a")} />
+      <mesh geometry={STRIP_GEO.spikes} material={steel} />
+    </group>
+  );
+}
