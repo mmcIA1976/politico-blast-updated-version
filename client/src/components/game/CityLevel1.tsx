@@ -92,7 +92,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       b.box([0.9, 0.22, 2.4], [0, 0.11, zz + (zz < mid ? -1 : 1)], "#f2e6d0", 0.04);
     }
     const mb = scaled(b, 0, mid, 0.5, 0.3, 0.3);
-    if (t.monument?.kind === "sagrada") sagradaFamilia2(scaled(b, 0, mid, 0.5, 0.36, 0.3), 0, mid);
+    if (t.monument?.kind === "sagrada") sagradaFamilia2(scaled(b, 0, mid, 0.5, 0.3, 0.3), 0, mid);
     else if (t.monument?.kind === "giralda") giralda(mb, 1.5, mid + 3);
     else if (t.monument?.kind === "santiago") santiago(mb, 0, mid + 1);
   }
