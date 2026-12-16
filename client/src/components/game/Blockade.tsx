@@ -11,7 +11,7 @@ import { CrabBody } from "./CreatureBodies";
 import { PhotoHead } from "./PhotoHead";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
-import { KenneyCar } from "./KenneyCar";
+import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { Soldier } from "./Soldier";
 import { BarricadeRun, Punk, Ramp, type PunkRefs } from "./RideProps";
 import { downArrow } from "./BoothIndicator";
@@ -203,9 +203,10 @@ export function Blockade() {
           {RIDES[level]?.vehicle === "coche" ? (
             <>
               <KenneyCar model="hatchback-sports" />
+              <CarSunroof />
               {launching && (
-                <group position={[0, 0.75, -0.25]}>
-                  <Soldier riding />
+                <group position={[0, 1.42, -0.55]}>
+                  <Soldier riding standing />
                 </group>
               )}
             </>

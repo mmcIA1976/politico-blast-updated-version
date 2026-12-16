@@ -14,7 +14,7 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
-import { KenneyCar } from "./KenneyCar";
+import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
 import { speedFx } from "./SpeedTransition";
@@ -1077,8 +1077,9 @@ export function RideStage() {
           {carRide ? (
             <>
               <KenneyCar model="hatchback-sports" />
-              <group position={[0, 0.75, -0.25]}>
-                <Soldier riding />
+              <CarSunroof />
+              <group position={[0, 1.42, -0.55]}>
+                <Soldier riding standing />
               </group>
             </>
           ) : scooter ? (

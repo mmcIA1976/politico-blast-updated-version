@@ -76,3 +76,19 @@ export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0 }: { mode
 
 // Giro para que el morro de los modelos de Kenney apunte a +z
 export const KENNEY_CAR_FRONT = 0;
+
+// Techo solar abierto del deportivo de las persecuciones: el soldado asoma de cintura para
+// arriba por el hueco (el resto del cuerpo queda dentro del coche)
+const roofDark = new THREE.MeshBasicMaterial({ color: "#141018" });
+const roofGlass = new THREE.MeshToonMaterial({ color: "#3a4a6b", gradientMap: toonRamp });
+const roofBox = new THREE.BoxGeometry(1, 1, 1);
+export function CarSunroof() {
+  return (
+    <group>
+      <mesh geometry={roofBox} material={roofDark} position={[0, 1.875, -0.55]} scale={[0.95, 0.02, 0.95]} />
+      <mesh geometry={roofBox} material={inkMat} position={[0, 1.872, -0.55]} scale={[1.02, 0.018, 1.02]} />
+      {/* Cristal del techo deslizado hacia atrás */}
+      <mesh geometry={roofBox} material={roofGlass} position={[0, 1.9, -1.2]} scale={[0.9, 0.03, 0.6]} />
+    </group>
+  );
+}
