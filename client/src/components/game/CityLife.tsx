@@ -3,6 +3,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { inSideStreet } from "./CityLevel1";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 import { cityTheme, monumentZone } from "./cityThemes";
@@ -380,6 +381,7 @@ function BarcelonaLife() {
 
     const st = statue.current;
     if (st.z < pz - 16) st.z += 75;
+    while (inSideStreet(3, st.z, 2.5)) st.z += 9; // nunca en la boca de una calle lateral
     if (statueRef.current) statueRef.current.position.set(st.x, 0, st.z);
     if (statueBody.current) {
       const near = Math.hypot(playerWorldPosition.x - st.x, pz - st.z) < 6;

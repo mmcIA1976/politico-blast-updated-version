@@ -1,3 +1,4 @@
+import { SideTraffic } from "./SideTraffic";
 import { VfxManager } from "./Vfx";
 import { DodgeHint } from "./DodgeHint";
 import { Canvas } from "@react-three/fiber";
@@ -127,6 +128,7 @@ export function Game() {
                 <Blockade />
                 {santiago && <WetStreet quality={isMobile ? "low" : "high"} />}
                 <Traffic />
+                <SideTraffic />
                 <CityToldos />
                 <PowerUps />
                 <GameManager />

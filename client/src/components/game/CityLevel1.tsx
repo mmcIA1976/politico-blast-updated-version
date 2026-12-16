@@ -6,7 +6,7 @@ import { toonRamp } from "./comic";
 import { builder, seeded } from "./cityBuilder";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { TILE, asphaltTexture, panotTexture, slabTexture } from "./parkTextures";
-import { MONUMENT_RADIUS, SIDE_MONUMENT_X, monumentZone, type CityTheme } from "./cityThemes";
+import { MONUMENT_RADIUS, SIDE_MONUMENT_X, cityTheme, monumentZone, type CityTheme } from "./cityThemes";
 import { building } from "./buildings";
 import { casaBatllo, flowerStall, laPedrera, palm } from "./gaudi";
 import { castanera, farolillos, plazaEspana, torreDelOro } from "./sevilla";
@@ -28,6 +28,25 @@ const bollardGeo = new THREE.CylinderGeometry(0.13, 0.16, 0.7, 8);
 
 type Landmark = { kind: NonNullable<CityTheme["landmarks"]>[number]["kind"]; side: -1 | 1 };
 
+// Calle lateral de los cruces del Eixample (z dentro del tramo)
+export const CROSS_Z0 = 4.2;
+export const CROSS_Z1 = 11.8;
+export const CROSS_MID = (CROSS_Z0 + CROSS_Z1) / 2;
+// ¿Hay calle lateral (cruce del Eixample) en este punto de la calle? Mismo reparto de tramos
+// que CityLevel1: plantillas [11, 24, 37, 52] → cruce en los tramos impares, salvo la plaza
+// del monumento y los tramos de edificios singulares.
+export function sideStreetSeg(level: number, k: number) {
+  const t = cityTheme(level);
+  if (!t || t.style !== "eixample" || ((k % 4) + 4) % 4 % 2 !== 1) return false;
+  const zone = monumentZone(level);
+  if (zone && Math.floor(zone.z / SEG) === k) return false;
+  return !(t.landmarks ?? []).some((l) => Math.floor((levelStart(level) + l.at) / SEG) === k);
+}
+export function inSideStreet(level: number, z: number, margin = 0) {
+  const k = Math.floor(z / SEG);
+  const lz = z - k * SEG;
+  return sideStreetSeg(level, k) && lz > CROSS_Z0 - margin && lz < CROSS_Z1 + margin;
+}
 function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landmark) {
   const rnd = seeded(seed);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
@@ -36,9 +55,14 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
 
   // Calzada, aceras y bordillos
   b.box([25.8, 0.1, SEG], [0, -0.07, mid], t.road);
+  // En los cruces del Eixample la calle lateral corta la acera hasta la calzada principal
+  const sideStreet = t.style === "eixample" && seed % 2 === 0 && !plaza && !landmark;
+  const runs: [number, number][] = sideStreet ? [[0, CROSS_Z0], [CROSS_Z1, SEG]] : [[0, SEG]];
   for (const s of [-1, 1]) {
-    b.box([27, 0.1, SEG], [s * 26.4, -0.05, mid], t.sidewalk);
-    b.box([0.35, 0.14, SEG], [s * 13.05, -0.02, mid], "#f2e6d0");
+    for (const [z0, z1] of runs) {
+      b.box([27, 0.1, z1 - z0], [s * 26.4, -0.05, (z0 + z1) / 2], t.sidewalk);
+      b.box([0.35, 0.14, z1 - z0], [s * 13.05, -0.02, (z0 + z1) / 2], "#f2e6d0");
+    }
     b.box([0.18, 0.02, SEG], [s * 10.6, -0.01, mid], "#f7f0df");
   }
   // Líneas de carril
@@ -69,9 +93,13 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
     }
     if (crossing) {
       for (const s of [-1, 1]) {
-        b.box([24, 0.02, 7.6], [s * 32, 0.006, 8], t.road);
-        for (let x = 22; x < 44; x += 4) b.box([2, 0.025, 0.18], [s * x, 0.01, 8], "#f7f0df");
-        for (const zz of [5.2, 10.8]) for (let x = 21.4; x < 22.8; x += 0.5) b.box([0.3, 0.025, 1.6], [s * x, 0.012, zz], "#f7f0df");
+        // Calzada lateral desde el bordillo de la principal, con línea central, paso de cebra y ceda
+        b.box([31.2, 0.1, CROSS_Z1 - CROSS_Z0], [s * 28.5, -0.069, CROSS_MID], t.road);
+        for (let x = 22; x < 44; x += 4) b.box([2, 0.025, 0.18], [s * x, -0.01, CROSS_MID], "#f7f0df");
+        for (let z = CROSS_Z0 + 0.5; z < CROSS_Z1 - 0.3; z += 0.75) b.box([1.6, 0.025, 0.4], [s * 18.2, -0.01, z], "#f7f0df");
+        b.box([0.2, 0.025, (CROSS_Z1 - CROSS_Z0) / 2 - 0.3], [s * 14.0, -0.01, CROSS_MID + s * (CROSS_Z1 - CROSS_Z0) / 4], "#f7f0df");
+        // Bordillos que doblan la esquina
+        for (const zz of [CROSS_Z0, CROSS_Z1]) b.box([27, 0.14, 0.35], [s * 26.4, -0.02, zz], "#f2e6d0");
       }
     }
     if (!plaza && seed % 4 === 0) flowerStall(b, rnd, 17.6, 22.5);
@@ -104,7 +132,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
     b.shape(disc, [mx, -0.005, mz], [0.75, 0.03, 0.75], "#3b3e52", 0);
     b.shape(disc, [mx, 0.002, mz], [0.6, 0.03, 0.6], "#4a4e63", 0);
     for (const o of [-0.3, 0, 0.3]) b.box([1.0, 0.02, 0.06], [mx, 0.012, mz + o], "#2e3142", 0);
-    for (const s of [-1, 1]) for (const gz of [4, 19]) {
+    for (const s of [-1, 1]) for (const gz of sideStreet ? [19] : [4, 19]) {
       b.box([0.5, 0.02, 1.0], [s * 12.5, -0.004, gz], "#2e3142", 0);
       for (let o = -0.4; o <= 0.4; o += 0.2) b.box([0.42, 0.025, 0.05], [s * 12.5, 0.004, gz + o], "#4a4e63", 0);
     }
@@ -228,6 +256,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       const plazaSide = layout === "roundabout" || (layout === "side" && s === t.monument?.side);
       if (plazaSide && tz > PLAZA_A && tz < PLAZA_B) continue;
       if (landmark && LM && s === landmark.side && tz > LM.z0 - 1 && tz < LM.z0 + LM.len + 1) continue;
+      if (crossing && tz > CROSS_Z0 - 1 && tz < CROSS_Z1 + 1) continue;
       if (eixample && base === 15 && rnd() < 0.6) {
         palm(b, s * 14.1, tz, 4.6 + rnd() * 1.2);
         continue;
@@ -251,8 +280,8 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
     }
   }
   // Asfalto y aceras con textura (UV en metros / TILE para que empalmen entre tramos)
-  const plane = (x0: number, x1: number, y: number, tile = TILE) => {
-    const g = new THREE.PlaneGeometry(x1 - x0, SEG).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, mid);
+  const plane = (x0: number, x1: number, y: number, tile = TILE, z0 = 0, z1 = SEG) => {
+    const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2);
     const pos = g.attributes.position;
     const uv = new Float32Array(pos.count * 2);
     for (let i = 0; i < pos.count; i++) {
@@ -265,7 +294,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
   return {
     ...b.build(),
     road: plane(-12.88, 12.88, -0.015, 10), // 30 / 10 = 3 repeticiones por tramo: empalma
-    walk: mergeGeometries([plane(-20, -13.25, 0.003), plane(13.25, 20, 0.003)])!,
+    walk: mergeGeometries(runs.flatMap(([z0, z1]) => [plane(-20, -13.25, 0.003, TILE, z0, z1), plane(13.25, 20, 0.003, TILE, z0, z1)]))!,
   };
 }
 

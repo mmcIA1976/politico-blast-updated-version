@@ -1,4 +1,5 @@
 import { BCN_PARKED, KenneyCar, KENNEY_CARS } from './KenneyCar';
+import { inSideStreet } from './CityLevel1';
 import { BIKE_GAP, blockadeZ, hasRide } from "./rideConfig";
 import React, { useMemo, useEffect } from "react";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
@@ -561,6 +562,9 @@ export function StreetProps() {
       const bz = blockadeZ(level);
       items = items.filter((it) => !(it.position[2] > bz - BIKE_GAP - 4 && it.position[2] < bz + 5 && (it.type === 'car' || Math.abs(it.position[0]) < 6 || Math.abs(it.position[2] - bz) < 3)));
     }
+    // Cruces del Eixample: la boca de la calle lateral queda libre (ni farolas, ni terrazas,
+    // ni coches aparcados delante)
+    items = items.filter((it) => !(Math.abs(it.position[0]) > 10 && inSideStreet(level, it.position[2], it.type === 'car' ? 3.5 : 2)));
     // En la plaza del monumento no hay farolas, bancos ni fuentes encima
     const zone = monumentZone(level);
     if (zone && zone.x !== 0) {
