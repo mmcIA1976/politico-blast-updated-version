@@ -324,7 +324,12 @@ const stripSpan = (s: Spiker): [number, number] => {
 };
 
 // Patrulla de persecución: llega por detrás, te adelanta, se pone delante y dispara hacia atrás
-type Chaser = { on: boolean; x: number; z: number; vx: number; hp: number; phase: "overtake" | "ahead" | "dead"; speed: number; next: number; aim: number; dieT: number; lane: number; hitT: number; ref: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
+type Chaser = {
+  on: boolean; x: number; z: number; vx: number; hp: number; phase: "overtake" | "ahead" | "dead" | "stopped"; speed: number; next: number; aim: number; dieT: number; lane: number; hitT: number;
+  // Ante el río: o salta por la rampa o derrapa y frena antes del agua
+  plan: "jump" | "skid" | null; planJ: number; y: number; vy: number; air: boolean; skid: number;
+  ref: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null>;
+};
 const MAX_CHASERS = 4;
 const CHASE_HP = 5;
 const CHASE_EVERY = 6.5;
@@ -371,7 +376,7 @@ function makeRun(course: RideEvent[], police = false) {
     x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0,
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
-    chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, ref: { current: null }, wreck: { current: null } })),
+    chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0, ref: { current: null }, wreck: { current: null } })),
     nextChase: 3.5,
     copShots: Array.from({ length: MAX_COP_SHOTS }, (): CopShot => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, life: 0, rel: 99, ox: 0, oz: 0 })),
     molos: Array.from({ length: MAX_MOLOTOVS }, (): Molo => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, T: 1 })),
@@ -388,7 +393,7 @@ const shotGlow = new THREE.MeshBasicMaterial({ color: "#ffb21e", toneMapped: fal
 export function RideStage() {
   // Se fija al montar: al terminar, el estado ya no tiene "ride" pero aún se pinta un instante
   const from = useRef(useArcadeGame.getState().ride?.from ?? 1).current;
-  const course = useMemo(() => buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes), [from]);
+  const course = useMemo(() => buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche"), [from]);
   const scooter = RIDES[from]?.vehicle === "patin";
   const carRide = RIDES[from]?.vehicle === "coche";
   const chase = !!RIDES[from]?.chase;
@@ -718,7 +723,7 @@ export function RideStage() {
           const slot = r.chasers.find((c) => !c.on);
           if (slot && alive < 2) {
             const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
-            Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0 });
+            Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
             r.nextChase = r.t + CHASE_EVERY + Math.random() * 2;
           } else r.nextChase = r.t + 1;
         }
@@ -730,7 +735,42 @@ export function RideStage() {
             c.dieT += dt;
             c.speed = Math.max(0, c.speed - 22 * dt);
             c.z += c.speed * dt;
+            for (const j of r.jumps) if (c.z > j.z + GAP_START - 3 && c.z < j.z + GAP_START) c.z = Math.min(c.z, j.z + GAP_START - 3);
             if (c.z < r.z - 16) c.on = false;
+            continue;
+          }
+          if (c.phase === "stopped") {
+            // Derrapó y se quedó parada en la orilla
+            if (c.z < r.z - 16) c.on = false;
+            if (!r.air && Math.abs(r.x - c.x) < 1.0 + CAR_HALF_W && Math.abs(r.z - c.z) < 4.3) crash("¡CONTRA LA PATRULLA!");
+            continue;
+          }
+          // ¿Viene un río? Decide: saltar por la rampa o frenar derrapando antes del agua
+          const j = r.jumps.find((q) => q.z + GAP_END > c.z && q.z - c.z < 26);
+          if (j && (c.plan === null || c.planJ !== j.z) && c.z < j.z) {
+            c.plan = Math.random() < 0.5 ? "jump" : "skid";
+            c.planJ = j.z;
+          }
+          if (j && c.plan === "jump" && c.z < j.z + RAMP_L) {
+            c.lane = j.x;
+            // Si no llega alineada con la rampa, mejor frenar
+            if (!c.air && c.z > j.z - 3 && Math.abs(c.x - j.x) > RAMP_W / 2 - 0.4) c.plan = "skid";
+          }
+          // La que frena se aparta de la rampa para no taparla
+          if (j && c.plan === "skid") c.lane = Math.max(-6, Math.min(6, j.x + (j.x > 0 ? -5 : 5)));
+          if (j && c.plan === "skid" && !c.air && c.z > j.z - 12 && c.z < j.z + GAP_START) {
+            // Frenazo con derrape: cruza el morro y se para antes del agua
+            c.skid = Math.min(1, c.skid + dt * 1.6);
+            const stopAt = j.z + GAP_START - 2.6;
+            const dist = Math.max(0.01, stopAt - c.z);
+            c.speed = Math.min(c.speed, Math.sqrt(2 * 30 * dist));
+            c.z += c.speed * dt;
+            if (dist < 0.3 || c.speed < 0.5) {
+              c.z = Math.min(c.z, stopAt);
+              c.phase = "stopped";
+              c.speed = 0;
+            }
+            c.x += c.vx * dt;
             continue;
           }
           if (c.phase === "overtake") {
@@ -766,8 +806,24 @@ export function RideStage() {
           c.vx += (c.lane - c.x) * dt * 2;
           c.vx *= Math.pow(0.2, dt);
           c.x += c.vx * dt;
+          // Salto por la rampa del río
+          if (!c.air && j && c.plan === "jump") {
+            if (Math.abs(c.x - j.x) < RAMP_W / 2 && c.z >= j.z && c.z <= j.z + RAMP_L) c.y = ((c.z - j.z) / RAMP_L) * RAMP_H;
+            else if (c.z > j.z + RAMP_L && c.y > RAMP_H * 0.5) {
+              c.air = true;
+              c.vy = LAUNCH;
+            } else c.y = 0;
+          }
+          if (c.air) {
+            c.y += c.vy * dt;
+            c.vy -= GRAVITY * dt;
+            if (c.y <= 0) {
+              c.y = 0;
+              c.air = false;
+            }
+          }
           // Choque con la patrulla (viva o ardiendo)
-          if (!r.air && Math.abs(r.x - c.x) < 1.0 + (carRide ? CAR_HALF_W : 0.3) && Math.abs(r.z - c.z) < 2.3 + (carRide ? 2 : 0.5)) crash("¡CONTRA LA PATRULLA!");
+          if (!r.air && !c.air && Math.abs(r.x - c.x) < 1.0 + (carRide ? CAR_HALF_W : 0.3) && Math.abs(r.z - c.z) < 2.3 + (carRide ? 2 : 0.5)) crash("¡CONTRA LA PATRULLA!");
         }
         for (const c of r.chasers) if (c.on && c.phase === "dead" && !r.air && Math.abs(r.x - c.x) < 1.0 + CAR_HALF_W && Math.abs(r.z - c.z) < 4.3) crash("¡CATACRAC!");
       }
@@ -945,8 +1001,9 @@ export function RideStage() {
       if (g) {
         g.visible = c.on && !dead;
         if (c.on) {
-          g.position.set(c.x, c.hitT > 0 ? 0.12 : 0, c.z);
-          g.rotation.set(0, c.vx * 0.06, c.hitT > 0 ? 0.08 : 0);
+          g.position.set(c.x, c.y + (c.hitT > 0 ? 0.12 : 0), c.z);
+          const pitch = c.air ? Math.max(-0.4, Math.min(0.3, -c.vy * 0.04)) : 0;
+          g.rotation.set(pitch, c.vx * 0.06 + c.skid * 0.9 * (c.lane >= 0 ? 1 : -1), c.hitT > 0 ? 0.08 : 0);
         }
       }
       if (w) {

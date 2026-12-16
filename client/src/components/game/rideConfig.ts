@@ -59,7 +59,8 @@ export const RAMP_L = 3.2;
 export const GAP_START = 4.2; // desde el inicio de la rampa
 export const GAP_END = 13.5;
 
-export function buildCourse(seed: number, spikes = false): RideEvent[] {
+// wide: huecos de las barricadas más anchos (para el coche, que es más ancho que la moto)
+export function buildCourse(seed: number, spikes = false, wide = false): RideEvent[] {
   let r = seed * 9301 + 49297;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const pick = (a: number, b: number) => a + rnd() * (b - a);
@@ -93,8 +94,12 @@ export function buildCourse(seed: number, spikes = false): RideEvent[] {
     } else if (kind === "barricade") {
       const two = rnd() < 0.35;
       const gaps = two
-        ? [{ x: pick(-5.5, -2.5), w: 3.6 }, { x: pick(2.5, 5.5), w: 3.6 }]
-        : [{ x: lane(), w: 4 }];
+        ? wide
+          ? [{ x: pick(-4.6, -3.4), w: 5.4 }, { x: pick(3.4, 4.6), w: 5.4 }]
+          : [{ x: pick(-5.5, -2.5), w: 3.6 }, { x: pick(2.5, 5.5), w: 3.6 }]
+        : wide
+          ? [{ x: pick(-BIKE_LIMIT + 3.4, BIKE_LIMIT - 3.4), w: 6.6 }]
+          : [{ x: lane(), w: 4 }];
       out.push({ kind, z, gaps });
       z += pick(20, 25);
     } else {
