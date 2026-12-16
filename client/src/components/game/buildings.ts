@@ -9,6 +9,10 @@ export type Rnd = () => number;
 const pick = <T,>(rnd: Rnd, a: T[]) => a[Math.floor(rnd() * a.length)];
 const DARK = "#2b2438";
 const IRON = "#26232e";
+const CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
+const CYLZ = new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2);
+const DOT = new THREE.SphereGeometry(1, 8, 6);
+const VASE = new THREE.SphereGeometry(1, 10, 8).scale(1, 1.2, 1);
 
 export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front = 20, depth = 8) {
   const style = t.style ?? "default";
@@ -27,6 +31,11 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
   // Santiago: casas de granito montadas con piezas de artista (Kenney)
   if (style === "galicia" && b.piece) {
     compostelaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
+    return;
+  }
+  // Barcelona: finca del Eixample con piezas de artista (Kenney)
+  if (style === "eixample" && b.piece) {
+    eixampleHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
     return;
   }
   // Madrid: edificio decimonónico con piezas de artista (Kenney)
@@ -301,4 +310,112 @@ function madridHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, 
     piece("roof", [s * (front + (3 * depth) / 4 + 0.15), h + 0.42, cellZ(i)], rot + Math.PI, [half, 2.6, cw], slate, 0.05);
   }
   if (rnd() < 0.8) piece("chimney", [s * (front + depth / 2 + 0.4), h + 1.0, z0 + 1 + rnd() * (len - 2)], rot, [2.4, 1.6, 2.4], { stone: "#b8483e", wood: trim, roof: "#4a4f5c", red: "#b8483e" }, 0.04);
+}
+
+// ---------- Finca del Eixample con piezas de Kenney ----------
+// Bajos de piedra con escaparates altos, tribuna modernista acristalada en el principal,
+// balcones de piedra con barandilla de forja ondulada, persianas de librillo a medio bajar,
+// franjas de esgrafiado, pilastras y coronación con cornisa, balaustrada y azotea.
+const EIX_BLINDS = ["#2f6e4a", "#3d7a5a", "#8a5a3a", "#3d5a78"];
+function eixampleHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front: number, depth: number, wall: string) {
+  const piece = b.piece!;
+  const trim = t.trim ?? "#f7ead0";
+  const zc = z0 + len / 2;
+  const L = len - 0.3;
+  const fx = s * front;
+  const out = (d: number) => fx - s * d;
+  const cx = s * (front + depth / 2);
+  const rot = s === -1 ? 0 : Math.PI;
+  const S = 2.1;
+  const G = 3.4;
+  const n = Math.max(1, Math.floor(L / S));
+  const cw = L / n;
+  const px = fx - s * 0.06 + s * 0.5 * S;
+  const cellZ = (i: number) => z0 + 0.15 + cw * (i + 0.5);
+  const stucco = { stone: wall, wood: trim, roof: "#b8483e", red: "#b8483e" };
+  const stone = { stone: "#d8cbb2", wood: trim, roof: "#b8483e", red: "#b8483e" };
+  const blind = pick(rnd, EIX_BLINDS);
+  const glassCols = ["#7fc4d8", "#f2c14e", "#d96a5a", "#8fd0a8"];
+
+  // Bajos de piedra: escaparates altos con arco rebajado, portal de madera con montante
+  for (let i = 0; i < n; i++) piece("wall", [px, 0, cellZ(i)], rot, [S, G, cw], stone, 0);
+  const portal = Math.floor(rnd() * n);
+  for (let i = 0; i < n; i++) {
+    const z = cellZ(i);
+    if (i === portal) {
+      b.box([0.14, 2.7, cw * 0.62], [out(0.06), 1.35, z], "#5a3a26", 0.04);
+      b.box([0.12, 0.55, cw * 0.62], [out(0.08), 2.98, z], "#ffe08a", 0.02);
+      continue;
+    }
+    b.box([0.12, 2.6, cw * 0.8], [out(0.06), 1.45, z], DARK, 0.04);
+    b.box([0.14, 1.9, cw * 0.68], [out(0.1), 1.4, z], rnd() < 0.7 ? "#ffd98a" : "#9fd8ff", 0);
+    b.box([0.2, 0.22, cw * 0.86], [out(0.12), 2.85, z], trim, 0.03);
+  }
+  if (rnd() < 0.7) b.box([1.1, 0.2, Math.min(L - 1, 4.5)], [out(0.55), 2.95, zc], pick(rnd, t.awnings), 0.08);
+  b.box([0.34, 0.26, L], [out(0.14), G - 0.12, zc], trim, 0.05);
+
+  // Plantas
+  const floors = Math.max(3, Math.round((h - G - 0.6) / 2.2));
+  const fh = (h - G - 0.6) / floors;
+  const tribuna = n >= 2 ? Math.floor(n / 2) : -1;
+  for (let f = 0; f < floors; f++) {
+    const y = G + f * fh;
+    const principal = f === 0;
+    for (let i = 0; i < n; i++) {
+      piece("wall", [px, y, cellZ(i)], rot, [S, fh, cw], stucco, 0);
+      const wz = cellZ(i);
+      const wh = Math.min(1.65, fh * 0.72);
+      const wy = y + fh * 0.48;
+      if (principal && i === tribuna) {
+        // Tribuna modernista: mirador acristalado con vidrieras de colores y remate curvo
+        b.box([0.95, fh * 0.9, cw * 0.9], [out(0.47), y + fh * 0.47, wz], trim, 0.06);
+        b.box([0.1, wh, cw * 0.74], [out(0.95), wy, wz], "#9fd8ff", 0);
+        for (let k = -1; k <= 1; k++) b.box([0.06, 0.32, cw * 0.2], [out(0.99), wy + wh / 2 - 0.2, wz + k * cw * 0.24], glassCols[(k + 1 + i) % 4], 0);
+        for (const d of [-cw * 0.25, 0, cw * 0.25]) b.box([0.06, wh, 0.06], [out(0.99), wy, wz + d], trim, 0);
+        b.box([1.05, 0.22, cw * 0.96], [out(0.5), y + fh * 0.93, wz], trim, 0.04);
+        b.shape(new THREE.CylinderGeometry(0.5, 0.5, cw * 0.9, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2 * s), [out(0.47), y + fh * 0.98, wz], [1, 0.7, 1], wall, 0.04);
+        continue;
+      }
+      const lit = rnd() < t.litWindows;
+      // Balconera con recercado de piedra y persiana de librillo enrollada a medio bajar
+      b.box([0.08, wh + 0.3, 1.1], [out(0.04), wy, wz], trim, 0.04);
+      b.box([0.1, wh, 0.78], [out(0.07), wy, wz], lit ? "#ffe08a" : "#3a4a6b", 0);
+      const drop = 0.25 + rnd() * 0.5;
+      b.box([0.06, wh * drop, 0.78], [out(0.12), wy + wh / 2 - (wh * drop) / 2, wz], blind, 0.02);
+      for (let k = 1; k < 4; k++) b.box([0.065, 0.025, 0.79], [out(0.12), wy + wh / 2 - (wh * drop * k) / 4, wz], "#e9e2cf", 0);
+      b.shape(CYLZ, [out(0.16), wy + wh / 2 + 0.08, wz], [0.07, 0.07, 0.82], blind, 0.02); // rollo
+      // Balcón de piedra con ménsulas y barandilla de forja ondulada
+      const by = wy - wh / 2;
+      const bw = principal ? cw * 0.96 : 1.35;
+      b.box([0.6, 0.13, bw], [out(0.3), by - 0.06, wz], trim, 0.04);
+      for (const d of [-bw / 2 + 0.15, bw / 2 - 0.15]) b.box([0.4, 0.25, 0.12], [out(0.2), by - 0.25, wz + d], trim, 0.02);
+      b.box([0.05, 0.05, bw], [out(0.58), by + 0.62, wz], IRON, 0);
+      b.box([0.05, 0.05, bw], [out(0.58), by + 0.1, wz], IRON, 0);
+      const bars = Math.round(bw / 0.17);
+      for (let k = 0; k <= bars; k++) {
+        const bz = wz - bw / 2 + (k * bw) / bars;
+        const curl = Math.sin(k * 1.3) * 0.08;
+        b.box([0.035, 0.5, 0.035], [out(0.58), by + 0.36 + curl * 0.3, bz], IRON, 0);
+      }
+      for (let k = 0; k < bars; k += 2) b.shape(new THREE.TorusGeometry(0.07, 0.015, 4, 10).rotateY(Math.PI / 2), [out(0.58), by + 0.38, wz - bw / 2 + ((k + 0.5) * bw) / bars], [1, 1, 1], IRON, 0);
+      for (const d of [-bw / 2, bw / 2]) b.box([0.5, 0.05, 0.05], [out(0.33), by + 0.62, wz + d], IRON, 0);
+    }
+    // Franja de esgrafiado bajo cada forjado (motivo vegetal en tono claro)
+    b.box([0.04, 0.32, L], [out(0.01), y + fh - 0.2, zc], trim, 0);
+    for (let k = z0 + 0.4; k < z0 + len - 0.2; k += 0.55) b.shape(DOT, [out(0.03), y + fh - 0.2, k], [0.02, 0.09, 0.14], wall, 0);
+    if (f < floors - 1) b.box([0.14, 0.12, L], [out(0.06), y + fh, zc], trim, 0.03);
+  }
+  // Pilastras en los extremos
+  for (const z of [z0 + 0.3, z0 + len - 0.3]) b.box([0.22, h - G, 0.45], [out(0.08), G + (h - G) / 2, z], trim, 0.04);
+
+  // Coronación: cornisa, balaustrada con jarrones y azotea con casetón
+  const top = h;
+  b.box([depth + 0.6, 0.4, L + 0.3], [cx - s * 0.15, top + 0.2, zc], trim, 0.09);
+  b.box([0.3, 0.75, L], [out(-0.1), top + 0.78, zc], trim, 0.05);
+  for (let k = z0 + 0.5; k < z0 + len - 0.3; k += 0.38) b.shape(CYL, [out(-0.1), top + 0.75, k], [0.09, 0.55, 0.09], wall, 0.015);
+  b.box([0.34, 0.12, L], [out(-0.1), top + 1.17, zc], trim, 0.03);
+  for (const z of [z0 + 0.5, zc, z0 + len - 0.5]) b.shape(VASE, [out(-0.1), top + 1.45, z], [0.2, 0.35, 0.2], "#d9cdb3", 0.02);
+  b.box([depth - 0.8, 0.12, L - 0.6], [cx + s * 0.2, top + 0.46, zc], "#c66a4a"); // rasilla de la azotea
+  if (rnd() < 0.8) b.box([2.2, 1.6, 2.6], [cx + s * 1.2, top + 1.2, z0 + 1.5 + rnd() * (len - 3)], wall, 0.05); // casetón de la escalera
+  if (rnd() < 0.6) piece("chimney", [s * (front + depth * 0.7), top + 0.95, z0 + 1 + rnd() * (len - 2)], rot, [2.2, 1.5, 2.2], stucco, 0.04);
 }

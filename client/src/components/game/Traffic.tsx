@@ -262,7 +262,7 @@ export function Traffic() {
                 <Rider jacket={l.color === "#f2f2ee" ? "#2d5c9e" : "#3a3a48"} />
               </>
             ) : (
-              level === 1 ? (
+              level === 1 || level === 3 ? (
                 <KenneyCar model={KENNEY_CARS[(COLORS.indexOf(l.color) + i) % KENNEY_CARS.length]} />
               ) : (
                 <ComicCar position={[0, 0, 0]} color={l.color} model={l.kind} />
