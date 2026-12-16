@@ -2,7 +2,7 @@ import { cityTheme } from "./cityThemes";
 
 // Minifases en vehículo entre ciudades. Al final de cada nivel de calle (1 a 6) un
 // bloqueo corta la calle y hay que subir al vehículo para escapar a la siguiente ciudad.
-export type Vehicle = "moto" | "patin";
+export type Vehicle = "moto" | "patin" | "coche";
 
 export const LEVEL_LENGTH = 59;
 export const RIDE_SECONDS = 30;
@@ -15,10 +15,11 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 
 // police: patrullas de policía al otro lado de cada río, disparando desde los coches
 // spikes: policías en los arcenes que tiran cadenas de pinchos (hay que saltarlas)
-export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean }> = {
+// chase: patrullas que te adelantan, se ponen delante y disparan hacia atrás (5 impactos)
+export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean }> = {
   1: { vehicle: "moto", seed: 11, police: true },
   2: { vehicle: "patin", seed: 23, spikes: true },
-  3: { vehicle: "moto", seed: 37 },
+  3: { vehicle: "coche", seed: 37, chase: true },
   4: { vehicle: "moto", seed: 41 },
   5: { vehicle: "moto", seed: 59 },
   6: { vehicle: "moto", seed: 67 },

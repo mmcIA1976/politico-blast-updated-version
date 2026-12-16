@@ -29,8 +29,9 @@ export function RideHUD() {
   const p = rideInfo.progress;
   const since = performance.now() - rideInfo.startedAt;
   const scooter = RIDES[ride.from]?.vehicle === "patin";
+  const car = RIDES[ride.from]?.vehicle === "coche";
   const touch = typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
-  const showIntro = rideInfo.phase !== "crash" && since < (scooter && rideInfo.attempt === 1 ? 5200 : 2600);
+  const showIntro = rideInfo.phase !== "crash" && since < ((scooter || car) && rideInfo.attempt === 1 ? 5200 : 2600);
 
   return (
     <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 900 }}>
@@ -42,14 +43,20 @@ export function RideHUD() {
         </div>
         <div style={{ position: "relative", height: 12, marginTop: 6, background: "#fff6d6", border: "3px solid #140d12", borderRadius: 8 }}>
           <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${p * 100}%`, background: "#e8392f", borderRadius: 5 }} />
-          <div style={{ position: "absolute", top: -14, left: `calc(${p * 100}% - 14px)`, fontSize: 24, transform: "scaleX(-1)" }}>{scooter ? "🛴" : "🏍️"}</div>
+          <div style={{ position: "absolute", top: -14, left: `calc(${p * 100}% - 14px)`, fontSize: 24, transform: "scaleX(-1)" }}>{scooter ? "🛴" : car ? "🚗" : "🏍️"}</div>
         </div>
       </div>
 
       {showIntro && (
         <div style={{ position: "absolute", top: "34%", left: "50%", transform: "translate(-50%, -50%) rotate(-3deg)", ...card, padding: "14px 28px", animation: "ridePop 0.35s ease-out" }}>
-          <div style={{ fontSize: 40, lineHeight: 1 }}>{scooter ? "¡HUYE EN PATINETE!" : "¡HUYE EN MOTO!"}</div>
-          {scooter ? (
+          <div style={{ fontSize: 40, lineHeight: 1 }}>{scooter ? "¡HUYE EN PATINETE!" : car ? "¡HUYE EN COCHE!" : "¡HUYE EN MOTO!"}</div>
+          {car ? (
+            <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>
+              ¡Te persigue la policía! Esquiva sus disparos · 5 impactos y la patrulla salta por los aires
+              <br />
+              Esquiva barricadas y fuego · Salta por las rampas · {touch ? "DISPARO" : "ESPACIO"} dispara
+            </div>
+          ) : scooter ? (
             <>
               <div style={{ fontSize: 13, letterSpacing: 2, color: "#c4362f", marginTop: 10 }}>¡MOVIMIENTO NUEVO!</div>
               <div style={{ fontSize: 22, lineHeight: 1.1 }}>SALTO {touch ? "▲" : "↑"}</div>

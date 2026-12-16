@@ -14,6 +14,7 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
+import { KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
 import { speedFx } from "./SpeedTransition";
@@ -322,6 +323,14 @@ const stripSpan = (s: Spiker): [number, number] => {
   return s.side > 0 ? [ROAD_HALF - cur, ROAD_HALF] : [-ROAD_HALF, -ROAD_HALF + cur];
 };
 
+// Patrulla de persecución: llega por detrás, te adelanta, se pone delante y dispara hacia atrás
+type Chaser = { on: boolean; x: number; z: number; vx: number; hp: number; phase: "overtake" | "ahead" | "dead"; speed: number; next: number; aim: number; dieT: number; lane: number; hitT: number; ref: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
+const MAX_CHASERS = 4;
+const CHASE_HP = 5;
+const CHASE_EVERY = 6.5;
+const CHASE_AIM = 0.45;
+const CAR_HALF_W = 0.95; // medio ancho del coche del jugador (choques)
+
 function makeRun(course: RideEvent[], police = false) {
   const spikers: Spiker[] = [];
   const punks: Punkster[] = [];
@@ -362,6 +371,8 @@ function makeRun(course: RideEvent[], police = false) {
     x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0,
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
+    chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, ref: { current: null }, wreck: { current: null } })),
+    nextChase: 3.5,
     copShots: Array.from({ length: MAX_COP_SHOTS }, (): CopShot => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, life: 0, rel: 99, ox: 0, oz: 0 })),
     molos: Array.from({ length: MAX_MOLOTOVS }, (): Molo => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, T: 1 })),
     puddles: Array.from({ length: MAX_PUDDLES }, (): Puddle => ({ on: false, x: 0, z: 0, life: 0 })),
@@ -379,6 +390,8 @@ export function RideStage() {
   const from = useRef(useArcadeGame.getState().ride?.from ?? 1).current;
   const course = useMemo(() => buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes), [from]);
   const scooter = RIDES[from]?.vehicle === "patin";
+  const carRide = RIDES[from]?.vehicle === "coche";
+  const chase = !!RIDES[from]?.chase;
   const [attempt, setAttempt] = useState(1);
   const run = useMemo(() => makeRun(course, !!RIDES[from]?.police), [course, attempt, from]); // nuevo estado en cada intento
   const startScore = useRef(useArcadeGame.getState().score);
@@ -436,6 +449,14 @@ export function RideStage() {
       run.walls.length = 0;
       run.punks.forEach((p) => (p.alive = false));
       run.jumps.length = 0;
+    }
+  };
+  (window as unknown as { __rideKill?: () => void }).__rideKill = () => {
+    const c = run.chasers.find((q) => q.on && q.phase !== "dead");
+    if (c) {
+      c.phase = "dead";
+      c.dieT = 0;
+      blast(c.x, 0.9, c.z, 1.6);
     }
   };
   (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
@@ -532,9 +553,10 @@ export function RideStage() {
       // Choques (en el aire se pasa por encima de todo)
       if (!r.air) {
         for (const j of r.jumps) if (r.z > j.z + GAP_START && r.z < j.z + GAP_END) crash("¡AL AGUA!");
-        for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 && Math.abs(r.x - b.x) < 0.95) crash("¡CATACRAC!");
+        const pw = carRide ? CAR_HALF_W : 0;
+        for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 + pw * 0.8 && Math.abs(r.x - b.x) < 0.95 + pw) crash("¡CATACRAC!");
         for (const w of r.walls)
-          if (Math.abs(r.z - w.z) < 0.55) for (const [x0, x1] of w.segs) if (r.x > x0 - 0.45 && r.x < x1 + 0.45) crash("¡CATACRAC!");
+          if (Math.abs(r.z - w.z) < 0.55 + pw) for (const [x0, x1] of w.segs) if (r.x > x0 - 0.45 - pw && r.x < x1 + 0.45 + pw) crash("¡CATACRAC!");
         for (const p of r.puddles) if (p.on && p.life > 0.15 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 1.5 * 1.5) crash("¡TE HAS QUEMADO!");
         for (const c of r.cars) if (Math.abs(r.x - c.x) < 1.5 && Math.abs(r.z - c.z) < 2.3) crash("¡CONTRA LA PATRULLA!");
         for (const c of r.cops) if (c.alive && Math.abs(r.x - c.x) < 0.6 && Math.abs(r.z - c.z) < 0.6) crash("¡DETENIDO!");
@@ -589,6 +611,7 @@ export function RideStage() {
         };
         r.punks.forEach((p) => p.alive && consider(p.x, p.z));
         r.spikers.forEach((p) => p.alive && consider(p.x, p.z));
+        r.chasers.forEach((c) => c.on && c.phase !== "dead" && consider(c.x, c.z));
         r.barrels.forEach((b) => b.alive && consider(b.x, b.z));
         const s = r.shots.find((q) => !q.on);
         if (s) Object.assign(s, { on: true, x: r.x + 0.25, y: r.y + 1.15, z: r.z + 1.3, dx, dz, life: 1.1 });
@@ -681,11 +704,72 @@ export function RideStage() {
         // recorrido en el fotograma (bala y moto se cruzan muy deprisa)
         const prev = s.rel;
         s.rel = s.z - r.z;
-        if (r.y < 1.0 && Math.abs(s.x - r.x) < 0.55 && Math.min(prev, s.rel) < 0.8 && Math.max(prev, s.rel) > -0.8) {
+        if (r.y < 1.0 && Math.abs(s.x - r.x) < (carRide ? 1.05 : 0.55) && Math.min(prev, s.rel) < (carRide ? 2 : 0.8) && Math.max(prev, s.rel) > (carRide ? -2 : -0.8)) {
           s.on = false;
           vfx("hitPlayer", r.x, 1.2, r.z, s.dx, s.dz);
           crash("¡TE HAN DADO!");
         }
+      }
+
+      // Patrullas de persecución (transición en coche)
+      if (chase) {
+        if (r.t > r.nextChase && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go") {
+          const alive = r.chasers.filter((c) => c.on && c.phase !== "dead").length;
+          const slot = r.chasers.find((c) => !c.on);
+          if (slot && alive < 2) {
+            const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
+            Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0 });
+            r.nextChase = r.t + CHASE_EVERY + Math.random() * 2;
+          } else r.nextChase = r.t + 1;
+        }
+        for (const c of r.chasers) {
+          if (!c.on) continue;
+          c.hitT = Math.max(0, c.hitT - dt);
+          if (c.phase === "dead") {
+            // Ardiendo, frena hasta quedarse cruzado en la calzada (hay que esquivarlo)
+            c.dieT += dt;
+            c.speed = Math.max(0, c.speed - 22 * dt);
+            c.z += c.speed * dt;
+            if (c.z < r.z - 16) c.on = false;
+            continue;
+          }
+          if (c.phase === "overtake") {
+            c.z += c.speed * dt;
+            if (c.z > r.z + 15) {
+              c.phase = "ahead";
+              c.next = r.t + 0.8;
+            }
+          } else {
+            // Delante: mantiene la distancia, zigzaguea y dispara hacia atrás
+            const want = r.z + 16 + Math.sin(r.t * 0.7 + c.lane) * 3;
+            c.speed = r.speed + (want - c.z) * 1.5;
+            c.z += c.speed * dt;
+            c.lane = Math.max(-6, Math.min(6, c.lane + Math.sin(r.t * 0.9 + c.hp) * dt * 2.5));
+            if (c.aim > 0) {
+              c.aim -= dt;
+              if (c.aim <= 0) {
+                const sh = r.copShots.find((q) => !q.on);
+                if (sh) {
+                  const ox = c.x;
+                  const oz = c.z - 2.4;
+                  const dx0 = r.x - ox;
+                  const dz0 = r.z - oz;
+                  const m = Math.hypot(dx0, dz0) || 1;
+                  Object.assign(sh, { on: true, x: ox, z: oz, dx: dx0 / m, dz: dz0 / m, life: 4, rel: oz - r.z, ox, oz });
+                  sfxEnemyShot();
+                  vfx("muzzle", ox, 1.3, oz, dx0 / m, dz0 / m, 0.8);
+                }
+                c.next = r.t + 1.5 + Math.random() * 0.7;
+              }
+            } else if (r.t > c.next) c.aim = CHASE_AIM;
+          }
+          c.vx += (c.lane - c.x) * dt * 2;
+          c.vx *= Math.pow(0.2, dt);
+          c.x += c.vx * dt;
+          // Choque con la patrulla (viva o ardiendo)
+          if (!r.air && Math.abs(r.x - c.x) < 1.0 + (carRide ? CAR_HALF_W : 0.3) && Math.abs(r.z - c.z) < 2.3 + (carRide ? 2 : 0.5)) crash("¡CONTRA LA PATRULLA!");
+        }
+        for (const c of r.chasers) if (c.on && c.phase === "dead" && !r.air && Math.abs(r.x - c.x) < 1.0 + CAR_HALF_W && Math.abs(r.z - c.z) < 4.3) crash("¡CATACRAC!");
       }
 
       // Cócteles en vuelo
@@ -729,6 +813,21 @@ export function RideStage() {
             s.on = false;
             st.addScore(250);
             vfx("hitEnemy", c.x, 1.2, c.z);
+          }
+        }
+        for (const c of r.chasers) {
+          if (s.on && c.on && c.phase !== "dead" && Math.abs(s.x - c.x) < 1.2 && Math.abs(s.z - c.z) < 2.3) {
+            s.on = false;
+            c.hp--;
+            c.hitT = 0.12;
+            vfx("hitEnemy", s.x, 1.1, s.z);
+            playHit();
+            if (c.hp <= 0) {
+              c.phase = "dead";
+              c.dieT = 0;
+              st.addScore(500);
+              blast(c.x, 0.9, c.z, 1.6);
+            }
           }
         }
         for (const c of r.spikers) {
@@ -839,6 +938,25 @@ export function RideStage() {
       if (cr.arm) cr.arm.rotation.x += (target - cr.arm.rotation.x) * Math.min(1, dt * 14);
       if (cr.flash) cr.flash.visible = c.flashT > 0;
     }
+    for (const c of r.chasers) {
+      const g = c.ref.current;
+      const w = c.wreck.current;
+      const dead = c.phase === "dead";
+      if (g) {
+        g.visible = c.on && !dead;
+        if (c.on) {
+          g.position.set(c.x, c.hitT > 0 ? 0.12 : 0, c.z);
+          g.rotation.set(0, c.vx * 0.06, c.hitT > 0 ? 0.08 : 0);
+        }
+      }
+      if (w) {
+        w.visible = c.on && dead;
+        if (c.on && dead) {
+          w.position.set(c.x, 0, c.z);
+          w.rotation.set(0, Math.min(0.9, c.dieT * 1.2), Math.min(0.18, c.dieT * 0.3));
+        }
+      }
+    }
     for (const sp of r.spikers) {
       const cr = sp.refs.current;
       const g = sp.stripRef.current;
@@ -921,6 +1039,19 @@ export function RideStage() {
             <Cop ref={c.refs as React.MutableRefObject<CopRefs>} variant={i} />
           </group>
         ))}
+        {run.chasers.map((c, i) => (
+          <group key={`ch${i}`}>
+            <group ref={(el) => (c.ref.current = el)} visible={false}>
+              <PoliceCar phase={i * 0.41} />
+            </group>
+            <group ref={(el) => (c.wreck.current = el)} visible={false}>
+              <PoliceCar burnt />
+              <group position={[0, 1.05, 0]} scale={[0.8, 1.3, 1.4]}>
+                <FirePuddle />
+              </group>
+            </group>
+          </group>
+        ))}
         {run.spikers.map((c, i) => (
           <group key={`sp${i}`}>
             <group position={[c.x, 0, c.z]} scale={1.4}>
@@ -943,7 +1074,14 @@ export function RideStage() {
       {/* Moto con el soldado */}
       <group ref={bike}>
         <group ref={tilt}>
-          {scooter ? (
+          {carRide ? (
+            <>
+              <KenneyCar model="hatchback-sports" />
+              <group position={[0, 0.75, -0.25]}>
+                <Soldier riding />
+              </group>
+            </>
+          ) : scooter ? (
             <>
               <ElectricScooter ref={wheels} />
               <group position={[0, 0.8, -0.05]}>

@@ -326,7 +326,7 @@ const glowRed = new THREE.MeshBasicMaterial({ map: glowTex, color: "#ff3030", tr
 const glowBlue = new THREE.MeshBasicMaterial({ map: glowTex, color: "#3a7bff", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 const glowPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
-export function PoliceCar({ phase = 0 }: { phase?: number }) {
+export function PoliceCar({ phase = 0, burnt = false }: { phase?: number; burnt?: boolean }) {
   const red = useRef<THREE.Group>(null);
   const blue = useRef<THREE.Group>(null);
   useFrame((s) => {
@@ -335,14 +335,14 @@ export function PoliceCar({ phase = 0 }: { phase?: number }) {
     const f = t % 1;
     const on = f < 0.12 || (f > 0.2 && f < 0.32);
     const on2 = (f > 0.5 && f < 0.62) || (f > 0.7 && f < 0.82);
-    if (red.current) red.current.visible = on;
-    if (blue.current) blue.current.visible = on2;
+    if (red.current) red.current.visible = on && !burnt;
+    if (blue.current) blue.current.visible = on2 && !burnt;
   });
   return (
     <group>
       {/* Carrocería (mira hacia +z) */}
-      <P geo={RG.box} color="#f3f4f7" at={[0, 0.62, 0]} scale={[1.9, 0.62, 4.3]} />
-      <P geo={RG.box} color="#f3f4f7" at={[0, 1.18, -0.25]} scale={[1.7, 0.55, 2.2]} />
+      <P geo={RG.box} color={burnt ? "#2a2624" : "#f3f4f7"} at={[0, 0.62, 0]} scale={[1.9, 0.62, 4.3]} />
+      <P geo={RG.box} color={burnt ? "#1e1b1a" : "#f3f4f7"} at={[0, 1.18, -0.25]} scale={[1.7, 0.55, 2.2]} />
       {/* Franja azul en los laterales y el capó */}
       {[-0.97, 0.97].map((x) => (
         <mesh key={x} geometry={RG.box} material={tm("#1d4fbf")} position={[x, 0.66, 0]} scale={[0.04, 0.22, 4.1]} />
