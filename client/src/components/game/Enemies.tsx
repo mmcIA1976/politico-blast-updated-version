@@ -1,3 +1,4 @@
+import { MilitanteEnemy } from "./Militantes";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -282,6 +283,13 @@ export function Enemies() {
             )}
             {enemy.type === "scooter" && (
               <ScooterEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
+            )}
+            {enemy.type === "militante" && (
+              <SpawnFx kind="drop" spawnTime={enemy.spawnTime}>
+                <AttackPose id={enemy.id} style="hop" strength={0.5}>
+                  <MilitanteEnemy id={enemy.id} health={enemy.health} maxHealth={enemy.maxHealth} />
+                </AttackPose>
+              </SpawnFx>
             )}
             {enemy.type === "booth" && (
               <BoothEnemy health={enemy.health} maxHealth={enemy.maxHealth} />

@@ -9,7 +9,7 @@ import { cityTheme, monumentZone } from "./cityThemes";
 import { useArcadeGame, type Vec3, type Enemy, type PlayerBulletStyle } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { getNextLevel } from "./systems/progressionSystem";
-import { levelLength as levelLengthOf } from "./rideConfig";
+import { levelLength as levelLengthOf, levelStart } from "./rideConfig";
 
 enum Controls {
   forward = "forward",
@@ -174,6 +174,19 @@ const getMaxEnemiesForLevel = (level: number): number => {
 // (cada 34 m, alternando lado), de las paradas de autobús y quioscos (z ≈ 20-26 del tramo)
 // y de la plaza lateral del monumento
 const BOOTH_X = 17.2;
+// Puntos de reunión de las militantes: delante de la glorieta del monumento principal y
+// junto a cada edificio singular del parque (Palacio de Cristal, Ángel Caído...)
+function militanteSpots(level: number): { x: number; z: number; side: number }[] {
+  const out: { x: number; z: number; side: number }[] = [];
+  const m = monumentZone(level);
+  if (m) out.push({ x: 0, z: m.z - m.r - 2.5, side: 0 });
+  for (const l of cityTheme(level)?.landmarks ?? []) {
+    const mid = Math.floor((levelStart(level) + l.at) / 30) * 30 + 15;
+    out.push({ x: l.side * 8.5, z: mid - 4, side: -l.side });
+  }
+  return out;
+}
+
 function boothSidewalkSpot(level: number, from: number): { x: number; z: number } {
   const zone = monumentZone(level);
   const near = (v: number, c: number, r: number) => Math.abs(v - c) < r;
@@ -258,6 +271,7 @@ export function GameManager() {
   const levelEnemiesSpawned = useRef(0);
   const scooterSpawnedForLevel = useRef(0);
   const boothSpawnedLevels = useRef<Record<number, boolean>>({});
+  const militantesSpawned = useRef<Record<string, boolean>>({});
 
   const boothActive = useRef(false);
 
@@ -277,6 +291,7 @@ export function GameManager() {
       levelEnemiesSpawned.current = 0;
       scooterSpawnedForLevel.current = 0;
       boothSpawnedLevels.current = {};
+      militantesSpawned.current = {};
       boothActive.current = false;
       lastLevel.current = 1;
       // console.log("Game restarted - counters reset");
@@ -849,6 +864,35 @@ export function GameManager() {
       playEnemyScream(false, true, false, level);
     }
     
+    // Madrid: grupos de dos o tres militantes junto a cada monumento al acercarse
+    if (level === 2) {
+      const spots = militanteSpots(level);
+      spots.forEach((sp, gi) => {
+        const key = `${level}-${gi}`;
+        if (militantesSpawned.current[key] || playerPosition.z < sp.z - 30 || playerPosition.z > sp.z - 6) return;
+        militantesSpawned.current[key] = true;
+        const n = gi % 2 === 0 ? 3 : 2;
+        for (let i = 0; i < n; i++) {
+          bulletCounter++;
+          const x = sp.x + (sp.side === 0 ? (i - (n - 1) / 2) * 3 : sp.side * i * 1.4);
+          const z = sp.z + (sp.side === 0 ? (i % 2) * 0.8 : -i * 2.2);
+          enemiesToSpawn.push(
+            spawnEnemyFromSeed({
+              id: `mil${bulletCounter}`,
+              position: { x, y: 0.5, z },
+              health: 2,
+              maxHealth: 2,
+              type: "militante",
+              shootTimer: 1.4 + i * 0.8,
+              movePattern: "straight",
+              spawnTime: currentTime,
+              initialX: x,
+            })
+          );
+        }
+      });
+    }
+
     // Spawn scooter when regular enemies are cleared (not on boss levels)
     const isBossLevel = BOSS_LEVELS.has(level);
     const scooterCount = enemies.filter(e => e.type === "scooter").length;
@@ -1081,7 +1125,10 @@ export function GameManager() {
           };
         }
         
-        switch (enemy.movePattern) {
+        // Militantes: se quedan junto a su monumento, balanceándose a un lado y a otro
+        if (enemy.type === "militante") {
+          newX = enemy.initialX + Math.sin(age * 1.1 + enemy.initialX) * 0.9;
+        } else switch (enemy.movePattern) {
           case "zigzag":
             newX = enemy.initialX + Math.sin(age * 2) * 6;
             newZ -= delta * 1.5;
@@ -1378,7 +1425,7 @@ export function GameManager() {
                       lifetime: 1.5,
                       maxLifetime: 1.5,
                     });
-                  } else if (enemy.type === "gorilla" || enemy.type === "penguin") {
+                  } else if (enemy.type === "gorilla" || enemy.type === "penguin" || enemy.type === "militante") {
                     killScore = 150;
                     scoreToAdd += 150;
                   } else {

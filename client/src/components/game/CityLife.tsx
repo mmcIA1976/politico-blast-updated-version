@@ -1,3 +1,4 @@
+import type React from "react";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -75,7 +76,8 @@ export const TROUSERS = ["#3a3a48", "#2d3e5c", "#5a4a3a", "#2b2b2b", "#4c5a48"];
 export const HAIR = ["#2b1d14", "#5a3a22", "#8a8a8a", "#1a1a1a", "#b9863f"];
 const UMBRELLAS = ["#2d5c9e", "#c4362f", "#2f7a55", "#3a3a48", "#ffd34d"];
 
-export function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
+export type PersonExtras = { torso?: React.ReactNode; head?: React.ReactNode; handR?: React.ReactNode; handL?: React.ReactNode };
+export function PersonFigure({ p, rig, extra }: { p: Person; rig: Rig; extra?: PersonExtras }) {
   const set = <K extends keyof Rig>(k: K) => (el: THREE.Group | null) => {
     rig[k] = el;
   };
@@ -94,6 +96,8 @@ export function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
       <group ref={set(side < 0 ? "foreL" : "foreR")} position={[0, -0.3, 0]}>
         <Part geo={PG.fore} color={p.jacket} at={[0, 0, 0]} line={1.14} />
         <Part geo={PG.hand} color={p.skin} at={[0, -0.27, 0]} line={1.15} />
+        {side > 0 && extra?.handR && <group position={[0, -0.27, 0]}>{extra.handR}</group>}
+        {side < 0 && extra?.handL && <group position={[0, -0.27, 0]}>{extra.handL}</group>}
         {side > 0 && (
           // Lo que lleva en la mano derecha; se mantiene vertical aunque el brazo se mueva
           <group ref={set("prop")} position={[0, -0.27, 0.02]}>
@@ -127,6 +131,7 @@ export function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
         {leg(1)}
         <group ref={set("torso")} position={[0, 0.02, 0]}>
           <Part geo={PG.chest} color={p.jacket} at={[0, 0.3, 0]} line={1.1} />
+          {extra?.torso}
           {p.kind === "pilgrim" && (
             <>
               <Part geo={G.pack} color="#6b4430" at={[0, 0.36, -0.27]} scale={[0.95, 1, 0.9]} line={1.1} />
@@ -138,6 +143,7 @@ export function PersonFigure({ p, rig }: { p: Person; rig: Rig }) {
           <Part geo={PG.neck} color={p.skin} at={[0, 0.6, 0]} line={0} />
           <group ref={set("head")} position={[0, 0.66, 0.01]}>
             <Part geo={PG.head} color={p.skin} at={[0, 0.13, 0]} line={1.1} />
+            {extra?.head}
             {p.hat && p.kind !== "pilgrim" ? (
               <>
                 <Part geo={PG.hair} color={p.umbrella} at={[0, 0.17, -0.01]} line={1.06} />
