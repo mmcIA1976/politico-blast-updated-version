@@ -5,7 +5,45 @@ import { toonRamp } from "./comic";
 
 // Coches de artista (Car Kit de Kenney, CC0) con sombreado de cómic y contorno de tinta.
 export const KENNEY_CARS = ["sedan", "suv", "van", "hatchback-sports", "delivery"] as const;
-export type KenneyCarModel = (typeof KENNEY_CARS)[number];
+export type KenneyCarModel = (typeof KENNEY_CARS)[number] | "taxi-bcn";
+// Barcelona: taxis negros y amarillos, y aparcados solo turismos (sin furgonetas ni camiones)
+export const BCN_TRAFFIC: KenneyCarModel[] = ["taxi-bcn", "sedan", "taxi-bcn", "suv", "hatchback-sports", "taxi-bcn", "van"];
+export const BCN_PARKED: KenneyCarModel[] = ["sedan", "taxi-bcn", "hatchback-sports", "suv"];
+
+// Taxi de Barcelona: el taxi del kit repintado de negro con las puertas amarillas
+let bcnTaxi: THREE.BufferGeometry | null = null;
+export function taxiBcn() {
+  if (bcnTaxi) return bcnTaxi;
+  const g = kenneyPiece("taxi").fill.clone();
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const c = g.attributes.color as THREE.BufferAttribute;
+  g.computeBoundingBox();
+  const bb = g.boundingBox!;
+  const zMid = (bb.min.z + bb.max.z) / 2;
+  const zLen = bb.max.z - bb.min.z;
+  const yLen = bb.max.y - bb.min.y;
+  const col = new THREE.Color();
+  const hsl = { h: 0, s: 0, l: 0 };
+  const black = new THREE.Color("#1d1b22");
+  const yellow = new THREE.Color("#ffb21e");
+  for (let i = 0; i < c.count; i++) {
+    col.setRGB(c.getX(i), c.getY(i), c.getZ(i));
+    col.getHSL(hsl, THREE.SRGBColorSpace);
+    const h = hsl.h * 360;
+    if (hsl.s > 0.35 && h >= 25 && h < 70) {
+      // Las puertas (franja central del costado, por debajo de las ventanillas) quedan amarillas
+      const z = (p.getZ(i) - zMid) / zLen;
+      const y = (p.getY(i) - bb.min.y) / yLen;
+      const door = Math.abs(z) < 0.2 && y < 0.55;
+      const k = THREE.MathUtils.clamp(hsl.l / 0.55, 0.6, 1.3);
+      const t = (door ? yellow : black).clone().multiplyScalar(door ? k : k * 1.2);
+      c.setXYZ(i, t.r, t.g, t.b);
+    }
+  }
+  c.needsUpdate = true;
+  bcnTaxi = g;
+  return g;
+}
 
 const fillMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp });
 const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
@@ -26,8 +64,8 @@ function inkOf(model: string, w: number) {
 
 // El coche mira hacia +z, como ComicCar. Mide ≈4,4 m de largo.
 export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0 }: { model: KenneyCarModel; position?: [number, number, number]; rotationY?: number }) {
-  const fill = useMemo(() => kenneyPiece(model).fill, [model]);
-  const ink = useMemo(() => inkOf(model, 0.025), [model]);
+  const fill = useMemo(() => (model === "taxi-bcn" ? taxiBcn() : kenneyPiece(model).fill), [model]);
+  const ink = useMemo(() => inkOf(model === "taxi-bcn" ? "taxi" : model, 0.025), [model]);
   return (
     <group position={position} rotation={[0, rotationY + KENNEY_CAR_FRONT, 0]} scale={1.7}>
       <mesh geometry={fill} material={fillMat} castShadow />

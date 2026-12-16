@@ -112,13 +112,15 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
 
   // Mobiliario urbano: papeleras, bolardos, parada de bus y cruceiro
   const stone = t.style === "galicia" ? "#a9a393" : "#9aa0ad";
-  for (const s of [-1, 1]) {
-    for (const bz of [2.5, 17.5]) {
-      b.shape(binGeo, [s * 13.8, 0.45, bz], [1, 1, 1], "#2f7a3a", 0.03);
-      b.box([0.5, 0.06, 0.5], [s * 13.8, 0.92, bz], "#1f5a2a", 0.02);
+  // (En Barcelona sin papeleras ni bolardos en la acera)
+  if (!eixample)
+    for (const s of [-1, 1]) {
+      for (const bz of [2.5, 17.5]) {
+        b.shape(binGeo, [s * 13.8, 0.45, bz], [1, 1, 1], "#2f7a3a", 0.03);
+        b.box([0.5, 0.06, 0.5], [s * 13.8, 0.92, bz], "#1f5a2a", 0.02);
+      }
+      for (let bz = 5.5; bz <= 10.5; bz += 1.25) b.shape(bollardGeo, [s * 13.5, 0.35, bz], [1, 1, 1], stone, 0.03);
     }
-    for (let bz = 5.5; bz <= 10.5; bz += 1.25) b.shape(bollardGeo, [s * 13.5, 0.35, bz], [1, 1, 1], stone, 0.03);
-  }
   if (seed % 3 === 0 && !plaza) {
     // Parada de autobús con marquesina, banco y poste
     const s = seed % 2 ? 1 : -1;

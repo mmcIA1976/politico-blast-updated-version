@@ -7,7 +7,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { playerWorldPosition, playerDodge } from "@/lib/stores/playerPositionRef";
 import { ComicCar } from "./ComicCar";
-import { KenneyCar, KENNEY_CARS } from "./KenneyCar";
+import { BCN_TRAFFIC, KenneyCar, KENNEY_CARS } from "./KenneyCar";
 import { Motorbike } from "./Motorbike";
 import { Part, G, m } from "./CityLife";
 import { cityTheme, monumentZone } from "./cityThemes";
@@ -263,7 +263,7 @@ export function Traffic() {
               </>
             ) : (
               level === 1 || level === 3 ? (
-                <KenneyCar model={KENNEY_CARS[(COLORS.indexOf(l.color) + i) % KENNEY_CARS.length]} />
+                <KenneyCar model={level === 3 ? BCN_TRAFFIC[(COLORS.indexOf(l.color) + i) % BCN_TRAFFIC.length] : KENNEY_CARS[(COLORS.indexOf(l.color) + i) % KENNEY_CARS.length]} />
               ) : (
                 <ComicCar position={[0, 0, 0]} color={l.color} model={l.kind} />
               )

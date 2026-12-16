@@ -163,17 +163,17 @@ export function sagradaFamilia2(b: Builder, x: number, z: number) {
   b.box([2.6, 0.5, 0.5], [x, cy + 0.5, cz], "#ffffff", 0.04);
   b.box([0.5, 0.5, 2.6], [x, cy + 0.5, cz], "#ffffff", 0.04);
 
-  // ---- Grúa de obra (detrás del templo y con la pluma hacia atrás, para no tapar la calle) ----
-  const kx = x + 7;
-  const kz = z + 16;
-  for (let y = 0; y < 34; y += 2) {
-    b.box([0.9, 2, 0.08], [kx, y + 1, kz - 0.45], "#f2b01e", 0.03);
-    b.box([0.9, 2, 0.08], [kx, y + 1, kz + 0.45], "#f2b01e", 0.03);
-    b.box([0.08, 2, 0.9], [kx - 0.45, y + 1, kz], "#f2b01e", 0.03);
+  // ---- Grúa de obra: pequeña, detrás del ábside y con la pluma corta sobre el templo ----
+  const kx = x + 2;
+  const kz = z + 13;
+  for (let y = 0; y < 26; y += 2) {
+    b.box([0.8, 2, 0.08], [kx, y + 1, kz - 0.4], "#f2b01e", 0.03);
+    b.box([0.8, 2, 0.08], [kx, y + 1, kz + 0.4], "#f2b01e", 0.03);
+    b.box([0.08, 2, 0.8], [kx - 0.4, y + 1, kz], "#f2b01e", 0.03);
   }
-  b.box([0.7, 0.7, 20], [kx, 34.3, kz + 6], "#f2b01e", 0.06);
-  b.box([1.4, 1.8, 2.2], [kx, 33.6, kz - 3.5], "#5b5f6b", 0.06);
-  b.box([1.4, 1.4, 1.6], [kx, 35.3, kz], "#e8392f", 0.06);
-  b.box([0.06, 14, 0.06], [kx, 27, kz + 12], "#222222", 0);
-  b.box([0.8, 0.5, 0.8], [kx, 19.8, kz + 12], "#5b5f6b", 0.04);
+  b.box([10, 0.6, 0.6], [kx - 2, 26.3, kz], "#f2b01e", 0.05);
+  b.box([1.8, 1.5, 1.2], [kx + 3, 25.7, kz], "#5b5f6b", 0.05);
+  b.box([1.3, 1.2, 1.2], [kx, 27.2, kz], "#e8392f", 0.05);
+  b.box([0.06, 6, 0.06], [kx - 6, 23.2, kz], "#222222", 0);
+  b.box([0.7, 0.45, 0.7], [kx - 6, 20.1, kz], "#5b5f6b", 0.03);
 }
