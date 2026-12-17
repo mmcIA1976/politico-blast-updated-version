@@ -868,15 +868,16 @@ export function GameManager() {
     }
     
     // Valencia: punkis petarderos que aparecen andando por los laterales del paseo
-    if (level === 4 && currentTime - lastPetardero.current > 4.5 && playerPosition.z < levelStart + levelLength - 30) {
+    if (level === 4 && currentTime - lastPetardero.current > 3.5 && playerPosition.z < levelStart + levelLength - 30) {
       const pets = enemies.filter((e) => e.type === "petardero");
       const recent = pets.some((e) => currentTime - e.spawnTime < 4) || enemiesToSpawn.some((e) => e.type === "petardero");
-      if (pets.length < 3 && !recent) {
+      if (pets.length < 4 && !recent) {
         lastPetardero.current = currentTime;
         bulletCounter++;
         const side = Math.random() < 0.5 ? -1 : 1;
         const x = side * (14.2 + Math.random() * 2.2);
-        const z = playerPosition.z + 18 + Math.random() * 4;
+        // Nacen justo por encima del borde superior de la pantalla y entran andando hacia ti
+        const z = Math.min(playerPosition.z + 43 + Math.random() * 2, levelStart + levelLength - 4);
         enemiesToSpawn.push(
           spawnEnemyFromSeed({
             id: `pet${bulletCounter}`,
@@ -1156,7 +1157,7 @@ export function GameManager() {
         
         // Petarderos: caminan por el lateral hacia ti (se paran mientras encienden y lanzan)
         if (enemy.type === "petardero") {
-          if (enemy.shootTimer > 0.7) newZ -= delta * 1.8;
+          if (enemy.shootTimer > 0.7) newZ -= delta * 2.2;
         } else if (enemy.type === "militante") {
           newX = enemy.initialX + Math.sin(age * 1.1 + enemy.initialX) * 0.9;
         } else switch (enemy.movePattern) {
