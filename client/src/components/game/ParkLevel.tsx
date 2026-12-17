@@ -14,7 +14,7 @@ import { TURIA_WALL_H, artesCiencias, banderines, falla, picnic, turiaWall } fro
 import { levelStart } from "./rideConfig";
 import { TuriaBridges } from "./TuriaBridges";
 import { guggenheim, gruaCarola, riaQuay, zubizuri } from "./bilbao";
-import { flowerBed, gardenRing, hedge, parkTree } from "./plants";
+import { flowerBed, gardenRing, hedge, orangeTree, palmTree, parkTree } from "./plants";
 import { artes2, falla2, serranos2 } from "./valencia2";
 import { alfonsoMonument, angelCaido, farolaFernandina, ironBench, palacioCristal, parterre } from "./retiro";
 
@@ -33,6 +33,15 @@ type B = ReturnType<typeof builder>;
 function tree(b: B, rnd: () => number, t: CityTheme, x: number, z: number) {
   const r = rnd();
   const size = 0.9 + rnd() * 0.5;
+  if (t.park?.palms && r < 0.45) {
+    palmTree(b, x, z, 4.5 + rnd() * 2.2, rnd);
+    return;
+  }
+  if (t.oranges) {
+    // Valencia: naranjos (y alguna palmera más) en lugar de piruletas y coníferas
+    orangeTree(b, x, z, 1.1 + size * 0.35, rnd, rnd() < 0.85);
+    return;
+  }
   if (t.park?.palms && r < 0.55) {
     // Palmera
     const h = 4 + rnd() * 2;

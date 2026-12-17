@@ -7,6 +7,7 @@ import type { Builder } from "./monuments";
 type Rnd = () => number;
 const lump = new THREE.DodecahedronGeometry(1, 0);
 const speck = new THREE.IcosahedronGeometry(1, 0);
+const ball = new THREE.SphereGeometry(1, 10, 8);
 const cone = new THREE.ConeGeometry(1, 1, 8);
 const GREENS = ["#2f6e34", "#3b7d3a", "#4a8a3c", "#2a5f35", "#567f3a"];
 
@@ -148,4 +149,72 @@ export function parkTree(b: Builder, x: number, z: number, size: number, rnd: Rn
       b.shape(cone, [x + Math.cos(a) * d, crownY + (rnd() - 0.2) * R, z + Math.sin(a) * d], [0.13 * size, 0.42 * size, 0.13 * size], "#f7f2e6", 0.015);
     }
   void tips;
+}
+
+// Naranjo valenciano: tronco corto encalado de blanco abajo, copa redonda y densa de hojas
+// verde oscuro brillante en muchas masas, y naranjas pequeñas repartidas por fuera.
+export function orangeTree(b: Builder, x: number, z: number, size: number, rnd: Rnd, fruit = true) {
+  const h = 1.0 * size;
+  b.shape(new THREE.CylinderGeometry(0.13 * size, 0.18 * size, h, 8), [x, h / 2, z], [1, 1, 1], "#6b4430", 0.035);
+  b.shape(new THREE.CylinderGeometry(0.185 * size, 0.19 * size, 0.45 * size, 8), [x, 0.22 * size, z], [1, 1, 1], "#f4f1ea", 0.02); // cal
+  b.shape(new THREE.CylinderGeometry(1, 1, 1, 10), [x, 0.03, z], [0.55 * size, 0.06, 0.55 * size], "#7a5f4a"); // alcorque
+  const cy = h + 0.9 * size;
+  const R = 0.95 * size;
+  const greens = ["#2a6332", "#2f6e34", "#357a38", "#23562c"];
+  b.shape(crown, [x, cy, z], [R, R * 0.9, R], greens[0], 0.045);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + rnd() * 0.5;
+    const d = R * 0.62;
+    const r = R * (0.5 + rnd() * 0.15);
+    b.shape(crown, [x + Math.cos(a) * d, cy + (rnd() - 0.4) * R * 0.5, z + Math.sin(a) * d], [r, r * 0.85, r], greens[1 + (i % 3)], 0.035);
+  }
+  b.shape(crown, [x, cy + R * 0.6, z], [R * 0.55, R * 0.45, R * 0.55], "#3b8540", 0.03);
+  if (fruit)
+    for (let i = 0; i < 14; i++) {
+      const a = rnd() * Math.PI * 2;
+      const el = (rnd() - 0.35) * 1.2;
+      const rr = R * 1.02;
+      b.shape(ball, [x + Math.cos(a) * Math.cos(el) * rr, cy + Math.sin(el) * rr * 0.85, z + Math.sin(a) * Math.cos(el) * rr], [0.1 * size, 0.1 * size, 0.1 * size], "#ff8a1a", 0.012);
+    }
+}
+
+// Palmera datilera: tronco curvado con anillos que se estrechan, penacho de hojas largas que
+// caen en arco con sus foliolos, y racimos de dátiles bajo la copa.
+export function palmTree(b: Builder, x: number, z: number, h: number, rnd: Rnd) {
+  const lean = (rnd() - 0.5) * 0.8;
+  const ang = rnd() * Math.PI * 2;
+  const P = (t: number) => new THREE.Vector3(x + Math.cos(ang) * lean * t * t * h * 0.35, t * h, z + Math.sin(ang) * lean * t * t * h * 0.35);
+  const pts = Array.from({ length: 8 }, (_, i) => P(i / 7));
+  b.shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.2, 8, false), [0, 0, 0], [1, 1, 1], "#9a7450", 0);
+  for (let i = 0; i < 14; i++) {
+    const p = P(i / 14 + 0.03);
+    b.shape(new THREE.CylinderGeometry(0.25 - i * 0.004, 0.27 - i * 0.004, 0.12, 8), [p.x, p.y, p.z], [1, 1, 1], i % 2 ? "#8a6440" : "#a5805a", 0.015);
+  }
+  const top = P(1);
+  b.shape(ball, [top.x, top.y, top.z], [0.4, 0.35, 0.4], "#7a6a3a", 0.02);
+  const n = 11;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd() * 0.3;
+    const up = 0.35 + (i % 3) * 0.25;
+    const L = 2.4 + rnd() * 0.6;
+    const q: THREE.Vector3[] = [];
+    for (let k = 0; k <= 5; k++) {
+      const t = k / 5;
+      q.push(new THREE.Vector3(top.x + Math.cos(a) * L * t, top.y + Math.sin(up) * L * t - t * t * L * 0.75, top.z + Math.sin(a) * L * t));
+    }
+    const col = i % 2 ? "#3a8a3a" : "#2f7a35";
+    b.shape(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(q), 10, 0.05, 4, false), [0, 0, 0], [1, 1, 1], "#5f7a32", 0);
+    // Foliolos a ambos lados del nervio
+    for (let k = 1; k <= 5; k++) {
+      const c = new THREE.CatmullRomCurve3(q).getPoint((k - 0.5) / 5);
+      const w = 0.62 * (1 - k / 7);
+      const g = new THREE.BoxGeometry(w * 2, 0.04, 0.5).rotateY(-a + Math.PI / 2);
+      b.shape(g, [c.x, c.y - 0.05, c.z], [1, 1, 1], col, 0.015);
+    }
+  }
+  // Dátiles
+  for (let i = 0; i < 3; i++) {
+    const a = rnd() * 6.28;
+    b.shape(ball, [top.x + Math.cos(a) * 0.35, top.y - 0.45, top.z + Math.sin(a) * 0.35], [0.11, 0.18, 0.11], "#e0a021", 0.015);
+  }
 }
