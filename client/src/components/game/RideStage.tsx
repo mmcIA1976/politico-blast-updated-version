@@ -422,6 +422,8 @@ export function RideStage() {
   const from = useRef(useArcadeGame.getState().ride?.from ?? 1).current;
   const heli = RIDES[from]?.vehicle === "heli";
   const RIDE_LENGTH = rideLength(from);
+  // Los obuses de los tanques van un 20 % más rápido que las balas de la policía
+  const SHOT_V = heli ? COP_SHOT_SPEED * 1.2 : COP_SHOT_SPEED;
   const course = useMemo(
     () => (RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche")),
     [from],
@@ -803,8 +805,8 @@ export function RideStage() {
       for (const s of r.copShots) {
         if (!s.on) continue;
         s.life -= dt;
-        s.x += s.dx * COP_SHOT_SPEED * dt;
-        s.z += s.dz * COP_SHOT_SPEED * dt;
+        s.x += s.dx * SHOT_V * dt;
+        s.z += s.dz * SHOT_V * dt;
         if (s.life <= 0 || s.z < r.z - 10) {
           s.on = false;
           continue;
@@ -846,18 +848,18 @@ export function RideStage() {
                   dx = tx - ox;
                   dz = zm - oz;
                   m = Math.hypot(dx, dz) || 1;
-                  const T = (oz - r.z) / (COP_SHOT_SPEED * (-dz / m) + r.speed);
+                  const T = (oz - r.z) / (SHOT_V * (-dz / m) + r.speed);
                   zm = r.z + r.speed * T;
                 }
                 Object.assign(s, { on: true, x: ox, z: oz, dx: dx / m, dz: dz / m, life: 5, rel: oz - r.z, ox, oz });
                 sfxEnemyShot();
                 vfx("muzzle", ox, 2.0, oz, dx / m, dz / m, 1.2);
               }
-              k.next = r.t + 2.4 + Math.random() * 0.8;
+              k.next = r.t + 0.85 + Math.random() * 0.35;
             }
           } else if (ahead > 14 && ahead < 46 && Math.abs(k.x - r.x) < ahead * 0.6) {
             if (k.next < 0) k.next = r.t + 0.3 + Math.random() * 1.2;
-            if (r.t > k.next) k.aim = 0.6;
+            if (r.t > k.next) k.aim = 0.45;
           }
         }
         // Baterías: lanzan misiles que siguen un momento al helicóptero
@@ -1339,7 +1341,7 @@ export function RideStage() {
       const o = copShotRefs.current[i];
       if (!o) return;
       if (!s.on) o.hide();
-      else o.place(s.x, heli ? 1.9 + (r.y + 0.9 - 1.9) * Math.min(1, Math.hypot(s.x - s.ox, s.z - s.oz) / Math.max(1, Math.hypot(s.x - s.ox, s.z - s.oz) + Math.hypot(s.x - r.x, s.z - r.z))) : 1.15, s.z, s.dx, s.dz, COP_SHOT_SPEED, Math.hypot(s.x - s.ox, s.z - s.oz), Math.hypot(s.x - r.x, s.z - r.z), t);
+      else o.place(s.x, heli ? 1.9 + (r.y + 0.9 - 1.9) * Math.min(1, Math.hypot(s.x - s.ox, s.z - s.oz) / Math.max(1, Math.hypot(s.x - s.ox, s.z - s.oz) + Math.hypot(s.x - r.x, s.z - r.z))) : 1.15, s.z, s.dx, s.dz, SHOT_V, Math.hypot(s.x - s.ox, s.z - s.oz), Math.hypot(s.x - r.x, s.z - r.z), t);
     });
 
     // Llegada desde la transición: se quita el desenfoque y el ángulo vuelve a su sitio
