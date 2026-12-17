@@ -24,55 +24,148 @@ function P({ geo, color, at, scale = [1, 1, 1], rot, line = 0.05 }: { geo: THREE
   );
 }
 
-// ---- Helicóptero (mira hacia +z). Los rotores se exponen para girarlos ----
+// ---- Helicóptero de transporte (mira hacia +z). Los rotores se exponen para girarlos ----
 export type HeliRefs = { main: THREE.Group | null; tail: THREE.Group | null };
+
+// Perfil lateral del fuselaje (z hacia delante, y hacia arriba), extruido a lo ancho
+function fuselageGeo() {
+  const sh = new THREE.Shape();
+  sh.moveTo(-1.55, 0.5);
+  sh.lineTo(1.05, 0.5);
+  sh.quadraticCurveTo(1.75, 0.52, 1.88, 0.95); // panza del morro
+  sh.quadraticCurveTo(1.9, 1.32, 1.42, 1.6); // morro y parabrisas
+  sh.lineTo(0.75, 1.72);
+  sh.lineTo(-0.35, 1.74);
+  sh.lineTo(-0.55, 1.98); // capó del motor
+  sh.lineTo(-1.45, 2.0);
+  sh.quadraticCurveTo(-1.85, 1.95, -2.05, 1.66);
+  sh.lineTo(-2.2, 1.42);
+  sh.lineTo(-2.15, 1.12);
+  sh.quadraticCurveTo(-1.9, 0.62, -1.55, 0.5);
+  const depth = 1.0;
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.18, bevelSize: 0.16, bevelSegments: 4, curveSegments: 10 });
+  g.translate(0, 0, -depth / 2);
+  g.rotateY(-Math.PI / 2);
+  g.computeVertexNormals();
+  return g;
+}
+// Cristalera del morro: el mismo perfil recortado delante
+function canopyGeo() {
+  const sh = new THREE.Shape();
+  sh.moveTo(0.85, 1.05);
+  sh.lineTo(1.84, 1.05);
+  sh.quadraticCurveTo(1.86, 1.34, 1.42, 1.6);
+  sh.lineTo(0.85, 1.7);
+  sh.lineTo(0.85, 1.05);
+  const depth = 1.06;
+  const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.17, bevelSize: 0.15, bevelSegments: 4, curveSegments: 10 });
+  g.translate(0, 0, -depth / 2);
+  g.rotateY(-Math.PI / 2);
+  g.computeVertexNormals();
+  return g;
+}
+const HG = {
+  body: fuselageGeo(),
+  canopy: canopyGeo(),
+  boom: new THREE.CylinderGeometry(0.15, 0.34, 1, 14).rotateX(-Math.PI / 2), // estrecha hacia -z
+  blade: new THREE.BoxGeometry(1, 1, 1),
+};
+const canopyGlass = new THREE.MeshToonMaterial({ color: "#5d8fa8", transparent: true, opacity: 0.85 });
+
+function Ex({ geo, color, mat, at = [0, 0, 0], k = 1.035 }: { geo: THREE.BufferGeometry; color?: string; mat?: THREE.Material; at?: [number, number, number]; k?: number }) {
+  return (
+    <group position={at}>
+      <mesh geometry={geo} material={mat ?? tm(color!)} castShadow />
+      <mesh geometry={geo} material={ink} scale={[k, k, k]} />
+    </group>
+  );
+}
+
 export const Helicopter = forwardRef<HeliRefs>(function Helicopter(_, ref) {
   const set = (k: keyof HeliRefs) => (el: THREE.Group | null) => {
     if (ref && typeof ref !== "function" && ref.current) ref.current[k] = el;
   };
-  const body = "#3f5a3a";
-  const dark = "#2a3328";
+  const body = "#55613a"; // verde oliva
+  const shade = "#434d2d";
+  const dark = "#25291f";
+  const metal = "#3a3d40";
   return (
-    <group>
-      {/* Fuselaje, morro y cabina acristalada */}
-      <P geo={G.ball} color={body} at={[0, 0.95, 0]} scale={[0.95, 0.85, 1.7]} line={0.06} />
-      <P geo={G.ball} color={body} at={[0, 0.85, 1.25]} scale={[0.7, 0.6, 0.75]} line={0.05} />
-      <mesh geometry={G.ball} material={glass} position={[0, 1.15, 1.2]} scale={[0.72, 0.6, 0.72]} />
-      <mesh geometry={G.ball} material={ink} position={[0, 1.15, 1.2]} scale={[0.76, 0.64, 0.76]} />
-      {/* Franjas y escarapela */}
-      <P geo={G.box} color="#c4362f" at={[0, 0.95, -0.4]} scale={[1.92, 0.12, 0.3]} line={0} />
-      <P geo={G.box} color="#ffd34d" at={[0, 0.95, -0.1]} scale={[1.92, 0.12, 0.3]} line={0} />
-      {/* Puerta abierta lateral */}
-      <P geo={G.box} color="#141018" at={[0.93, 0.95, 0.2]} scale={[0.04, 0.55, 0.7]} line={0} />
-      {/* Cola */}
-      <P geo={G.cylZ} color={body} at={[0, 1.15, -2.2]} scale={[0.22, 0.22, 2.4]} line={0.04} />
-      <P geo={G.box} color={body} at={[0, 1.65, -3.3]} scale={[0.08, 0.95, 0.6]} line={0.03} />
-      <P geo={G.box} color={body} at={[0, 1.2, -3.0]} scale={[1.1, 0.06, 0.35]} line={0.03} />
-      <group ref={set("tail")} position={[0.12, 1.75, -3.4]}>
-        <P geo={G.box} color={dark} at={[0, 0, 0]} scale={[0.04, 0.85, 0.12]} line={0.02} />
-        <P geo={G.box} color={dark} at={[0, 0, 0]} scale={[0.04, 0.12, 0.85]} line={0.02} />
-      </group>
-      {/* Patines */}
-      {[-0.65, 0.65].map((x) => (
-        <group key={x}>
-          <P geo={G.cylZ} color={dark} at={[x, 0.08, 0.1]} scale={[0.06, 0.06, 2.4]} line={0.02} />
-          <P geo={G.box} color={dark} at={[x * 0.85, 0.35, 0.6]} rot={[0, 0, x > 0 ? 0.35 : -0.35]} scale={[0.06, 0.6, 0.06]} line={0} />
-          <P geo={G.box} color={dark} at={[x * 0.85, 0.35, -0.5]} rot={[0, 0, x > 0 ? 0.35 : -0.35]} scale={[0.06, 0.6, 0.06]} line={0} />
+    <group position={[0, 0, 0.3]}>
+      {/* Fuselaje y cristalera */}
+      <Ex geo={HG.body} color={body} />
+      <Ex geo={HG.canopy} mat={canopyGlass} k={1.0} />
+      {/* Marcos de la cristalera */}
+      <P geo={G.box} color={dark} at={[0, 1.36, 1.6]} rot={[0.75, 0, 0]} scale={[0.05, 0.62, 0.05]} line={0} />
+      {[-0.62, 0.62].map((x) => (
+        <P key={x} geo={G.box} color={dark} at={[x, 1.38, 1.2]} rot={[0.35, 0, 0]} scale={[0.04, 0.62, 0.05]} line={0} />
+      ))}
+      {/* Panza más oscura y franja de puerta */}
+      <P geo={G.box} color={shade} at={[0, 0.5, -0.2]} scale={[1.28, 0.12, 2.6]} line={0} />
+      {/* Puerta corredera abierta: hueco oscuro y la puerta desplazada hacia atrás */}
+      {[-1, 1].map((sd) => (
+        <group key={sd}>
+          <P geo={G.box} color="#14161a" at={[sd * 0.66, 1.12, 0.15]} scale={[0.04, 0.88, 1.15]} line={0} />
+          <P geo={G.box} color={shade} at={[sd * 0.72, 1.14, -0.95]} scale={[0.05, 0.92, 1.05]} line={0.03} />
+          <P geo={G.box} color="#6f8794" at={[sd * 0.75, 1.32, -0.95]} scale={[0.02, 0.3, 0.42]} line={0} />
+          {/* Ventanilla del piloto */}
+          <P geo={G.box} color="#6f8794" at={[sd * 0.67, 1.3, 0.98]} scale={[0.03, 0.34, 0.5]} line={0} />
+          {/* Rueda de escalón y estribo */}
+          <P geo={G.box} color={dark} at={[sd * 0.78, 0.6, 0.15]} scale={[0.14, 0.04, 1.0]} line={0} />
+          {/* Patines con sus travesaños curvos */}
+          <P geo={G.cylZ} color={metal} at={[sd * 0.95, 0.05, 0.1]} scale={[0.055, 0.055, 3.0]} line={0.02} />
+          <P geo={G.cylZ} color={metal} at={[sd * 0.95, 0.12, 1.66]} rot={[0.5, 0, 0]} scale={[0.055, 0.055, 0.35]} line={0.02} />
+          {[0.75, -0.75].map((z) => (
+            <P key={z} geo={G.box} color={metal} at={[sd * 0.82, 0.3, z]} rot={[0, 0, sd * 0.45]} scale={[0.06, 0.55, 0.07]} line={0.015} />
+          ))}
         </group>
       ))}
-      {/* Mástil y rotor principal */}
-      <P geo={G.cyl} color={dark} at={[0, 1.9, 0]} scale={[0.14, 0.4, 0.14]} line={0.03} />
-      <group ref={set("main")} position={[0, 2.12, 0]}>
-        {[0, 1, 2, 3].map((k) => (
-          <P key={k} geo={G.box} color={dark} at={[0, 0, 0]} rot={[0, (k * Math.PI) / 2, 0]} scale={[0.22, 0.05, 3.4]} line={0.02} />
-        ))}
-        <mesh rotation={[-Math.PI / 2, 0, 0]}>
-          <circleGeometry args={[3.4, 32]} />
-          <meshBasicMaterial color="#d8d8d8" transparent opacity={0.12} depthWrite={false} side={THREE.DoubleSide} />
+      {/* Tomas de aire y escape del motor */}
+      {[-0.5, 0.5].map((x) => (
+        <P key={x} geo={G.box} color={dark} at={[x, 1.92, -0.75]} scale={[0.06, 0.12, 0.4]} line={0} />
+      ))}
+      <P geo={G.cylZ} color="#2b2b2b" at={[0, 1.78, -2.35]} scale={[0.2, 0.2, 0.3]} line={0.02} />
+      {/* Botalón de cola con aleta, estabilizador y rotor de cola */}
+      <group position={[0, 1.45, -3.5]} scale={[1, 1, 2.9]}>
+        <mesh geometry={HG.boom} material={tm(body)} castShadow />
+        <mesh geometry={HG.boom} material={ink} scale={[1.08, 1.08, 1.01]} />
+      </group>
+      <P geo={G.box} color={body} at={[0, 1.95, -4.95]} rot={[-0.45, 0, 0]} scale={[0.09, 1.05, 0.45]} line={0.03} />
+      <P geo={G.box} color={body} at={[0, 1.42, -4.1]} scale={[1.3, 0.05, 0.32]} line={0.03} />
+      {[-0.65, 0.65].map((x) => (
+        <P key={x} geo={G.box} color={body} at={[x, 1.48, -4.1]} scale={[0.05, 0.2, 0.32]} line={0.02} />
+      ))}
+      <P geo={G.box} color={body} at={[0, 1.25, -4.95]} rot={[0.45, 0, 0]} scale={[0.07, 0.35, 0.25]} line={0.02} />
+      <group ref={set("tail")} position={[0.12, 2.15, -5.1]}>
+        <P geo={G.cyl} color={metal} at={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} scale={[0.07, 0.1, 0.07]} line={0} />
+        <P geo={G.box} color={dark} at={[0.04, 0, 0]} scale={[0.03, 1.05, 0.11]} line={0.015} />
+        <mesh rotation={[0, Math.PI / 2, 0]} position={[0.05, 0, 0]}>
+          <circleGeometry args={[0.55, 24]} />
+          <meshBasicMaterial color="#d8d8d8" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
         </mesh>
       </group>
-      {/* Luz roja de posición */}
-      <mesh geometry={G.ball} material={glowRed} position={[0, 0.5, -0.9]} scale={0.07} />
+      {/* Mástil, cabeza del rotor y dos palas largas */}
+      <P geo={G.cyl} color={metal} at={[0, 2.12, -0.35]} scale={[0.12, 0.35, 0.12]} line={0.02} />
+      <group ref={set("main")} position={[0, 2.32, -0.35]}>
+        <P geo={G.cyl} color={metal} at={[0, 0, 0]} scale={[0.2, 0.12, 0.2]} line={0.02} />
+        <P geo={G.box} color={metal} at={[0, 0.1, 0]} scale={[0.9, 0.06, 0.08]} line={0.015} />
+        {[-1, 1].map((sd) => (
+          <group key={sd}>
+            <P geo={HG.blade} color={dark} at={[0, 0.02, sd * 2.25]} rot={[sd * 0.04, 0, 0]} scale={[0.26, 0.04, 4.1]} line={0.015} />
+            <P geo={HG.blade} color="#e8c23a" at={[0, 0.02, sd * 4.22]} scale={[0.265, 0.045, 0.16]} line={0} />
+          </group>
+        ))}
+        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, 0]}>
+          <ringGeometry args={[0.6, 4.3, 48]} />
+          <meshBasicMaterial color="#cfcfcf" transparent opacity={0.1} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+      </group>
+      {/* Luces de navegación y baliza */}
+      <mesh geometry={G.ball} material={glowRed} position={[0, 0.42, -1.0]} scale={0.07} />
+      <mesh geometry={G.ball} material={glowRed} position={[0, 2.5, -5.05]} scale={0.06} />
+      {/* Número de cola en blanco (sin banderas) */}
+      {[-1, 1].map((sd) => (
+        <P key={sd} geo={G.box} color="#d9d4bf" at={[sd * 0.27, 1.5, -3.2]} scale={[0.02, 0.12, 0.5]} line={0} />
+      ))}
     </group>
   );
 });

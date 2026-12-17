@@ -215,8 +215,8 @@ export function Blockade() {
             <group scale={1.1}>
               <Helicopter ref={heliRotors} />
               {launching && (
-                <group position={[0, 0.45, 0.85]} scale={0.8}>
-                  <Soldier riding />
+                <group position={[0.62, 0.6, 0.35]} scale={0.8}>
+                  <Soldier riding noFlag />
                 </group>
               )}
             </group>

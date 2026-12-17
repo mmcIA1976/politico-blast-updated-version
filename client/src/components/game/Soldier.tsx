@@ -19,7 +19,7 @@ type Clip = "Idle" | "Idle_Shoot" | "Run_Gun" | "Run_Shoot";
 export const rideFx = { shot: 0 };
 const LEG_BONES = ["UpperLeg.L", "UpperLeg.R", "LowerLeg.L", "LowerLeg.R"];
 
-export function Soldier({ riding = false, standing = false }: { riding?: boolean; standing?: boolean } = {}) {
+export function Soldier({ riding = false, standing = false, noFlag = false }: { riding?: boolean; standing?: boolean; noFlag?: boolean } = {}) {
   const { scene, animations } = useGLTF(MODEL_URL);
   const holder = useRef<THREE.Group>(null);
   const lean = useRef<THREE.Group>(null);
@@ -73,6 +73,8 @@ export function Soldier({ riding = false, standing = false }: { riding?: boolean
   useFrame((state, delta) => {
     // La bandera ondea un poco
     const cloth = model.getObjectByName("SpainFlagCloth");
+    const pole = model.getObjectByName("SpainFlag");
+    if (pole) pole.visible = !noFlag;
     if (cloth) cloth.rotation.y = Math.sin(state.clock.elapsedTime * 6) * 0.25;
 
     const dt = Math.min(delta, 0.05);
@@ -201,6 +203,7 @@ function attachFlag(model: THREE.Object3D, topY: number, gameScale: number) {
   model.updateMatrixWorld(true);
 
   const flag = new THREE.Group();
+  flag.name = "SpainFlag";
   const mat = (color: string) => new THREE.MeshToonMaterial({ color, gradientMap: toonRamp });
   const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
   const add = (parent: THREE.Object3D, size: [number, number, number], pos: [number, number, number], color: string) => {

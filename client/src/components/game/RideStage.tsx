@@ -20,7 +20,7 @@ import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
 import { speedFx } from "./SpeedTransition";
 import {
-  BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_LENGTH, RIDE_SPEED, ROAD_HALF,
+  rideLength, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
   buildCourse, buildHeliCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
 } from "./rideConfig";
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
@@ -60,6 +60,7 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
   const jumps = course.filter((e): e is Extract<RideEvent, { kind: "jump" }> => e.kind === "jump");
   const gaps = jumps.map((j) => [j.z + GAP_START, j.z + GAP_END] as [number, number]);
   const inGap = (z: number, pad = 0) => gaps.some(([a, b]) => z > a - pad && z < b + pad);
+  const RIDE_LENGTH = rideLength(from);
   const total = RIDE_LENGTH + 140;
 
   const grass = useMemo(() => {
@@ -302,7 +303,7 @@ type Blast = { on: boolean; x: number; y: number; z: number; p: number; scale: n
 type CopState = { x: number; z: number; ramp: number; idx: number; alive: boolean; next: number; aim: number; shots: number; flashT: number; dieT: number; refs: { current: CopRefs } };
 type PoliceCarState = { x: number; z: number; rot: number };
 type CopShot = { on: boolean; x: number; z: number; dx: number; dz: number; life: number; rel: number; ox: number; oz: number };
-const MAX_COP_SHOTS = 14;
+const MAX_COP_SHOTS = 24;
 const COP_MAX_SHOTS = 2; // disparos de cada agente por puesto
 const COP_INTERVAL = 2.2; // segundos entre disparos de un mismo agente
 const COP_AIM = 0.5; // tiempo apuntando antes de disparar (aviso)
@@ -343,13 +344,13 @@ type Sam = { x: number; z: number; side: -1 | 1; hp: number; alive: boolean; aim
 type Missile = { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; rel: number };
 const TANK_HP = 4;
 const SAM_HP = 3;
-const MAX_MISSILES = 8;
+const MAX_MISSILES = 14;
 const MISSILE_SPEED = 13;
 const HELI_HIGH = 3.4;
 const HELI_LOW = 0.85;
 const ROLL_T = 0.45;
 const ROLL_CD = 0.55;
-const ROLL_SPEED = 10;
+const ROLL_SPEED = 11;
 const DOUBLE_TAP = 0.3;
 const heliTap = { req: 0 as number };
 
@@ -420,8 +421,9 @@ export function RideStage() {
   // Se fija al montar: al terminar, el estado ya no tiene "ride" pero aún se pinta un instante
   const from = useRef(useArcadeGame.getState().ride?.from ?? 1).current;
   const heli = RIDES[from]?.vehicle === "heli";
+  const RIDE_LENGTH = rideLength(from);
   const course = useMemo(
-    () => (RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche")),
+    () => (RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche")),
     [from],
   );
   const scooter = RIDES[from]?.vehicle === "patin";
@@ -610,8 +612,10 @@ export function RideStage() {
           playDodge();
         }
         if (r.roll > 0) {
+          // Desplazamiento lateral brusco: arranca muy rápido y frena al final
+          const k = r.roll / ROLL_T;
           r.roll -= dt;
-          r.x = Math.max(-BIKE_LIMIT, Math.min(BIKE_LIMIT, r.x + r.rollDir * ROLL_SPEED * dt));
+          r.x = Math.max(-BIKE_LIMIT, Math.min(BIKE_LIMIT, r.x + r.rollDir * ROLL_SPEED * 2 * k * dt));
         }
         let low = up;
         if ((window as unknown as { __rideAuto?: boolean }).__rideAuto) low = r.bridges.some((bz) => bz - r.z < 14 && bz - r.z > -3);
@@ -845,11 +849,11 @@ export function RideStage() {
                 sfxEnemyShot();
                 vfx("muzzle", ox, 2.0, oz, dx / m, dz / m, 1.2);
               }
-              k.next = r.t + 1.9 + Math.random() * 0.6;
+              k.next = r.t + 1.1 + Math.random() * 0.5;
             }
-          } else if (ahead > 12 && ahead < 46) {
-            if (k.next < 0) k.next = r.t + Math.random() * 0.6;
-            if (r.t > k.next) k.aim = 0.5;
+          } else if (ahead > 9 && ahead < 55) {
+            if (k.next < 0) k.next = r.t + Math.random() * 0.4;
+            if (r.t > k.next) k.aim = 0.4;
           }
         }
         // Baterías: lanzan misiles que siguen un momento al helicóptero
@@ -873,11 +877,11 @@ export function RideStage() {
                 vfx("muzzle", b.x, 2.8, b.z - 1.2, dx / l, dz / l, 1.4);
               }
               b.fired++;
-              b.next = r.t + 2.6;
+              b.next = r.t + 1.5;
             }
-          } else if (b.fired < 3 && ahead > 14 && ahead < 58) {
-            if (b.next < 0) b.next = r.t + Math.random() * 0.8;
-            if (r.t > b.next) b.aim = 0.55;
+          } else if (b.fired < 5 && ahead > 10 && ahead < 66) {
+            if (b.next < 0) b.next = r.t + Math.random() * 0.5;
+            if (r.t > b.next) b.aim = 0.45;
           }
         }
         for (const m of r.missiles) {
@@ -1177,8 +1181,8 @@ export function RideStage() {
       const crashed = rideInfo.phase === "crash";
       const pitch = r.onRamp ? -Math.atan2(RAMP_H, RAMP_L) : r.air ? Math.max(-0.5, Math.min(0.35, -r.vy * 0.04)) : 0;
       if (heli) {
-        // Morro algo bajado al avanzar, inclinación al girar y alabeo completo al esquivar
-        const rollA = r.roll > 0 ? r.rollDir * -(1 - r.roll / ROLL_T) * Math.PI * 2 : 0;
+        // Morro algo bajado al avanzar, inclinación al girar y alabeo fuerte hacia el lado del quiebro
+        const rollA = r.roll > 0 ? -r.rollDir * Math.sin((1 - r.roll / ROLL_T) * Math.PI) * 0.75 : 0;
         tilt.current.rotation.set(crashed ? -r.spin * 0.3 : 0.12, crashed ? r.spin : 0, crashed ? r.spin * 0.6 : -r.vx * 0.05 + rollA);
       } else tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -r.vx * 0.035);
       tilt.current.scale.set(1 + r.squash * 0.08, 1 - r.squash * 0.12, 1);
@@ -1464,8 +1468,8 @@ export function RideStage() {
           {heli ? (
             <group scale={1.1}>
               <Helicopter ref={rotors} />
-              <group position={[0, 0.45, 0.85]} scale={0.8}>
-                <Soldier riding />
+              <group position={[0.62, 0.6, 0.35]} scale={0.8}>
+                <Soldier riding noFlag />
               </group>
             </group>
           ) : carRide ? (

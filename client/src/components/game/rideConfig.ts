@@ -16,16 +16,18 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 // police: patrullas de policía al otro lado de cada río, disparando desde los coches
 // spikes: policías en los arcenes que tiran cadenas de pinchos (hay que saltarlas)
 // chase: patrullas que te adelantan, se ponen delante y disparan hacia atrás (5 impactos)
-export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean }> = {
+export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number }> = {
   1: { vehicle: "moto", seed: 11, police: true },
   2: { vehicle: "patin", seed: 23, spikes: true },
   3: { vehicle: "coche", seed: 37, chase: true },
-  4: { vehicle: "heli", seed: 41 },
+  4: { vehicle: "heli", seed: 41, lengthMul: 1.3 },
   5: { vehicle: "moto", seed: 59 },
   6: { vehicle: "moto", seed: 67 },
 };
 
 export const hasRide = (level: number) => !!RIDES[level];
+// Longitud de cada transición (la del helicóptero es un 30 % más larga)
+export const rideLength = (from: number) => Math.round(RIDE_LENGTH * (RIDES[from]?.lengthMul ?? 1));
 
 // Recorrido a pie de cada ciudad hasta la moto: el triple de 77 (el nivel original de 59
 // más un 30 %). Después quedan BIKE_GAP metros de carrerilla hasta la barricada. Cada ciudad
@@ -58,22 +60,31 @@ export type RideEvent =
   | { kind: "bridge"; z: number }; // puente por encima: hay que pasar por debajo en vuelo raso
 
 // Recorrido del helicóptero: sin barricadas ni ríos; tanques, baterías y puentes
-export function buildHeliCourse(seed: number): RideEvent[] {
+export function buildHeliCourse(seed: number, length: number): RideEvent[] {
   let r = seed * 9301 + 49297;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const pick = (a: number, b: number) => a + rnd() * (b - a);
-  const plan: ("tank" | "sam" | "bridge" | "tank2")[] = ["tank", "sam", "bridge", "tank", "sam", "tank2", "bridge", "sam", "tank", "bridge", "sam", "tank2", "bridge", "tank", "sam"];
   const out: RideEvent[] = [];
-  let z = 60;
-  for (const k of plan) {
-    if (z > RIDE_LENGTH - 45) break;
-    if (k === "tank") out.push({ kind: "tank", z, x: pick(-5, 5) });
-    else if (k === "tank2") {
+  // Cada tramo: un puente cada cierto tiempo y, entre medias, tanques y baterías mezclados
+  const pattern = ["tank", "sam2", "tank2", "bridge", "sam", "tank3", "sam2", "bridge", "tank2", "sam", "tank", "bridge"] as const;
+  let z = 50;
+  let k = 0;
+  while (z < length - 40) {
+    const kind = pattern[k++ % pattern.length];
+    if (kind === "tank") out.push({ kind: "tank", z, x: pick(-5, 5) });
+    else if (kind === "tank2") {
       out.push({ kind: "tank", z, x: pick(-6, -2.5) });
-      out.push({ kind: "tank", z: z + 4, x: pick(2.5, 6) });
-    } else if (k === "sam") out.push({ kind: "sam", z, side: rnd() < 0.5 ? -1 : 1 });
-    else out.push({ kind: "bridge", z });
-    z += k === "bridge" ? pick(26, 32) : pick(30, 38);
+      out.push({ kind: "tank", z: z + 5, x: pick(2.5, 6) });
+    } else if (kind === "tank3") {
+      out.push({ kind: "tank", z, x: pick(-6, -3.5) });
+      out.push({ kind: "tank", z: z + 3, x: pick(-1, 1) });
+      out.push({ kind: "tank", z: z + 6, x: pick(3.5, 6) });
+    } else if (kind === "sam") out.push({ kind: "sam", z, side: rnd() < 0.5 ? -1 : 1 });
+    else if (kind === "sam2") {
+      out.push({ kind: "sam", z, side: -1 });
+      out.push({ kind: "sam", z: z + 7, side: 1 });
+    } else out.push({ kind: "bridge", z });
+    z += kind === "bridge" ? pick(16, 20) : pick(17, 22);
   }
   return out;
 }
