@@ -1111,8 +1111,6 @@ export function RideStage() {
             if (k.hp <= 0) {
               k.alive = false;
               k.dieT = 0;
-              // Sus obuses en vuelo desaparecen con él
-              for (const q of r.copShots) if (q.on && Math.abs(q.ox - k.x) < 0.01 && Math.abs(q.oz - (k.z - 2.4)) < 0.01) q.on = false;
               st.addScore(400);
               blast(k.x, 1.0, k.z, 1.7);
             }
