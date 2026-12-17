@@ -813,7 +813,7 @@ export function RideStage() {
         // recorrido en el fotograma (bala y moto se cruzan muy deprisa)
         const prev = s.rel;
         s.rel = s.z - r.z;
-        if ((heli ? r.roll <= 0 : r.y < 1.0) && Math.abs(s.x - r.x) < (carRide || heli ? 1.05 : 0.55) && Math.min(prev, s.rel) < (carRide ? 2 : 0.8) && Math.max(prev, s.rel) > (carRide ? -2 : -0.8)) {
+        if ((heli ? r.roll <= 0 : r.y < 1.0) && Math.abs(s.x - r.x) < (carRide ? 1.05 : heli ? 0.8 : 0.55) && Math.min(prev, s.rel) < (carRide ? 2 : 0.8) && Math.max(prev, s.rel) > (carRide ? -2 : -0.8)) {
           s.on = false;
           vfx("hitPlayer", r.x, 1.2, r.z, s.dx, s.dz);
           crash("¡TE HAN DADO!");
@@ -912,7 +912,7 @@ export function RideStage() {
           }
           const prev = m.rel;
           m.rel = m.z - r.z;
-          if (r.roll <= 0 && Math.abs(m.x - r.x) < 1.1 && Math.min(prev, m.rel) < 1.6 && Math.max(prev, m.rel) > -1.6) {
+          if (r.roll <= 0 && Math.abs(m.x - r.x) < 0.85 && Math.min(prev, m.rel) < 1.6 && Math.max(prev, m.rel) > -1.6) {
             m.on = false;
             blast(m.x, m.y, m.z, 0.9);
             crash("¡MISIL!");
@@ -1471,7 +1471,7 @@ export function RideStage() {
       <group ref={bike}>
         <group ref={tilt}>
           {heli ? (
-            <group scale={1.1}>
+            <group scale={0.77}>
               <Helicopter ref={rotors} />
               <group position={[0.62, 0.6, 0.35]} scale={0.8}>
                 <Soldier riding noFlag />

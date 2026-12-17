@@ -212,7 +212,7 @@ export function Blockade() {
       <group ref={bikeG} position={[bike.x, 0, bike.z]}>
         <group ref={tilt}>
           {RIDES[level]?.vehicle === "heli" ? (
-            <group scale={1.1}>
+            <group scale={0.77}>
               <Helicopter ref={heliRotors} />
               {launching && (
                 <group position={[0.62, 0.6, 0.35]} scale={0.8}>

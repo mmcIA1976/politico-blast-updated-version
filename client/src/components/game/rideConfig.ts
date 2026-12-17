@@ -114,7 +114,8 @@ export function buildHeliCourse(seed: number, length: number): RideEvent[] {
     }
     z += pick(22, 28);
   }
-  return out;
+  // Nada justo detrás de un puente: el tablero taparía al enemigo y sus disparos
+  return out.filter((e) => e.kind === "bridge" || !bridges.some((bz) => e.z > bz - 4 && e.z < bz + 42));
 }
 
 export const RAMP_W = 4.6;
