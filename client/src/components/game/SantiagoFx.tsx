@@ -31,6 +31,19 @@ export function MadridPostFX() {
   );
 }
 
+// Valencia: atardecer mediterráneo, luz naranja y rosada, colores vivos y un brillo suave
+// en las farolas y el confeti
+export function ValenciaPostFX() {
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={0.6} luminanceThreshold={0.78} luminanceSmoothing={0.25} radius={0.7} />
+      <HueSaturation saturation={0.12} hue={-0.015} />
+      <BrightnessContrast brightness={0.0} contrast={0.1} />
+      <Vignette darkness={0.4} offset={0.28} eskil={false} />
+    </EffectComposer>
+  );
+}
+
 // ---------- Charcos ----------
 // Mapa de charcos en un tramo de 40 x 60 m (x de -20 a 20); se repite a lo largo de la calle
 const TILE_W = 40;

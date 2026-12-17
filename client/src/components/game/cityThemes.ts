@@ -123,15 +123,17 @@ Object.assign(CITY_THEMES, {
   },
   4: {
     name: "Valencia",
-    sky: "#ffb37a",
-    fog: [40, 98],
+    // Atardecer mediterráneo: cielo melocotón, sol naranja muy bajo (sombras largas) y
+    // relleno rosado; más ventanas encendidas
+    sky: "#ffa877",
+    fog: [44, 104],
     road: "#ecd5a2",
     sidewalk: "#ecd5a2",
     walls: ["#f4e3b5", "#e9b949", "#7fb0c8", "#ffffff", "#e7a77a", "#f2c9a0"],
     awnings: ["#2d5c9e", "#e0a021", "#c4362f", "#2a7d4f"],
-    litWindows: 0.25,
-    hemi: ["#ffe2c2", "#8a5a4a", 1.5],
-    sun: { color: "#ffc58a", intensity: 2.0, height: 12 },
+    litWindows: 0.4,
+    hemi: ["#ffd9c4", "#7a4f5a", 1.35],
+    sun: { color: "#ffb070", intensity: 2.35, height: 8.5 },
     greens: ["#3f8f3f", "#4f9a4a", "#2f7a3a"],
     trim: "#ffffff",
     shutters: "#2d5c9e",
