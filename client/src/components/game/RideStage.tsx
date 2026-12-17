@@ -14,7 +14,7 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
-import { BRIDGE_UNDER, Mountains, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
+import { BRIDGE_UNDER, Mountains, TankShell, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
@@ -470,6 +470,7 @@ export function RideStage() {
   const missileRefs = useRef<(THREE.Group | null)[]>([]);
   const shotRefs = useRef<(THREE.Group | null)[]>([]);
   const copShotRefs = useRef<(OrbHandle | null)[]>([]);
+  const shellRefs = useRef<(THREE.Group | null)[]>([]);
   const moloRefs = useRef<(THREE.Group | null)[]>([]);
   const markRefs = useRef<(THREE.Group | null)[]>([]);
   const puddleRefs = useRef<(THREE.Group | null)[]>([]);
@@ -857,8 +858,8 @@ export function RideStage() {
               }
               k.next = r.t + 0.85 + Math.random() * 0.35;
             }
-          } else if (ahead > 14 && ahead < 46 && Math.abs(k.x - r.x) < ahead * 0.6) {
-            if (k.next < 0) k.next = r.t + 0.3 + Math.random() * 1.2;
+          } else if (ahead > 14 && ahead < 64 && Math.abs(k.x - r.x) < ahead * 0.6) {
+            if (k.next < 0) k.next = r.t + 0.05 + Math.random() * 0.3;
             if (r.t > k.next) k.aim = 0.45;
           }
         }
@@ -1338,6 +1339,18 @@ export function RideStage() {
     }
     // Las balas de la policía son el mismo proyectil que el de los enemigos de la calle
     r.copShots.forEach((s, i) => {
+      if (heli) {
+        const g = shellRefs.current[i];
+        if (!g) return;
+        g.visible = s.on;
+        if (s.on) {
+          const done = Math.hypot(s.x - s.ox, s.z - s.oz);
+          const left = Math.hypot(s.x - r.x, s.z - r.z);
+          g.position.set(s.x, 1.9 + (r.y + 0.9 - 1.9) * Math.min(1, done / Math.max(1, done + left)), s.z);
+          g.rotation.set(0, Math.atan2(s.dx, s.dz), 0);
+        }
+        return;
+      }
       const o = copShotRefs.current[i];
       if (!o) return;
       if (!s.on) o.hide();
@@ -1515,9 +1528,9 @@ export function RideStage() {
           <mesh geometry={RG.ball} material={shotCore} scale={[0.09, 0.09, 0.3]} />
         </group>
       ))}
-      {run.copShots.map((_, i) => (
-        <EnemyOrb key={`cs${i}`} ref={(el) => (copShotRefs.current[i] = el)} />
-      ))}
+      {run.copShots.map((_, i) =>
+        heli ? <TankShell key={`ts${i}`} ref={(el) => (shellRefs.current[i] = el)} /> : <EnemyOrb key={`cs${i}`} ref={(el) => (copShotRefs.current[i] = el)} />,
+      )}
       {run.molos.map((_, i) => (
         <group key={i}>
           <group ref={(el) => (moloRefs.current[i] = el)} visible={false} scale={1.6}>

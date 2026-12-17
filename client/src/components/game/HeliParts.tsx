@@ -328,3 +328,29 @@ export function Mountains({ bz, bridges }: { bz: number; bridges: number[] }) {
     </group>
   );
 }
+
+// ---- Obús de tanque: cuerpo de latón, ojiva de acero y estela trazadora (apunta a +z) ----
+const shellTrail = new THREE.MeshBasicMaterial({ color: "#ffb03a", transparent: true, opacity: 0.75, toneMapped: false, depthWrite: false });
+const shellTrail2 = new THREE.MeshBasicMaterial({ color: "#ff5a1f", transparent: true, opacity: 0.45, toneMapped: false, depthWrite: false });
+const SG = {
+  body: new THREE.CylinderGeometry(1, 1, 1, 12).rotateX(Math.PI / 2),
+  nose: new THREE.ConeGeometry(1, 1, 12).rotateX(Math.PI / 2),
+  trail: new THREE.ConeGeometry(1, 1, 10).rotateX(-Math.PI / 2),
+};
+export const TankShell = forwardRef<THREE.Group>(function TankShell(_, ref) {
+  return (
+    <group ref={ref} visible={false}>
+      <group scale={1.8}>
+        {/* Casquillo de latón con banda de forzamiento */}
+        <P geo={SG.body} color="#c89b3c" at={[0, 0, 0]} scale={[0.14, 0.14, 0.55]} line={0.03} />
+        <P geo={SG.body} color="#8a5a2b" at={[0, 0, 0.2]} scale={[0.15, 0.15, 0.06]} line={0} />
+        {/* Ojiva de acero */}
+        <P geo={SG.body} color="#4d5258" at={[0, 0, 0.38]} scale={[0.14, 0.14, 0.2]} line={0.03} />
+        <P geo={SG.nose} color="#4d5258" at={[0, 0, 0.64]} scale={[0.14, 0.14, 0.32]} line={0.03} />
+        {/* Estela trazadora */}
+        <mesh geometry={SG.trail} material={shellTrail} position={[0, 0, -1.0]} scale={[0.12, 0.12, 1.5]} />
+        <mesh geometry={SG.trail} material={shellTrail2} position={[0, 0, -1.45]} scale={[0.2, 0.2, 2.4]} />
+      </group>
+    </group>
+  );
+});
