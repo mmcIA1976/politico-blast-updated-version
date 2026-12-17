@@ -1,4 +1,5 @@
 import { MilitanteEnemy } from "./Militantes";
+import { PetarderoEnemy } from "./Petarderos";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -283,6 +284,11 @@ export function Enemies() {
             )}
             {enemy.type === "scooter" && (
               <ScooterEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
+            )}
+            {enemy.type === "petardero" && (
+              <group rotation={[0, Math.PI, 0]}>
+                <PetarderoEnemy id={enemy.id} />
+              </group>
             )}
             {enemy.type === "militante" && (
               // Ya están en su sitio, como la gente del parque (sin caer del cielo)

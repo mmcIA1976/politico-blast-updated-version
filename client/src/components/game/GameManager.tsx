@@ -10,6 +10,7 @@ import { useArcadeGame, type Vec3, type Enemy, type PlayerBulletStyle } from "@/
 import { useAudio } from "@/lib/stores/useAudio";
 import { getNextLevel } from "./systems/progressionSystem";
 import { levelLength as levelLengthOf, levelStart } from "./rideConfig";
+import { throwBarreno, BARRENOS } from "./Petarderos";
 
 enum Controls {
   forward = "forward",
@@ -272,6 +273,7 @@ export function GameManager() {
   const scooterSpawnedForLevel = useRef(0);
   const boothSpawnedLevels = useRef<Record<number, boolean>>({});
   const militantesSpawned = useRef<Record<string, boolean>>({});
+  const lastPetardero = useRef(0);
 
   const boothActive = useRef(false);
 
@@ -292,6 +294,7 @@ export function GameManager() {
       scooterSpawnedForLevel.current = 0;
       boothSpawnedLevels.current = {};
       militantesSpawned.current = {};
+      BARRENOS.forEach((b) => (b.on = false));
       boothActive.current = false;
       lastLevel.current = 1;
       // console.log("Game restarted - counters reset");
@@ -718,8 +721,8 @@ export function GameManager() {
     const remainingToSpawn = maxEnemies - levelEnemiesSpawned.current;
     // Contar TODOS los enemigos excepto bosses para el límite de 4 en pantalla
     // (la caseta no cuenta: es un objeto fijo del nivel)
-    const currentEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "booth" && e.type !== "militante").length;
-    const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth" && e.type !== "militante").length;
+    const currentEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "booth" && e.type !== "militante" && e.type !== "petardero").length;
+    const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth" && e.type !== "militante" && e.type !== "petardero").length;
     
     // Límite de 4 enemigos en pantalla (excepto bosses)
     // Caseta de armadura: está ya colocada desde que empieza el nivel, a mitad de recorrido,
@@ -864,6 +867,32 @@ export function GameManager() {
       playEnemyScream(false, true, false, level);
     }
     
+    // Valencia: punkis petarderos que aparecen andando por los laterales del paseo
+    if (level === 4 && currentTime - lastPetardero.current > 4.5 && playerPosition.z < levelStart + levelLength - 30) {
+      const pets = enemies.filter((e) => e.type === "petardero");
+      const recent = pets.some((e) => currentTime - e.spawnTime < 4) || enemiesToSpawn.some((e) => e.type === "petardero");
+      if (pets.length < 3 && !recent) {
+        lastPetardero.current = currentTime;
+        bulletCounter++;
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const x = side * (14.2 + Math.random() * 2.2);
+        const z = playerPosition.z + 18 + Math.random() * 4;
+        enemiesToSpawn.push(
+          spawnEnemyFromSeed({
+            id: `pet${bulletCounter}`,
+            position: { x, y: 0.5, z },
+            health: 2,
+            maxHealth: 2,
+            type: "petardero",
+            shootTimer: 2.2 + Math.random(),
+            movePattern: "straight",
+            spawnTime: currentTime,
+            initialX: x,
+          })
+        );
+      }
+    }
+
     // Madrid: grupos de dos o tres militantes junto a cada monumento al acercarse
     if (level === 2) {
       const spots = militanteSpots(level);
@@ -1125,8 +1154,10 @@ export function GameManager() {
           };
         }
         
-        // Militantes: se quedan junto a su monumento, balanceándose a un lado y a otro
-        if (enemy.type === "militante") {
+        // Petarderos: caminan por el lateral hacia ti (se paran mientras encienden y lanzan)
+        if (enemy.type === "petardero") {
+          if (enemy.shootTimer > 0.7) newZ -= delta * 1.8;
+        } else if (enemy.type === "militante") {
           newX = enemy.initialX + Math.sin(age * 1.1 + enemy.initialX) * 0.9;
         } else switch (enemy.movePattern) {
           case "zigzag":
@@ -1315,6 +1346,12 @@ export function GameManager() {
         }
         // Las militantes están ahí como gente más: no atacan hasta que te acercas
         if (enemy.type === "militante" && newZ - playerPosition.z > 24) newShootTimer = Math.max(newShootTimer, 1.2);
+        if (enemy.type === "petardero" && newZ - playerPosition.z > 23) newShootTimer = Math.max(newShootTimer, 1.0);
+        // El petardero no dispara balas: lanza un barreno en parábola a donde estás
+        if (enemy.type === "petardero" && newShootTimer <= 0 && newZ > playerPosition.z - 1) {
+          throwBarreno(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 1.2, playerPosition.z + 1.2 + Math.random() * 1.5);
+          return { ...enemy, shootTimer: 2.6 + Math.random() * 1.6, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
+        }
         const isAheadOfPlayer = newZ > playerPosition.z - 3;
         
         if (newShootTimer <= 0 && isAheadOfPlayer) {
@@ -1427,7 +1464,7 @@ export function GameManager() {
                       lifetime: 1.5,
                       maxLifetime: 1.5,
                     });
-                  } else if (enemy.type === "gorilla" || enemy.type === "penguin" || enemy.type === "militante") {
+                  } else if (enemy.type === "gorilla" || enemy.type === "penguin" || enemy.type === "militante" || enemy.type === "petardero") {
                     killScore = 150;
                     scoreToAdd += 150;
                   } else {
