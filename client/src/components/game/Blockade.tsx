@@ -11,6 +11,7 @@ import { CrabBody } from "./CreatureBodies";
 import { PhotoHead } from "./PhotoHead";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
+import { Helicopter, type HeliRefs } from "./HeliParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { Soldier } from "./Soldier";
 import { BarricadeRun, Punk, Ramp, type PunkRefs } from "./RideProps";
@@ -95,6 +96,7 @@ export function Blockade() {
   const bikeG = useRef<THREE.Group>(null);
   const tilt = useRef<THREE.Group>(null);
   const wheels = useRef<THREE.Group[]>([]);
+  const heliRotors = useRef<HeliRefs>({ main: null, tail: null });
   const run = useRef({ on: false, t: 0, z: 0, y: 0, vy: 0, speed: 0, air: false, landed: -1 });
   // La moto y la barricada no se ven hasta acercarse al final de la ciudad
   const [near, setNear] = useState(false);
@@ -111,6 +113,8 @@ export function Blockade() {
     const t = s.clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
     const r = run.current;
+    if (heliRotors.current.main) heliRotors.current.main.rotation.y += dt * (r.on ? 28 : 3);
+    if (heliRotors.current.tail) heliRotors.current.tail.rotation.x += dt * (r.on ? 40 : 4);
     if (arrow.current) {
       arrow.current.visible = !r.on;
       arrow.current.position.y = 3.2 + Math.abs(Math.sin(t * 5)) * 0.7;
@@ -142,7 +146,14 @@ export function Blockade() {
     const prevZ = r.z;
     r.z += r.speed * dt;
     let pitch = 0;
-    if (!r.air) {
+    const heliLaunch = RIDES[level]?.vehicle === "heli";
+    if (heliLaunch) {
+      // El helicóptero despega en vertical, sobrevuela la barricada y sale lanzado
+      if (r.t < 0.7) r.z = prevZ + (r.z - prevZ) * 0.15;
+      r.y += (4.2 - r.y) * Math.min(1, dt * 3);
+      pitch = 0.15;
+      if (r.landed < 0 && r.z > bz + 4) r.landed = r.t;
+    } else if (!r.air) {
       if (r.z >= rampStart && r.z <= rampEnd) {
         r.y = ((r.z - rampStart) / LAUNCH_RAMP.l) * LAUNCH_RAMP.h;
         pitch = -Math.atan2(LAUNCH_RAMP.h, LAUNCH_RAMP.l);
@@ -200,7 +211,16 @@ export function Blockade() {
       </group>
       <group ref={bikeG} position={[bike.x, 0, bike.z]}>
         <group ref={tilt}>
-          {RIDES[level]?.vehicle === "coche" ? (
+          {RIDES[level]?.vehicle === "heli" ? (
+            <group scale={1.1}>
+              <Helicopter ref={heliRotors} />
+              {launching && (
+                <group position={[0, 0.45, 0.85]} scale={0.8}>
+                  <Soldier riding />
+                </group>
+              )}
+            </group>
+          ) : RIDES[level]?.vehicle === "coche" ? (
             <>
               <KenneyCar model="hatchback-sports" />
               <CarSunroof />

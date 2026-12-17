@@ -2,7 +2,7 @@ import { cityTheme } from "./cityThemes";
 
 // Minifases en vehículo entre ciudades. Al final de cada nivel de calle (1 a 6) un
 // bloqueo corta la calle y hay que subir al vehículo para escapar a la siguiente ciudad.
-export type Vehicle = "moto" | "patin" | "coche";
+export type Vehicle = "moto" | "patin" | "coche" | "heli";
 
 export const LEVEL_LENGTH = 59;
 export const RIDE_SECONDS = 30;
@@ -20,7 +20,7 @@ export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: bo
   1: { vehicle: "moto", seed: 11, police: true },
   2: { vehicle: "patin", seed: 23, spikes: true },
   3: { vehicle: "coche", seed: 37, chase: true },
-  4: { vehicle: "moto", seed: 41 },
+  4: { vehicle: "heli", seed: 41 },
   5: { vehicle: "moto", seed: 59 },
   6: { vehicle: "moto", seed: 67 },
 };
@@ -52,7 +52,31 @@ export type RideEvent =
   | { kind: "barrels"; z: number; xs: number[] }
   | { kind: "punks"; z: number; sides: (-1 | 1)[] }
   | { kind: "jump"; z: number; x: number } // rampa en x; después, el puente roto
-  | { kind: "spikes"; z: number; side: -1 | 1; full: boolean }; // policía que tira una cadena de pinchos
+  | { kind: "spikes"; z: number; side: -1 | 1; full: boolean } // policía que tira una cadena de pinchos
+  | { kind: "tank"; z: number; x: number } // tanque en la calzada (helicóptero)
+  | { kind: "sam"; z: number; side: -1 | 1 } // batería lanzamisiles en el arcén
+  | { kind: "bridge"; z: number }; // puente por encima: hay que pasar por debajo en vuelo raso
+
+// Recorrido del helicóptero: sin barricadas ni ríos; tanques, baterías y puentes
+export function buildHeliCourse(seed: number): RideEvent[] {
+  let r = seed * 9301 + 49297;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const pick = (a: number, b: number) => a + rnd() * (b - a);
+  const plan: ("tank" | "sam" | "bridge" | "tank2")[] = ["tank", "sam", "bridge", "tank", "sam", "tank2", "bridge", "sam", "tank", "bridge", "sam", "tank2", "bridge", "tank", "sam"];
+  const out: RideEvent[] = [];
+  let z = 60;
+  for (const k of plan) {
+    if (z > RIDE_LENGTH - 45) break;
+    if (k === "tank") out.push({ kind: "tank", z, x: pick(-5, 5) });
+    else if (k === "tank2") {
+      out.push({ kind: "tank", z, x: pick(-6, -2.5) });
+      out.push({ kind: "tank", z: z + 4, x: pick(2.5, 6) });
+    } else if (k === "sam") out.push({ kind: "sam", z, side: rnd() < 0.5 ? -1 : 1 });
+    else out.push({ kind: "bridge", z });
+    z += k === "bridge" ? pick(26, 32) : pick(30, 38);
+  }
+  return out;
+}
 
 export const RAMP_W = 4.6;
 export const RAMP_L = 3.2;
@@ -103,7 +127,7 @@ export function buildCourse(seed: number, spikes = false, wide = false): RideEve
       out.push({ kind, z, gaps });
       z += pick(20, 25);
     } else {
-      out.push({ kind, z, x: pick(-4.5, 4.5) });
+      out.push({ kind: "jump", z, x: pick(-4.5, 4.5) });
       z += GAP_END + pick(18, 22);
     }
   }
