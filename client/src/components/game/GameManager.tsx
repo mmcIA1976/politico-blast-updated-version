@@ -1,4 +1,4 @@
-import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit } from "@/lib/retroSfx";
+import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
 import { useRef, useEffect } from "react";
@@ -616,7 +616,7 @@ export function GameManager() {
             console.log("Grenade explosion hit", nearbyEnemies.length, "enemies!");
           }
           
-          playGrenadeExplosion();
+          sfxGrenade();
           vfx("explosion", explosionPos.x, 0.6, explosionPos.z, 0, 1, 1.5);
           
           return { 

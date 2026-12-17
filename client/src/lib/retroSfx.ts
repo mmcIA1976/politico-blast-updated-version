@@ -166,6 +166,7 @@ const SAMPLE_URLS: Record<string, string> = {
   impactMetal_light_000: "/sounds/sfx/impactMetal_light_000.mp3",
   impactMetal_light_001: "/sounds/sfx/impactMetal_light_001.mp3",
   forceField_000: "/sounds/sfx/forceField_000.mp3",
+  explosionCrunch_003: "/sounds/sfx/explosionCrunch_003.mp3",
 };
 const buffers = new Map<string, AudioBuffer>();
 let loading = false;
@@ -279,6 +280,11 @@ export function sfxPlayerDamage() {
   const notes = [880, 660, 494, 330, 220];
   notes.forEach((f, i) => sweep(c, "square", f, f * 0.94, 0.07, 0.16, i * 0.055));
   noise(c, crunch!, 0.35, 0.28, 2500, 150);
+}
+
+// Granada: "Explosión seca 4" (Kenney Sci-Fi explosionCrunch_003), elegida en el selector
+export function sfxGrenade() {
+  sample(["explosionCrunch_003"], { vol: 0.8, jitter: 0 });
 }
 
 // Explosión de 8 bits: ruido granulado que se oscurece, con un bajón de tono
