@@ -56,35 +56,63 @@ export type RideEvent =
   | { kind: "jump"; z: number; x: number } // rampa en x; después, el puente roto
   | { kind: "spikes"; z: number; side: -1 | 1; full: boolean } // policía que tira una cadena de pinchos
   | { kind: "tank"; z: number; x: number } // tanque en la calzada (helicóptero)
-  | { kind: "sam"; z: number; side: -1 | 1 } // batería lanzamisiles en el arcén
+  | { kind: "sam"; z: number; x: number } // batería lanzamisiles (en cualquier punto del ancho)
   | { kind: "bridge"; z: number }; // puente por encima: hay que pasar por debajo en vuelo raso
 
 // Recorrido del helicóptero: sin barricadas ni ríos; tanques, baterías y puentes
+// Helicóptero: puede moverse por todo el ancho; antes de cada puente unas montañas
+// estrechan el paso hasta la carretera para obligar a pasar por debajo
+export const HELI_LIMIT = 18;
+export const HELI_NARROW = 7.6;
+const FUNNEL_IN = 30; // empieza a estrecharse
+const NARROW_IN = 17; // ya sólo queda la carretera
+const NARROW_OUT = 5;
+const FUNNEL_OUT = 13;
+export function heliCorridor(z: number, bridges: number[]) {
+  let w = HELI_LIMIT;
+  for (const bz of bridges) {
+    const d = z - bz;
+    let c = HELI_LIMIT;
+    if (d > -FUNNEL_IN && d < -NARROW_IN) c = HELI_LIMIT + (HELI_NARROW - HELI_LIMIT) * ((d + FUNNEL_IN) / (FUNNEL_IN - NARROW_IN));
+    else if (d >= -NARROW_IN && d <= NARROW_OUT) c = HELI_NARROW;
+    else if (d > NARROW_OUT && d < FUNNEL_OUT) c = HELI_NARROW + (HELI_LIMIT - HELI_NARROW) * ((d - NARROW_OUT) / (FUNNEL_OUT - NARROW_OUT));
+    w = Math.min(w, c);
+  }
+  return w;
+}
+export const HELI_MOUNTAIN_SPAN = [-FUNNEL_IN - 4, FUNNEL_OUT + 4] as const;
+
 export function buildHeliCourse(seed: number, length: number): RideEvent[] {
   let r = seed * 9301 + 49297;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const pick = (a: number, b: number) => a + rnd() * (b - a);
-  const out: RideEvent[] = [];
-  // Cada tramo: un puente cada cierto tiempo y, entre medias, tanques y baterías mezclados
-  const pattern = ["tank", "sam2", "tank2", "bridge", "sam", "tank3", "sam2", "bridge", "tank2", "sam", "tank", "bridge"] as const;
-  let z = 50;
+  // Primero los puentes, repartidos; luego los enemigos por todo el ancho libre
+  const bridges: number[] = [];
+  for (let z = 120; z < length - 50; z += pick(120, 150)) bridges.push(Math.round(z));
+  const out: RideEvent[] = bridges.map((z) => ({ kind: "bridge" as const, z }));
+  const xAt = (z: number, pad: number) => {
+    const w = heliCorridor(z, bridges) - pad;
+    return pick(-w, w);
+  };
+  const pattern = ["tank", "sam", "tank2", "sam", "tank", "tank", "sam2", "tank2"] as const;
+  let z = 45;
   let k = 0;
   while (z < length - 40) {
     const kind = pattern[k++ % pattern.length];
-    if (kind === "tank") out.push({ kind: "tank", z, x: pick(-5, 5) });
+    if (kind === "tank") out.push({ kind: "tank", z, x: xAt(z, 1.6) });
     else if (kind === "tank2") {
-      out.push({ kind: "tank", z, x: pick(-6, -2.5) });
-      out.push({ kind: "tank", z: z + 5, x: pick(2.5, 6) });
-    } else if (kind === "tank3") {
-      out.push({ kind: "tank", z, x: pick(-6, -3.5) });
-      out.push({ kind: "tank", z: z + 3, x: pick(-1, 1) });
-      out.push({ kind: "tank", z: z + 6, x: pick(3.5, 6) });
-    } else if (kind === "sam") out.push({ kind: "sam", z, side: rnd() < 0.5 ? -1 : 1 });
-    else if (kind === "sam2") {
-      out.push({ kind: "sam", z, side: -1 });
-      out.push({ kind: "sam", z: z + 7, side: 1 });
-    } else out.push({ kind: "bridge", z });
-    z += kind === "bridge" ? pick(16, 20) : pick(17, 22);
+      const x = xAt(z, 1.6);
+      out.push({ kind: "tank", z, x });
+      let x2 = xAt(z + 5, 1.6);
+      if (Math.abs(x2 - x) < 4) x2 = x > 0 ? x - 5 : x + 5;
+      out.push({ kind: "tank", z: z + 5, x: x2 });
+    } else if (kind === "sam") out.push({ kind: "sam", z, x: xAt(z, 2) });
+    else {
+      const w = heliCorridor(z, bridges) - 2;
+      out.push({ kind: "sam", z, x: -pick(w * 0.4, w) });
+      out.push({ kind: "sam", z: z + 6, x: pick(w * 0.4, w) });
+    }
+    z += pick(22, 28);
   }
   return out;
 }

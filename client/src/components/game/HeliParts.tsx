@@ -1,6 +1,7 @@
-import { forwardRef } from "react";
+import { forwardRef, useMemo } from "react";
 import * as THREE from "three";
 import { ink, tm } from "./RideProps";
+import { heliCorridor } from "./rideConfig";
 
 // Piezas de la transición en helicóptero (Valencia → Sevilla): el helicóptero, los tanques,
 // las baterías lanzamisiles, los misiles y los puentes de autovía bajo los que hay que pasar.
@@ -263,6 +264,66 @@ export function Overpass() {
       {/* Pilas fuera de la calzada */}
       {[-11.2, 11.2].map((x) => (
         <P key={x} geo={G.box} color={stone} at={[x, BRIDGE_UNDER / 2, 0]} scale={[1.4, BRIDGE_UNDER, 2.6]} line={0.05} />
+      ))}
+    </group>
+  );
+}
+
+// ---- Montañas que cierran el paso antes de cada puente (grupo colocado en el puente) ----
+const MG = {
+  peak: (() => {
+    const g = new THREE.ConeGeometry(1, 1, 7, 3);
+    // Un poco de irregularidad en las laderas para que no parezcan conos perfectos
+    const pos = g.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      if (y > -0.5 && y < 0.5) {
+        const j = 1 + Math.sin(i * 12.9898) * 0.12;
+        pos.setX(i, pos.getX(i) * j);
+        pos.setZ(i, pos.getZ(i) * j);
+      }
+    }
+    g.computeVertexNormals();
+    return g.toNonIndexed();
+  })(),
+};
+const rockMats = ["#8a7a66", "#7b6d5c", "#94846c", "#6f6456"].map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
+const snowMat = tm("#f4f1ea");
+const MOUNTAIN_INK = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+
+export function Mountains({ bz, bridges }: { bz: number; bridges: number[] }) {
+  const peaks = useMemo(() => {
+    let r = Math.round(bz) * 7919 + 13;
+    const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+    const out: { x: number; z: number; rad: number; h: number; m: number; ry: number; snow: boolean }[] = [];
+    for (const side of [-1, 1]) {
+      // Fila interior: marca el borde del pasillo
+      for (let z = -36; z <= 19; z += 3.6 + rnd() * 1.4) {
+        const c = heliCorridor(bz + z, bridges);
+        if (c > 17.5) continue;
+        const rad = 3.2 + rnd() * 1.8;
+        out.push({ x: side * (c + 0.6 + rad * 0.92), z, rad, h: 9 + rnd() * 6, m: Math.floor(rnd() * 4), ry: rnd() * 6, snow: false });
+      }
+      // Filas exteriores, más altas y nevadas
+      for (let z = -34; z <= 17; z += 6 + rnd() * 3) {
+        const c = heliCorridor(bz + z, bridges);
+        if (c > 17.5) continue;
+        const rad = 6 + rnd() * 4;
+        out.push({ x: side * (c + 5 + rad), z: z + rnd() * 2, rad, h: 16 + rnd() * 9, m: Math.floor(rnd() * 4), ry: rnd() * 6, snow: true });
+        const rad2 = 8 + rnd() * 5;
+        out.push({ x: side * (c + 15 + rad2), z: z + 3, rad: rad2, h: 20 + rnd() * 10, m: Math.floor(rnd() * 4), ry: rnd() * 6, snow: true });
+      }
+    }
+    return out;
+  }, [bz, bridges]);
+  return (
+    <group>
+      {peaks.map((p, i) => (
+        <group key={i} position={[p.x, 0, p.z]} rotation={[0, p.ry, 0]}>
+          <mesh geometry={MG.peak} material={rockMats[p.m]} position={[0, p.h / 2, 0]} scale={[p.rad, p.h, p.rad]} castShadow receiveShadow />
+          <mesh geometry={MG.peak} material={MOUNTAIN_INK} position={[0, p.h / 2, 0]} scale={[p.rad * 1.03, p.h * 1.02, p.rad * 1.03]} />
+          {p.snow && <mesh geometry={MG.peak} material={snowMat} position={[0, p.h * 0.86, 0]} scale={[p.rad * 0.3, p.h * 0.29, p.rad * 0.3]} />}
+        </group>
       ))}
     </group>
   );

@@ -14,13 +14,13 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
-import { BRIDGE_UNDER, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
+import { BRIDGE_UNDER, Mountains, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
 import { speedFx } from "./SpeedTransition";
 import {
-  rideLength, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
+  rideLength, heliCorridor, HELI_LIMIT, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
   buildCourse, buildHeliCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
 } from "./rideConfig";
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
@@ -371,7 +371,7 @@ function makeRun(course: RideEvent[], police = false) {
     else if (e.kind === "spikes")
       spikers.push({ x: e.side * PUNK_X, z: e.z, side: e.side, full: e.full, alive: true, anim: 0, thrown: false, strip: 0, dieT: 0, refs: { current: { root: null, arm: null, flash: null } }, stripRef: { current: null } });
     else if (e.kind === "tank") tanks.push({ x: e.x, z: e.z, hp: TANK_HP, alive: true, aim: 0, next: -1, dieT: 0, hitT: 0, turret: { current: null }, root: { current: null }, wreck: { current: null } });
-    else if (e.kind === "sam") sams.push({ x: e.side * 11.8, z: e.z, side: e.side, hp: SAM_HP, alive: true, aim: 0, next: -1, fired: 0, dieT: 0, hitT: 0, rack: { current: null }, root: { current: null }, wreck: { current: null } });
+    else if (e.kind === "sam") sams.push({ x: e.x, z: e.z, side: e.x < 0 ? -1 : 1, hp: SAM_HP, alive: true, aim: 0, next: -1, fired: 0, dieT: 0, hitT: 0, rack: { current: null }, root: { current: null }, wreck: { current: null } });
     else if (e.kind === "bridge") bridges.push(e.z);
     else if (e.kind === "barricade") {
       const gaps = [...e.gaps].sort((a, b) => a.x - b.x);
@@ -581,8 +581,9 @@ export function RideStage() {
         }
         steer = Math.abs(tx - r.x) < 0.3 ? 0 : Math.sign(tx - r.x);
       }
-      r.vx += (steer * 11 - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
-      r.x = Math.max(-BIKE_LIMIT, Math.min(BIKE_LIMIT, r.x + r.vx * dt));
+      r.vx += (steer * (heli ? 14 : 11) - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
+      const XL = heli ? HELI_LIMIT : BIKE_LIMIT;
+      r.x = Math.max(-XL, Math.min(XL, r.x + r.vx * dt));
       const prevZ = r.z;
       r.z += r.speed * dt;
 
@@ -615,12 +616,14 @@ export function RideStage() {
           // Desplazamiento lateral brusco: arranca muy rápido y frena al final
           const k = r.roll / ROLL_T;
           r.roll -= dt;
-          r.x = Math.max(-BIKE_LIMIT, Math.min(BIKE_LIMIT, r.x + r.rollDir * ROLL_SPEED * 2 * k * dt));
+          r.x = Math.max(-HELI_LIMIT, Math.min(HELI_LIMIT, r.x + r.rollDir * ROLL_SPEED * 2 * k * dt));
         }
         let low = up;
         if ((window as unknown as { __rideAuto?: boolean }).__rideAuto) low = r.bridges.some((bz) => bz - r.z < 14 && bz - r.z > -3);
         const targetY = rideInfo.phase === "intro" ? 1.5 : low ? HELI_LOW : HELI_HIGH;
         r.y += (targetY - r.y) * Math.min(1, dt * 4.5);
+        // Montañas: fuera del pasillo libre se choca
+        if (Math.abs(r.x) > heliCorridor(r.z, r.bridges) + 0.6) crash("¡CONTRA LA MONTAÑA!");
         // Puentes: hay que pasar por debajo (comprobando el tramo recorrido en el fotograma)
         for (const bz of r.bridges) if (prevZ <= bz + 1.8 && r.z >= bz - 1.8 && r.y > 1.45) crash("¡CONTRA EL PUENTE!");
         // En vuelo raso, chocar con un tanque
@@ -849,11 +852,11 @@ export function RideStage() {
                 sfxEnemyShot();
                 vfx("muzzle", ox, 2.0, oz, dx / m, dz / m, 1.2);
               }
-              k.next = r.t + 1.1 + Math.random() * 0.5;
+              k.next = r.t + 2.4 + Math.random() * 0.8;
             }
-          } else if (ahead > 9 && ahead < 55) {
-            if (k.next < 0) k.next = r.t + Math.random() * 0.4;
-            if (r.t > k.next) k.aim = 0.4;
+          } else if (ahead > 12 && ahead < 46) {
+            if (k.next < 0) k.next = r.t + 0.3 + Math.random() * 1.2;
+            if (r.t > k.next) k.aim = 0.6;
           }
         }
         // Baterías: lanzan misiles que siguen un momento al helicóptero
@@ -877,11 +880,11 @@ export function RideStage() {
                 vfx("muzzle", b.x, 2.8, b.z - 1.2, dx / l, dz / l, 1.4);
               }
               b.fired++;
-              b.next = r.t + 1.5;
+              b.next = r.t + 2.8;
             }
-          } else if (b.fired < 5 && ahead > 10 && ahead < 66) {
-            if (b.next < 0) b.next = r.t + Math.random() * 0.5;
-            if (r.t > b.next) b.aim = 0.45;
+          } else if (b.fired < 2 && ahead > 16 && ahead < 60) {
+            if (b.next < 0) b.next = r.t + 0.3 + Math.random() * 1.0;
+            if (r.t > b.next) b.aim = 0.6;
           }
         }
         for (const m of r.missiles) {
@@ -896,7 +899,7 @@ export function RideStage() {
             let d = want - cur;
             while (d > Math.PI) d -= Math.PI * 2;
             while (d < -Math.PI) d += Math.PI * 2;
-            cur += Math.max(-1.6 * dt, Math.min(1.6 * dt, d));
+            cur += Math.max(-1.1 * dt, Math.min(1.1 * dt, d));
             m.vx = Math.sin(cur) * MISSILE_SPEED;
             m.vz = Math.cos(cur) * MISSILE_SPEED;
           }
@@ -1183,7 +1186,7 @@ export function RideStage() {
       if (heli) {
         // Morro algo bajado al avanzar, inclinación al girar y alabeo fuerte hacia el lado del quiebro
         const rollA = r.roll > 0 ? -r.rollDir * Math.sin((1 - r.roll / ROLL_T) * Math.PI) * 0.75 : 0;
-        tilt.current.rotation.set(crashed ? -r.spin * 0.3 : 0.12, crashed ? r.spin : 0, crashed ? r.spin * 0.6 : -r.vx * 0.05 + rollA);
+        tilt.current.rotation.set(crashed ? -r.spin * 0.3 : 0.12, crashed ? r.spin : 0, crashed ? r.spin * 0.6 : -r.vx * 0.032 + rollA);
       } else tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -r.vx * 0.035);
       tilt.current.scale.set(1 + r.squash * 0.08, 1 - r.squash * 0.12, 1);
     }
@@ -1349,8 +1352,9 @@ export function RideStage() {
 
     // Cámara: la misma vista del juego, siguiendo a la moto
     const f = 1 - Math.pow(0.002, dt);
-    camPos.current.lerp(new THREE.Vector3(r.x * 0.55, 15, r.z - 10.5), f);
-    camLook.current.lerp(new THREE.Vector3(r.x * 0.55, 0, r.z + 7), f);
+    const cf = heli ? 0.7 : 0.55;
+    camPos.current.lerp(new THREE.Vector3(r.x * cf, 15, r.z - 10.5), f);
+    camLook.current.lerp(new THREE.Vector3(r.x * cf, 0, r.z + 7), f);
     camera.position.copy(camPos.current);
     camera.lookAt(camLook.current);
   });
@@ -1374,6 +1378,7 @@ export function RideStage() {
             return (
               <group key={i} position={[0, 0, e.z]}>
                 <Overpass />
+                <Mountains bz={e.z} bridges={course.filter((q) => q.kind === "bridge").map((q) => q.z)} />
               </group>
             );
           if (e.kind === "jump")
