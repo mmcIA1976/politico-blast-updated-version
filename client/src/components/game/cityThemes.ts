@@ -16,7 +16,7 @@ export type CityTheme = {
   // Niveles de parque: paseo de arena entre jardines
   park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1; retiro?: boolean };
   bullring?: boolean; // nivel del jefe: plaza de toros
-  style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid";
+  style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid" | "valencia";
   trim?: string; // cornisas y marcos de ventana
   shutters?: string; // contraventanas
   plaza?: string; // color del pavimento de la plaza
@@ -123,6 +123,7 @@ Object.assign(CITY_THEMES, {
   },
   4: {
     name: "Valencia",
+    style: "valencia",
     // Atardecer mediterráneo: cielo melocotón, sol naranja muy bajo (sombras largas) y
     // relleno rosado; más ventanas encendidas
     sky: "#ffa877",

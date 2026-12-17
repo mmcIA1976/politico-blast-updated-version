@@ -13,6 +13,10 @@ const CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
 const CYLZ = new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2);
 const DOT = new THREE.SphereGeometry(1, 8, 6);
 const VASE = new THREE.SphereGeometry(1, 10, 8).scale(1, 1.2, 1);
+const ARCH = new THREE.CylinderGeometry(1, 1, 1, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).rotateX(Math.PI / 2);
+const CYL8B = new THREE.CylinderGeometry(1, 1, 1, 8).rotateY(Math.PI / 8);
+const DOME = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2);
+const RIB = new THREE.TorusGeometry(1, 0.02, 4, 16, Math.PI).rotateY(Math.PI / 2);
 
 export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front = 20, depth = 8) {
   const style = t.style ?? "default";
@@ -36,6 +40,11 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
   // Barcelona: finca del Eixample con piezas de artista (Kenney)
   if (style === "eixample" && b.piece) {
     eixampleHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
+    return;
+  }
+  // Valencia: casa modernista con azulejos y cupulín azul, con piezas de artista (Kenney)
+  if (style === "valencia" && b.piece) {
+    valenciaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
     return;
   }
   // Madrid: edificio decimonónico con piezas de artista (Kenney)
@@ -418,4 +427,105 @@ function eixampleHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number
   b.box([depth - 0.8, 0.12, L - 0.6], [cx + s * 0.2, top + 0.46, zc], "#c66a4a"); // rasilla de la azotea
   if (rnd() < 0.8) b.box([2.2, 1.6, 2.6], [cx + s * 1.2, top + 1.2, z0 + 1.5 + rnd() * (len - 3)], wall, 0.05); // casetón de la escalera
   if (rnd() < 0.6) piece("chimney", [s * (front + depth * 0.7), top + 0.95, z0 + 1 + rnd() * (len - 2)], rot, [2.2, 1.5, 2.2], stucco, 0.04);
+}
+
+// ---------- Casa valenciana modernista con piezas de Kenney ----------
+// Bajo con arcos y zócalo de azulejo, franjas de cerámica azul y blanca, balcones de forja
+// con persianas alicantinas enrolladas, recercados blancos y, en algunas, un cupulín de
+// tejas vidriadas azules en la esquina, como las cúpulas valencianas.
+const VAL_BLINDS = ["#2f6e4a", "#c9a25b", "#3d7a5a", "#8a5a3a"];
+const AZUL = "#2d5c9e";
+const AZUL_CLARO = "#4f86c6";
+function valenciaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front: number, depth: number, wall: string) {
+  const piece = b.piece!;
+  const trim = t.trim ?? "#ffffff";
+  const zc = z0 + len / 2;
+  const L = len - 0.3;
+  const fx = s * front;
+  const out = (d: number) => fx - s * d;
+  const cx = s * (front + depth / 2);
+  const rot = s === -1 ? 0 : Math.PI;
+  const S = 2.1;
+  const G = 3.0;
+  const n = Math.max(1, Math.floor(L / S));
+  const cw = L / n;
+  const px = fx - s * 0.06 + s * 0.5 * S;
+  const cellZ = (i: number) => z0 + 0.15 + cw * (i + 0.5);
+  const stucco = { stone: wall, wood: trim, roof: "#b8483e", red: "#b8483e" };
+  const blind = pick(rnd, VAL_BLINDS);
+  const tiles = (y: number, hgt: number, d = 0.03) => {
+    // Franja de azulejos: damero azul y blanco
+    const k = Math.max(4, Math.round(L / 0.32));
+    for (let i = 0; i < k; i++) for (let j = 0; j < 2; j++) b.box([0.04, hgt / 2, L / k], [out(d), y - hgt / 4 + (j * hgt) / 2, z0 + 0.15 + (i + 0.5) * (L / k)], (i + j) % 2 ? AZUL : "#f4f1ea", 0);
+  };
+
+  // Bajo comercial con arcos rebajados, portal y zócalo de azulejo
+  for (let i = 0; i < n; i++) piece("wall", [px, 0, cellZ(i)], rot, [S, G, cw], stucco, 0);
+  const portal = Math.floor(rnd() * n);
+  for (let i = 0; i < n; i++) {
+    const z = cellZ(i);
+    if (i === portal) {
+      b.box([0.14, 2.3, cw * 0.6], [out(0.06), 1.15, z], "#5a3a26", 0.04);
+      b.box([0.12, 0.45, cw * 0.6], [out(0.08), 2.55, z], "#ffe08a", 0.02);
+    } else {
+      b.box([0.12, 2.2, cw * 0.78], [out(0.06), 1.3, z], DARK, 0.04);
+      b.box([0.14, 1.6, cw * 0.66], [out(0.1), 1.2, z], rnd() < 0.75 ? "#ffd98a" : "#9fd8ff", 0);
+    }
+    b.shape(ARCH, [out(0.09), 2.38, z], [0.2, cw * 0.42, cw * 0.42], trim, 0.03);
+  }
+  tiles(0.35, 0.6);
+  if (rnd() < 0.7) b.box([1.1, 0.2, Math.min(L - 1, 4.5)], [out(0.55), 2.75, zc], pick(rnd, t.awnings), 0.08);
+  b.box([0.3, 0.22, L], [out(0.12), G - 0.1, zc], trim, 0.05);
+
+  // Plantas con balcones de forja y persianas alicantinas
+  const floors = Math.max(1, Math.round((h - G - 0.5) / 2.2));
+  const fh = (h - G - 0.5) / floors;
+  for (let f = 0; f < floors; f++) {
+    const y = G + f * fh;
+    for (let i = 0; i < n; i++) {
+      piece("wall", [px, y, cellZ(i)], rot, [S, fh, cw], stucco, 0);
+      const wz = cellZ(i);
+      const wh = Math.min(1.55, fh * 0.7);
+      const wy = y + fh * 0.48;
+      const lit = rnd() < t.litWindows;
+      b.box([0.08, wh + 0.28, 1.05], [out(0.04), wy, wz], trim, 0.04);
+      b.box([0.1, wh, 0.76], [out(0.07), wy, wz], lit ? "#ffe08a" : "#3a4a6b", 0);
+      const drop = 0.3 + rnd() * 0.45;
+      b.box([0.06, wh * drop, 0.76], [out(0.12), wy + wh / 2 - (wh * drop) / 2, wz], blind, 0.02);
+      for (let k = 1; k < 4; k++) b.box([0.065, 0.025, 0.77], [out(0.12), wy + wh / 2 - (wh * drop * k) / 4, wz], "#e9e2cf", 0);
+      // Remate cerámico sobre la ventana
+      b.box([0.06, 0.16, 0.9], [out(0.05), wy + wh / 2 + 0.28, wz], AZUL_CLARO, 0.01);
+      // Balcón con suelo de baldosa y barandilla de forja
+      const by = wy - wh / 2;
+      const bw = 1.3;
+      b.box([0.55, 0.12, bw], [out(0.28), by - 0.06, wz], trim, 0.04);
+      b.box([0.05, 0.05, bw], [out(0.53), by + 0.6, wz], IRON, 0);
+      for (let k = 0; k <= 7; k++) b.box([0.035, 0.6, 0.035], [out(0.53), by + 0.3, wz - bw / 2 + (k * bw) / 7], IRON, 0);
+      for (const d of [-bw / 2, bw / 2]) b.box([0.48, 0.05, 0.05], [out(0.3), by + 0.6, wz + d], IRON, 0);
+    }
+    if (f < floors - 1) b.box([0.14, 0.12, L], [out(0.06), y + fh, zc], trim, 0.03);
+  }
+
+  // Coronación: franja de azulejos, cornisa y pretil con balaustres cerámicos
+  tiles(h - 0.25, 0.4, 0.02);
+  b.box([depth + 0.5, 0.35, L + 0.25], [cx - s * 0.12, h + 0.17, zc], trim, 0.08);
+  b.box([0.28, 0.6, L], [out(-0.1), h + 0.62, zc], trim, 0.05);
+  for (let k = z0 + 0.45; k < z0 + len - 0.3; k += 0.42) b.shape(CYL, [out(-0.1), h + 0.62, k], [0.08, 0.45, 0.08], k % 0.84 < 0.42 ? AZUL : "#f4f1ea", 0.012);
+  b.box([0.32, 0.1, L], [out(-0.1), h + 0.95, zc], trim, 0.03);
+  b.box([depth - 0.8, 0.12, L - 0.6], [cx + s * 0.2, h + 0.4, zc], "#c66a4a"); // terraza
+  // Cupulín de tejas vidriadas azules en la esquina (no en todas)
+  if (rnd() < 0.55 && len > 6) {
+    const dz = rnd() < 0.5 ? z0 + 1.4 : z0 + len - 1.4;
+    const dx = out(1.2);
+    b.shape(CYL8B, [dx, h + 1.2, dz], [1.0, 1.6, 1.0], wall, 0.05);
+    for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+      b.box([0.06, 0.8, 0.3], [dx + Math.cos(a) * 1.0, h + 1.3, dz + Math.sin(a) * 1.0], DARK, 0);
+    }
+    b.shape(CYL8B, [dx, h + 2.05, dz], [1.12, 0.12, 1.12], trim, 0.03);
+    b.shape(DOME, [dx, h + 2.1, dz], [1.05, 1.25, 1.05], AZUL, 0.05);
+    // Nervios dorados de la cúpula
+    for (let k = 0; k < 4; k++) b.shape(RIB.clone().rotateY((k / 4) * Math.PI), [dx, h + 2.1, dz], [1.06, 1.26, 1.06], "#f2c14e", 0);
+    b.shape(DOT, [dx, h + 3.45, dz], [0.18, 0.22, 0.18], "#f2c14e", 0.02);
+  }
 }
