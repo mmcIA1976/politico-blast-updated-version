@@ -15,14 +15,16 @@ import { PhotoHead } from "./PhotoHead";
 // gambas y pinzas de bogavante en parábola. Al derribarlo vuelca la mesa y suelta un premio.
 
 // ---- Marisco en vuelo (cola compartida con GameManager) ----
-export type Marisco = { on: boolean; kind: 0 | 1; x0: number; z0: number; x1: number; z1: number; t: number; fly: number; spin: number };
-export const MARISCOS: Marisco[] = Array.from({ length: 12 }, () => ({ on: false, kind: 0, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, fly: 1, spin: 0 }));
-const RADIUS = 1.35;
+// Van como un disparo: en línea recta hacia donde estabas; si te cruzas en su camino, te dan
+export type Marisco = { on: boolean; kind: 0 | 1; x: number; z: number; dx: number; dz: number; t: number; spin: number };
+export const MARISCOS: Marisco[] = Array.from({ length: 12 }, () => ({ on: false, kind: 0, x: 0, z: 0, dx: 0, dz: -1, t: 0, spin: 0 }));
+const SPEED = 11;
+const HIT = 0.75; // distancia a la que te alcanza
 export function throwMarisco(x: number, z: number, tx: number, tz: number) {
   const m = MARISCOS.find((q) => !q.on);
   if (!m) return;
-  const d = Math.hypot(tx - x, tz - z);
-  Object.assign(m, { on: true, kind: Math.random() < 0.55 ? 0 : 1, x0: x, z0: z, x1: tx, z1: tz, t: 0, fly: 0.7 + d * 0.022, spin: Math.random() * 6 });
+  const d = Math.hypot(tx - x, tz - z) || 1;
+  Object.assign(m, { on: true, kind: Math.random() < 0.55 ? 0 : 1, x, z, dx: (tx - x) / d, dz: (tz - z) / d, t: 0, spin: Math.random() * 6 });
 }
 // Mesas volcadas que quedan en la acera
 export const MESAS_VOLCADAS: { x: number; z: number; rot: number }[] = [];
@@ -124,10 +126,13 @@ function Mesa({ volcada = false }: { volcada?: boolean }) {
           <mesh geometry={G.glass} material={wineMat} position={[-0.3, 0.9, -0.1]} />
           <Part geo={G.stem} color="#e8eef5" at={[-0.3, 0.79, -0.1]} line={0} />
           {/* Banderín del sindicato */}
-          <Part geo={G.pole} color="#3a3a48" at={[0.32, 0.97, -0.12]} line={0} />
-          <group position={[0.45, 1.1, -0.12]}>
-            <Part geo={G.flag} color="#d8342a" at={[0, 0, 0]} line={1.06} />
-            <Text font={scoreFont} position={[0, 0, 0.006]} fontSize={0.05} color="#ffffff" anchorX="center" anchorY="middle">
+          <Part geo={G.pole} color="#3a3a48" at={[0.36, 1.25, -0.12]} scale={[1.6, 2.6, 1.6]} line={0} />
+          <group position={[0.66, 1.62, -0.12]} rotation={[0, -0.35, 0]}>
+            <Part geo={G.flag} color="#d8342a" at={[0, 0, 0]} scale={[2.4, 2.4, 2]} line={1.04} />
+            <Text font={scoreFont} position={[0, 0, 0.012]} fontSize={0.12} color="#ffffff" anchorX="center" anchorY="middle" outlineWidth={0.008} outlineColor="#6a0f0a">
+              CC.OO.H.
+            </Text>
+            <Text font={scoreFont} position={[0, 0, -0.012]} rotation={[0, Math.PI, 0]} fontSize={0.12} color="#ffffff" anchorX="center" anchorY="middle" outlineWidth={0.008} outlineColor="#6a0f0a">
               CC.OO.H.
             </Text>
           </group>
@@ -152,7 +157,6 @@ function Silla() {
 export function MariscoLayer() {
   const groups = useRef<(THREE.Group | null)[]>([]);
   const kinds = useRef<(THREE.Group | null)[][]>([]);
-  const warns = useRef<(THREE.Mesh | null)[]>([]);
   const lastHit = useRef(-9);
   const wrecks = useRef<THREE.Group>(null);
   const shown = useRef(0);
@@ -170,49 +174,47 @@ export function MariscoLayer() {
     const st = useArcadeGame.getState();
     MARISCOS.forEach((m, i) => {
       const g = groups.current[i];
-      const w = warns.current[i];
       if (!m.on) {
         if (g) g.visible = false;
-        if (w) w.visible = false;
         return;
       }
+      const px = m.x;
+      const pz = m.z;
       m.t += dt;
-      const u = Math.min(1, m.t / m.fly);
-      const x = m.x0 + (m.x1 - m.x0) * u;
-      const z = m.z0 + (m.z1 - m.z0) * u;
-      const y = 1.3 + u * -1.15 + Math.sin(u * Math.PI) * 2.6;
+      m.x += m.dx * SPEED * dt;
+      m.z += m.dz * SPEED * dt;
       m.spin += dt * 14;
-      if (u >= 1) {
-        // Cae y salpica: si te pilla dentro, te da (el alabeo lateral te libra)
-        vfx("hitEnemy", x, 0.3, z, 0, 1, 1.3);
-        const dx = playerWorldPosition.x - x;
-        const dz = playerWorldPosition.z - z;
-        if (st.phase === "playing" && !playerDodge.active && Math.hypot(dx, dz) < RADIUS && t - lastHit.current > 0.8) {
-          lastHit.current = t;
-          playPlayerDamage();
-          vfx("hitPlayer", playerWorldPosition.x, 1, playerWorldPosition.z);
-          if (!st.consumeArmorCharge()) st.loseLife();
-        }
+      // Distancia del jugador al tramo recorrido en este fotograma
+      const sx = m.x - px;
+      const sz = m.z - pz;
+      const L2 = sx * sx + sz * sz || 1;
+      const k = Math.max(0, Math.min(1, ((playerWorldPosition.x - px) * sx + (playerWorldPosition.z - pz) * sz) / L2));
+      const dist = Math.hypot(playerWorldPosition.x - (px + sx * k), playerWorldPosition.z - (pz + sz * k));
+      if (st.phase === "playing" && !playerDodge.active && dist < HIT && t - lastHit.current > 0.6) {
+        lastHit.current = t;
+        playPlayerDamage();
+        vfx("hitEnemy", m.x, 1, m.z, m.dx, m.dz, 1.3);
+        vfx("hitPlayer", playerWorldPosition.x, 1, playerWorldPosition.z);
+        if (!st.consumeArmorCharge()) st.loseLife();
         m.on = false;
         if (g) g.visible = false;
-        if (w) w.visible = false;
+        return;
+      }
+      if (m.t > 3.5 || m.z < playerWorldPosition.z - 14) {
+        m.on = false;
+        if (g) g.visible = false;
         return;
       }
       if (g) {
         g.visible = true;
-        g.position.set(x, y, z);
-        g.rotation.set(m.spin, m.spin * 0.4, 0);
+        // Sale de la mano (en alto) y baja enseguida a la altura del cuerpo
+        g.position.set(m.x, 1.05 + Math.max(0, 0.7 - m.t * 2.5), m.z);
+        g.rotation.set(m.spin, Math.atan2(m.dx, m.dz), 0);
         const ks = kinds.current[i];
         if (ks) {
           if (ks[0]) ks[0].visible = m.kind === 0;
           if (ks[1]) ks[1].visible = m.kind === 1;
         }
-      }
-      if (w) {
-        w.visible = true;
-        w.position.set(m.x1, 0.03, m.z1);
-        w.scale.setScalar(RADIUS * (0.5 + 0.5 * u));
-        (w.material as THREE.MeshBasicMaterial).opacity = 0.2 + u * 0.35;
       }
     });
     // Mesas volcadas de los liberados derribados
@@ -241,7 +243,6 @@ export function MariscoLayer() {
               <Pinza />
             </group>
           </group>
-          <mesh ref={(el) => (warns.current[i] = el)} geometry={G.ring} material={warnMat} visible={false} />
         </group>
       ))}
       <group ref={wrecks}>

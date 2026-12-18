@@ -1386,7 +1386,7 @@ export function GameManager() {
         if (enemy.type === "liberado" && newZ - playerPosition.z > 24) newShootTimer = Math.max(newShootTimer, 0.9);
         if (enemy.type === "liberado") {
           if (newShootTimer <= 0 && newZ > playerPosition.z - 1) {
-            throwMarisco(newX - Math.sign(newX) * 0.4, newZ - 0.6, playerPosition.x + (Math.random() - 0.5) * 1.0, playerPosition.z + 0.8 + Math.random() * 1.2);
+            throwMarisco(newX - Math.sign(newX) * 0.4, newZ - 0.6, playerPosition.x + (Math.random() - 0.5) * 0.6, playerPosition.z + 0.5);
             return { ...enemy, shootTimer: 1.9 + Math.random() * 1.2, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
           }
           return { ...enemy, shootTimer: newShootTimer, position: { x: newX, y: enemy.position.y, z: newZ } };
