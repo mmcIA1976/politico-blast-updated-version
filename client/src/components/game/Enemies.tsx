@@ -246,6 +246,7 @@ export function Enemies() {
   const oscarPuenteFace = useTexture("/textures/oscar_puente_face.png");
   const felixBolanosFace = useTexture("/textures/felix_bolanos_face.jpg");
   const yolandaDiazFace = useTexture("/textures/yolanda_diaz_face.png");
+  const sindicalistaFace = useTexture("/textures/sindicalista_face.png");
   
   return (
     <group>
@@ -288,7 +289,7 @@ export function Enemies() {
             )}
             {enemy.type === "liberado" && (
               <group rotation={[0, Math.PI, 0]}>
-                <LiberadoEnemy id={enemy.id} />
+                <LiberadoEnemy id={enemy.id} face={sindicalistaFace} health={enemy.health} />
               </group>
             )}
             {enemy.type === "petardero" && (

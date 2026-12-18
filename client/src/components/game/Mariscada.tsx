@@ -8,6 +8,7 @@ import { useAudio } from "@/lib/stores/useAudio";
 import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { vfx } from "./Vfx";
 import { Part, PersonFigure, newRig, poseRig, type Person } from "./CityLife";
+import { PhotoHead } from "./PhotoHead";
 
 // Sevilla: el liberado sindical de la mariscada. Sentado a su mesa de caseta, con la
 // servilleta al cuello y la bandeja de marisco, no se levanta ni para pelear: te lanza
@@ -67,6 +68,7 @@ const G = {
   shine: new THREE.SphereGeometry(0.025, 6, 5).scale(1.5, 0.5, 1),
 };
 const warnMat = new THREE.MeshBasicMaterial({ color: "#ff7a3a", transparent: true, opacity: 0.4, depthWrite: false });
+const FACE_CROP = { cx: 0.5, cy: 0.5, half: 0.52 };
 const iceMat = new THREE.MeshBasicMaterial({ color: "#dff3ff" });
 const BEARD = ["#3a2a20", "#6a6a6a", "#1e1b1a", "#8a6a4a"];
 const glassMat = new THREE.MeshBasicMaterial({ color: "#1a1418" });
@@ -262,7 +264,7 @@ export function MariscoLayer() {
 }
 
 // ---- El liberado ----
-export function LiberadoEnemy({ id }: { id: string }) {
+export function LiberadoEnemy({ id, face, health }: { id: string; face: THREE.Texture; health?: number }) {
   const v = id.charCodeAt(id.length - 1) % 4;
   const rig = useMemo(() => newRig(), []);
   const held = useRef<THREE.Group>(null);
@@ -302,8 +304,8 @@ export function LiberadoEnemy({ id }: { id: string }) {
       rig.head!.rotation.x = 0.15 + k * 0.05;
     }
     if (held.current) held.current.visible = wind > 0.05;
-    // Cabezón de caricatura
-    rig.head!.scale.setScalar(1.75);
+    // La cabeza del muñeco se oculta: lleva el cabezón con la caricatura
+    rig.head!.visible = false;
   });
   return (
     <group scale={1.7}>
@@ -323,6 +325,10 @@ export function LiberadoEnemy({ id }: { id: string }) {
               {/* Barriga de buen comer y servilleta al cuello */}
               <Part geo={G.belly} color="#f4f1ea" at={[0, 0.2, 0.08]} scale={[1, 0.9, 0.85]} line={1.06} />
               <Part geo={G.napkin} color="#ffffff" at={[0, 0.42, 0.24]} scale={[1, 1, 0.3]} line={1.08} />
+              {/* Cabezón con la caricatura (mira al jugador) */}
+              <group position={[0, 0.98, 0.02]} rotation={[0, Math.PI, 0]}>
+                <PhotoHead texture={face} radius={0.34} position={[0, 0, 0]} health={health} crop={FACE_CROP} />
+              </group>
               {/* Chaleco rojo del sindicato con el logo */}
               <group position={[0, 0.48, 0.205]}>
                 <Text font={scoreFont} fontSize={0.06} color="#ffffff" anchorX="center" anchorY="middle" outlineWidth={0.005} outlineColor="#6a0f0a">
@@ -334,30 +340,6 @@ export function LiberadoEnemy({ id }: { id: string }) {
                   LIBERADO
                 </Text>
               </group>
-            </>
-          ),
-          head: (
-            <>
-              {/* Cara de caricatura inventada: calvo con flequillo de lado, gafas, barba redonda y mofletes */}
-              <Part geo={G.nose} color={p.skin} at={[0, 0.11, 0.165]} scale={0.8} line={1.1} />
-              <Part geo={G.beard} color={BEARD[v]} at={[0, 0.02, 0.06]} line={1.06} />
-              {[0, 1, 2, 3, 4, 5, 6].map((k) => {
-                const a = Math.PI * (0.95 + (k / 6) * 1.1);
-                return <Part key={k} geo={G.tuft} color={BEARD[v]} at={[Math.cos(a) * 0.15, 0.13, Math.sin(a) * 0.15]} line={1.08} />;
-              })}
-              {[-1, 1].map((sd) => (
-                <group key={sd}>
-                  <mesh geometry={G.eye} material={eyeWhite} position={[sd * 0.055, 0.15, 0.13]} />
-                  <mesh geometry={G.pupil} material={eyeDark} position={[sd * 0.055, 0.15, 0.153]} />
-                  <mesh geometry={G.lens} material={glassMat} position={[sd * 0.058, 0.15, 0.158]} />
-                  <Part geo={G.brow} color={BEARD[v]} at={[sd * 0.058, 0.2, 0.14]} rot={[0, 0, sd * 0.2]} line={0} />
-                  <mesh geometry={G.cheek} material={cheekMat} position={[sd * 0.095, 0.085, 0.115]} />
-                  <Part geo={G.ear} color={p.skin} at={[sd * 0.155, 0.12, 0]} line={1.1} />
-                </group>
-              ))}
-              <Part geo={G.mouth} color="#7a2a22" at={[0, 0.045, 0.155]} rot={[0, 0, Math.PI]} line={0} />
-              {/* Coronilla calva y brillante */}
-              <mesh geometry={G.shine} material={eyeWhite} position={[0.04, 0.3, 0.06]} />
             </>
           ),
           handR: (
