@@ -11,6 +11,7 @@ import { useAudio } from "@/lib/stores/useAudio";
 import { getNextLevel } from "./systems/progressionSystem";
 import { levelLength as levelLengthOf, levelStart } from "./rideConfig";
 import { throwBarreno, BARRENOS } from "./Petarderos";
+import { throwMarisco, MESAS_VOLCADAS } from "./Mariscada";
 
 enum Controls {
   forward = "forward",
@@ -721,8 +722,8 @@ export function GameManager() {
     const remainingToSpawn = maxEnemies - levelEnemiesSpawned.current;
     // Contar TODOS los enemigos excepto bosses para el límite de 4 en pantalla
     // (la caseta no cuenta: es un objeto fijo del nivel)
-    const currentEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "booth" && e.type !== "militante" && e.type !== "petardero").length;
-    const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth" && e.type !== "militante" && e.type !== "petardero").length;
+    const currentEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "booth" && e.type !== "militante" && e.type !== "petardero" && e.type !== "liberado").length;
+    const currentRegularEnemyCount = enemies.filter(e => e.type !== "boss" && e.type !== "toucan" && e.type !== "scooter" && e.type !== "booth" && e.type !== "militante" && e.type !== "petardero" && e.type !== "liberado").length;
     
     // Límite de 4 enemigos en pantalla (excepto bosses)
     // Caseta de armadura: está ya colocada desde que empieza el nivel, a mitad de recorrido,
@@ -886,6 +887,37 @@ export function GameManager() {
             maxHealth: 2,
             type: "petardero",
             shootTimer: 2.2 + Math.random(),
+            movePattern: "straight",
+            spawnTime: currentTime,
+            initialX: x,
+          })
+        );
+      }
+    }
+
+    // Sevilla: liberados sindicales sentados a su mesa de mariscada en las aceras. Ya están
+    // ahí (se crean fuera de pantalla, por arriba) y no se levantan
+    if (level === 5) {
+      const zone = monumentZone(level);
+      const lms = (cityTheme(level)?.landmarks ?? []).map((l) => ({ z0: Math.floor((levelStart + l.at) / 30) * 30, side: l.side }));
+      for (let k = 0, z = levelStart + 32; z < levelStart + levelLength - 22; z += 31, k++) {
+        const side = k % 2 ? 1 : -1;
+        const key = `lib-${k}`;
+        if (militantesSpawned.current[key] || playerPosition.z < z - 46 || playerPosition.z > z - 10) continue;
+        militantesSpawned.current[key] = true;
+        // No en la plaza de la Giralda ni delante de la Torre del Oro o la Plaza de España
+        if (zone && Math.sign(zone.x) === side && Math.abs(z - zone.z) < 18) continue;
+        if (lms.some((l) => l.side === side && z > l.z0 - 3 && z < l.z0 + 33)) continue;
+        bulletCounter++;
+        const x = side * 16.0;
+        enemiesToSpawn.push(
+          spawnEnemyFromSeed({
+            id: `lib${bulletCounter}`,
+            position: { x, y: 0.5, z },
+            health: 3,
+            maxHealth: 3,
+            type: "liberado",
+            shootTimer: 1.6 + Math.random(),
             movePattern: "straight",
             spawnTime: currentTime,
             initialX: x,
@@ -1158,6 +1190,8 @@ export function GameManager() {
         // Petarderos: caminan por el lateral hacia ti (se paran mientras encienden y lanzan)
         if (enemy.type === "petardero") {
           if (enemy.shootTimer > 0.7) newZ -= delta * 2.2;
+        } else if (enemy.type === "liberado") {
+          // Sentado a su mesa: no se mueve
         } else if (enemy.type === "militante") {
           newX = enemy.initialX + Math.sin(age * 1.1 + enemy.initialX) * 0.9;
         } else switch (enemy.movePattern) {
@@ -1348,6 +1382,15 @@ export function GameManager() {
         // Las militantes están ahí como gente más: no atacan hasta que te acercas
         if (enemy.type === "militante" && newZ - playerPosition.z > 24) newShootTimer = Math.max(newShootTimer, 1.2);
         if (enemy.type === "petardero" && newZ - playerPosition.z > 23) newShootTimer = Math.max(newShootTimer, 1.0);
+        // El liberado tampoco: lanza gambas y pinzas de bogavante en parábola
+        if (enemy.type === "liberado" && newZ - playerPosition.z > 24) newShootTimer = Math.max(newShootTimer, 0.9);
+        if (enemy.type === "liberado") {
+          if (newShootTimer <= 0 && newZ > playerPosition.z - 1) {
+            throwMarisco(newX - Math.sign(newX) * 0.4, newZ - 0.6, playerPosition.x + (Math.random() - 0.5) * 1.0, playerPosition.z + 0.8 + Math.random() * 1.2);
+            return { ...enemy, shootTimer: 1.9 + Math.random() * 1.2, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
+          }
+          return { ...enemy, shootTimer: newShootTimer, position: { x: newX, y: enemy.position.y, z: newZ } };
+        }
         // El petardero no dispara balas: lanza un barreno en parábola a donde estás
         if (enemy.type === "petardero" && newShootTimer <= 0 && newZ > playerPosition.z - 1) {
           throwBarreno(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 1.2, playerPosition.z + 1.2 + Math.random() * 1.5);
@@ -1465,6 +1508,23 @@ export function GameManager() {
                       lifetime: 1.5,
                       maxLifetime: 1.5,
                     });
+                  } else if (enemy.type === "liberado") {
+                    // Vuelca la mesa y suelta un premio
+                    killScore = 200;
+                    scoreToAdd += 200;
+                    MESAS_VOLCADAS.push({ x: enemy.position.x, z: enemy.position.z, rot: Math.random() * 6 });
+                    if (MESAS_VOLCADAS.length > 10) MESAS_VOLCADAS.shift();
+                    bulletCounter++;
+                    if (Math.random() < 0.35) {
+                      addGrenadeToInventory(1);
+                      playGrenadePickup();
+                    } else
+                      addPowerUp({
+                        id: `pu${bulletCounter}`,
+                        position: { x: enemy.position.x - Math.sign(enemy.position.x) * 2.5, y: 0.5, z: enemy.position.z },
+                        type: POWER_UP_TYPES[Math.floor(Math.random() * POWER_UP_TYPES.length)],
+                        collected: false,
+                      });
                   } else if (enemy.type === "gorilla" || enemy.type === "penguin" || enemy.type === "militante" || enemy.type === "petardero") {
                     killScore = 150;
                     scoreToAdd += 150;

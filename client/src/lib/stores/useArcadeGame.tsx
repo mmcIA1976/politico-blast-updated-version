@@ -38,7 +38,7 @@ export interface Enemy {
   position: Vec3;
   health: number;
   maxHealth: number;
-  type: "politician" | "boss" | "gorilla" | "penguin" | "toucan" | "scooter" | "booth" | "militante" | "petardero";
+  type: "politician" | "boss" | "gorilla" | "penguin" | "toucan" | "scooter" | "booth" | "militante" | "petardero" | "liberado";
   shootTimer: number;
   movePattern: "straight" | "zigzag" | "circular" | "formation";
   spawnTime: number;

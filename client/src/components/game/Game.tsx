@@ -1,4 +1,5 @@
 import { SideTraffic } from "./SideTraffic";
+import { MariscoLayer } from "./Mariscada";
 import { BarrenoLayer } from "./Petarderos";
 import { VfxManager } from "./Vfx";
 import { DodgeHint } from "./DodgeHint";
@@ -131,6 +132,7 @@ export function Game() {
                 <Traffic />
                 <SideTraffic />
                 <BarrenoLayer />
+          <MariscoLayer />
                 <CityToldos />
                 <PowerUps />
                 <GameManager />

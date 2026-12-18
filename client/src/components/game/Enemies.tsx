@@ -1,4 +1,5 @@
 import { MilitanteEnemy } from "./Militantes";
+import { LiberadoEnemy } from "./Mariscada";
 import { PetarderoEnemy } from "./Petarderos";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useTexture } from "@react-three/drei";
@@ -284,6 +285,11 @@ export function Enemies() {
             )}
             {enemy.type === "scooter" && (
               <ScooterEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
+            )}
+            {enemy.type === "liberado" && (
+              <group rotation={[0, Math.PI, 0]}>
+                <LiberadoEnemy id={enemy.id} />
+              </group>
             )}
             {enemy.type === "petardero" && (
               <group rotation={[0, Math.PI, 0]}>
