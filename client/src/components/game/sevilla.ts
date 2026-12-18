@@ -117,7 +117,7 @@ export function plazaEspana(b: Builder, rnd: Rnd, s: number, mid: number) {
 
 // ---------- Farolillos de Feria colgados de lado a lado de la calle ----------
 const LANTERN = new THREE.SphereGeometry(0.32, 10, 8);
-export function farolillos(b: Builder, rnd: Rnd, z: number, half = 19.5) {
+export function farolillos(b: Builder, rnd: Rnd, z: number, half = 19.5, lit = false) {
   const n = 22;
   const colors = ["#e8392f", "#3cb371", "#ffffff", "#ffd34d", "#e8392f", "#2d9e5a"];
   for (let i = 0; i < n; i++) {
@@ -125,7 +125,10 @@ export function farolillos(b: Builder, rnd: Rnd, z: number, half = 19.5) {
     const x = -half + t * half * 2;
     const y = 6.6 - Math.sin(t * Math.PI) * 1.2;
     const c = colors[Math.floor(rnd() * colors.length)];
-    b.shape(LANTERN, [x, y - 0.35, z], [1, 1.25, 1], c, 0.05);
+    if (lit && b.glow) {
+      // Encendidos: el papel brilla con su color, algo más cálido
+      b.glow!(LANTERN, [x, y - 0.35, z], [1, 1.25, 1], new THREE.Color(c).lerp(new THREE.Color("#ffd27a"), 0.12).getStyle());
+    } else b.shape(LANTERN, [x, y - 0.35, z], [1, 1.25, 1], c, 0.05);
     b.box([0.42, 0.06, 0.42], [x, y - 0.02, z], "#3a3a48", 0);
     // Lunares blancos en los farolillos de color
     if (c !== "#ffffff") for (const [dx, dy] of [[0.18, -0.25], [-0.15, -0.45], [0.05, -0.62]]) b.box([0.05, 0.08, 0.1], [x + dx, y + dy, z - 0.3], "#ffffff", 0);

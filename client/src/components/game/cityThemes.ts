@@ -27,6 +27,7 @@ export type CityTheme = {
   feria?: boolean; // farolillos de Feria, castañas y toldos
   txirimiri?: boolean; // lluvia fina intermitente (Bilbao)
   fallas?: boolean; // mascletà, confeti y banderines
+  night?: boolean; // de noche: ventanas, farolillos y farolas con luz propia
 };
 
 export const CITY_THEMES: Record<number, CityTheme> = {
@@ -71,19 +72,20 @@ export const CITY_THEMES: Record<number, CityTheme> = {
   },
   5: {
     name: "Sevilla",
-    // Mediodía de calor: cielo claro y luz blanca y dura
-    sky: "#a9dcff",
-    fog: [44, 104],
+    // Noche de Feria: cielo azul profundo, luna fría y farolillos encendidos
+    sky: "#141a3c",
+    fog: [40, 100],
+    night: true,
     road: "#5d5f6e",
     sidewalk: "#e6d3b3",
     walls: ["#fbf6ea", "#f4e3b5", "#e9b949", "#f2d7a0", "#ffffff", "#e7a77a", "#c8553d"],
     awnings: ["#2a7d4f", "#e0a021", "#c4362f", "#2d5c9e"],
-    litWindows: 0.08,
+    litWindows: 0.55,
     style: "andalucia",
     trim: "#e9b949",
     shutters: "#2f7a3a",
-    hemi: ["#ffffff", "#c09a62", 1.8],
-    sun: { color: "#fff0c4", intensity: 2.5, height: 24 },
+    hemi: ["#8ea0e0", "#5a3a3a", 1.25],
+    sun: { color: "#b8c8ff", intensity: 1.15, height: 22 },
     greens: ["#2f7a3a", "#3a8a44", "#2a6e35"],
     oranges: true,
     plaza: "#e3b04b", // albero

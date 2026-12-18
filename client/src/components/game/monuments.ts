@@ -7,6 +7,7 @@ export type Builder = {
   box(size: V3, pos: V3, color: string, outline?: number): void;
   shape(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string, outline?: number): void;
   piece?(name: string, pos: V3, rotY: number, scale: V3, rc?: import("./kenney").Recolor, outline?: number): void;
+  glow?(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string): void;
 };
 
 // Envuelve un constructor para levantar el monumento a escala alrededor de (cx, 0, cz)
@@ -16,6 +17,7 @@ export function scaled(b: Builder, cx: number, cz: number, k: number, ky = k, ba
     box: (size, pos, color, outline) => b.box([size[0] * k, size[1] * ky, size[2] * k], at(pos), color, outline),
     // El contorno de las piezas redondeadas es relativo a su tamaño: se reduce con la escala
     shape: (geo, pos, scale, color, outline) => b.shape(geo, at(pos), [scale[0] * k, scale[1] * ky, scale[2] * k], color, outline ? outline * Math.min(k, ky) * 0.6 : 0),
+    glow: b.glow ? (geo, pos, scale, color) => b.glow!(geo, at(pos), [scale[0] * k, scale[1] * ky, scale[2] * k], color) : undefined,
     piece: b.piece ? (name, pos, rotY, scale, rc, outline) => b.piece!(name, at(pos), rotY, [scale[0] * k, scale[1] * ky, scale[2] * k], rc, outline !== undefined ? outline * Math.min(k, ky) * 1.6 : undefined) : undefined,
   };
 }

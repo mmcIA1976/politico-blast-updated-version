@@ -44,6 +44,18 @@ export function ValenciaPostFX() {
   );
 }
 
+// Sevilla de noche: brillo fuerte en farolillos y ventanas, tono azulado y viñeta marcada
+export function SevillaPostFX() {
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={1.25} luminanceThreshold={0.55} luminanceSmoothing={0.3} radius={0.75} />
+      <HueSaturation saturation={0.15} hue={0} />
+      <BrightnessContrast brightness={0.02} contrast={0.12} />
+      <Vignette darkness={0.6} offset={0.25} eskil={false} />
+    </EffectComposer>
+  );
+}
+
 // ---------- Charcos ----------
 // Mapa de charcos en un tramo de 40 x 60 m (x de -20 a 20); se repite a lo largo de la calle
 const TILE_W = 40;

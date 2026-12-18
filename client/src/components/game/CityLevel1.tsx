@@ -51,6 +51,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
   const rnd = seeded(seed);
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const b = builder();
+  if (t.night) b.setGlowColors(["#ffe9a8", "#ffe08a"]);
   const mid = SEG / 2;
 
   // Calzada, aceras y bordillos
@@ -79,7 +80,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
 
   // Feria: farolillos de lado a lado de la calle y algún puesto de castañas
   if (t.feria && !plaza) {
-    farolillos(b, rnd, 12);
+    farolillos(b, rnd, 12, 19.5, !!t.night);
     if (seed % 4 === 1) castanera(b, -17.4, 22);
   }
 
@@ -317,6 +318,8 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   }, [theme, level, plazaIndex]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
+  const glows = useRef<(THREE.Mesh | null)[]>([]);
+  const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), []);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const roadMat = useMemo(() => new THREE.MeshToonMaterial({ map: asphaltTexture(theme.road), gradientMap: toonRamp }), [theme]);
@@ -348,6 +351,11 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
       const n = inks.current[i];
       if (f && f.geometry !== g.fill) f.geometry = g.fill;
       if (n && n.geometry !== g.ink) n.geometry = g.ink;
+      const gm = glows.current[i];
+      if (gm) {
+        gm.visible = !!g.glow;
+        if (g.glow && gm.geometry !== g.glow) gm.geometry = g.glow;
+      }
       const r = roads.current[i];
       const w = walks.current[i];
       if (r && r.geometry !== g.road) r.geometry = g.road;
@@ -362,6 +370,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
         <group key={i} ref={(el) => (refs.current[i] = el)}>
           <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
           <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />
+          <mesh ref={(el) => (glows.current[i] = el)} geometry={g.glow ?? undefined} material={glowMat} visible={!!g.glow} />
           <mesh ref={(el) => (roads.current[i] = el)} geometry={g.road} material={roadMat} receiveShadow />
           <mesh ref={(el) => (walks.current[i] = el)} geometry={g.walk} material={walkMat} receiveShadow />
         </group>

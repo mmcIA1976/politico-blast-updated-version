@@ -649,7 +649,7 @@ export function StreetProps() {
     <group>
       {props.map((prop, index) => {
         if (isCity && prop.type === 'lamp') {
-          return <ComicLamp key={`lamp-${index}`} position={prop.position} variant={cityTheme(level)?.style === "eixample" ? "modernista" : undefined} />;
+          return <ComicLamp key={`lamp-${index}`} position={prop.position} variant={cityTheme(level)?.style === "eixample" ? "modernista" : undefined} night={!!cityTheme(level)?.night} />;
         } else if (isCity && prop.type === 'terrace') {
           return <ComicTerrace key={`terrace-${index}`} position={prop.position} seed={prop.seed ?? index} />;
         } else if (isCity && prop.type === 'bench') {

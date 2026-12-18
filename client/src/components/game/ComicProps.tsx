@@ -15,7 +15,10 @@ function Box({ size, at, color, glow }: { size: Pos; at: Pos; color: string; glo
   );
 }
 
-export function ComicLamp({ position, variant }: { position: Pos; variant?: "modernista" }) {
+const lampBulb = new THREE.MeshBasicMaterial({ color: "#ffe6a0", toneMapped: false });
+const lampPool = new THREE.MeshBasicMaterial({ color: "#ffb347", transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+
+export function ComicLamp({ position, variant, night = false }: { position: Pos; variant?: "modernista"; night?: boolean }) {
   const arm = position[0] > 0 ? -1 : 1;
   if (variant === "modernista") {
     // Farola modernista del Eixample: fuste verde oscuro con anillos dorados, volutas y dos globos
@@ -45,7 +48,23 @@ export function ComicLamp({ position, variant }: { position: Pos; variant?: "mod
     <group position={position}>
       <Box size={[0.18, 3.6, 0.18]} at={[0, 1.8, 0]} color="#33405c" />
       <Box size={[1, 0.14, 0.14]} at={[arm * 0.5, 3.6, 0]} color="#33405c" />
-      <Box size={[0.6, 0.25, 0.4]} at={[arm * 1, 3.5, 0]} color="#ffe27a" glow />
+      {night ? (
+        <>
+          <mesh position={[arm, 3.38, 0]} material={lampBulb}>
+            <boxGeometry args={[0.5, 0.1, 0.32]} />
+          </mesh>
+          <Box size={[0.6, 0.2, 0.4]} at={[arm * 1, 3.55, 0]} color="#33405c" />
+          {/* Charco de luz cálida en el suelo */}
+          <mesh position={[arm, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lampPool}>
+            <circleGeometry args={[3.2, 28]} />
+          </mesh>
+          <mesh position={[arm, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lampPool}>
+            <circleGeometry args={[1.7, 24]} />
+          </mesh>
+        </>
+      ) : (
+        <Box size={[0.6, 0.25, 0.4]} at={[arm * 1, 3.5, 0]} color="#ffe27a" glow />
+      )}
     </group>
   );
 }
