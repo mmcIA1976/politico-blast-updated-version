@@ -16,7 +16,25 @@ function Box({ size, at, color, glow }: { size: Pos; at: Pos; color: string; glo
 }
 
 const lampBulb = new THREE.MeshBasicMaterial({ color: "#ffe6a0", toneMapped: false });
-const lampPool = new THREE.MeshBasicMaterial({ color: "#ffb347", transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+// Charco de luz: degradado radial suave, del centro brillante al borde sin corte
+const lampPoolTex = (() => {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, "rgba(255,255,255,1)");
+  grd.addColorStop(0.25, "rgba(255,255,255,0.75)");
+  grd.addColorStop(0.55, "rgba(255,255,255,0.32)");
+  grd.addColorStop(0.8, "rgba(255,255,255,0.1)");
+  grd.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const lampPool = new THREE.MeshBasicMaterial({ color: "#ffb04a", map: lampPoolTex, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 
 export function ComicLamp({ position, variant, night = false }: { position: Pos; variant?: "modernista"; night?: boolean }) {
   const arm = position[0] > 0 ? -1 : 1;
@@ -56,10 +74,7 @@ export function ComicLamp({ position, variant, night = false }: { position: Pos;
           <Box size={[0.6, 0.2, 0.4]} at={[arm * 1, 3.55, 0]} color="#33405c" />
           {/* Charco de luz cálida en el suelo */}
           <mesh position={[arm, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lampPool}>
-            <circleGeometry args={[3.2, 28]} />
-          </mesh>
-          <mesh position={[arm, 0.035, 0]} rotation={[-Math.PI / 2, 0, 0]} material={lampPool}>
-            <circleGeometry args={[1.7, 24]} />
+            <planeGeometry args={[8, 8]} />
           </mesh>
         </>
       ) : (
