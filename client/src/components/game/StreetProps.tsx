@@ -1,4 +1,4 @@
-import { BCN_PARKED, KenneyCar, KENNEY_CARS } from './KenneyCar';
+import { BCN_PARKED, KenneyCar, KENNEY_CARS, SVQ_PARKED } from './KenneyCar';
 import { inSideStreet } from './CityLevel1';
 import { BIKE_GAP, blockadeZ, hasRide } from "./rideConfig";
 import React, { useMemo, useEffect } from "react";
@@ -661,10 +661,10 @@ export function StreetProps() {
         } else if (isPark && prop.type === 'parkbench') {
           return <ComicParkBench key={`parkbench-${index}`} position={prop.position} />;
         } else if (isCity && prop.type === 'car') {
-          if (level === 1 || level === 3) {
+          if (level === 1 || level === 3 || level === 5) {
             // Santiago y Barcelona: coches de artista (Kenney), aparcados mirando en el sentido del carril
             const k = Math.abs(Math.round(prop.position[2] / 13));
-            const model = level === 3 ? BCN_PARKED[k % BCN_PARKED.length] : KENNEY_CARS[k % KENNEY_CARS.length];
+            const model = level === 3 ? BCN_PARKED[k % BCN_PARKED.length] : level === 5 ? SVQ_PARKED[k % SVQ_PARKED.length] : KENNEY_CARS[k % KENNEY_CARS.length];
             return <KenneyCar key={`car-${index}`} model={model} position={prop.position} rotationY={prop.position[0] > 0 ? Math.PI : 0} />;
           }
           return <ComicCar key={`car-${index}`} position={prop.position} color={prop.color || '#ff0000'} />;

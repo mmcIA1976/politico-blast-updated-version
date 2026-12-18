@@ -5,7 +5,7 @@ import { toonRamp } from "./comic";
 
 // Coches de artista (Car Kit de Kenney, CC0) con sombreado de cómic y contorno de tinta.
 export const KENNEY_CARS = ["sedan", "suv", "van", "hatchback-sports", "delivery"] as const;
-export type KenneyCarModel = (typeof KENNEY_CARS)[number] | "taxi-bcn";
+export type KenneyCarModel = (typeof KENNEY_CARS)[number] | "taxi-bcn" | "taxi-svq";
 // Barcelona: taxis negros y amarillos, y aparcados solo turismos (sin furgonetas ni camiones)
 export const BCN_TRAFFIC: KenneyCarModel[] = ["taxi-bcn", "sedan", "taxi-bcn", "suv", "hatchback-sports", "taxi-bcn", "van"];
 export const BCN_PARKED: KenneyCarModel[] = ["sedan", "taxi-bcn", "hatchback-sports", "suv"];
@@ -45,6 +45,43 @@ export function taxiBcn() {
   return g;
 }
 
+// Taxi de Sevilla: blanco con una franja amarilla en diagonal sobre las puertas
+let svqTaxi: THREE.BufferGeometry | null = null;
+export function taxiSvq() {
+  if (svqTaxi) return svqTaxi;
+  const g = kenneyPiece("taxi").fill.clone();
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const c = g.attributes.color as THREE.BufferAttribute;
+  g.computeBoundingBox();
+  const bb = g.boundingBox!;
+  const zMid = (bb.min.z + bb.max.z) / 2;
+  const zLen = bb.max.z - bb.min.z;
+  const yLen = bb.max.y - bb.min.y;
+  const col = new THREE.Color();
+  const hsl = { h: 0, s: 0, l: 0 };
+  const white = new THREE.Color("#f4f4f0");
+  const yellow = new THREE.Color("#ffc21e");
+  for (let i = 0; i < c.count; i++) {
+    col.setRGB(c.getX(i), c.getY(i), c.getZ(i));
+    col.getHSL(hsl, THREE.SRGBColorSpace);
+    const h = hsl.h * 360;
+    if (hsl.s > 0.35 && h >= 25 && h < 70) {
+      const z = (p.getZ(i) - zMid) / zLen;
+      const y = (p.getY(i) - bb.min.y) / yLen;
+      const d = z + (y - 0.3) * 0.7;
+      const band = false && y < 0.6 && d > -0.12 && d < 0.04;
+      const k = THREE.MathUtils.clamp(hsl.l / 0.55, 0.7, 1.15);
+      const t = (band ? yellow : white).clone().multiplyScalar(k);
+      c.setXYZ(i, t.r, t.g, t.b);
+    }
+  }
+  c.needsUpdate = true;
+  svqTaxi = g;
+  return g;
+}
+export const SVQ_TRAFFIC: KenneyCarModel[] = ["taxi-svq", "sedan", "hatchback-sports", "taxi-svq", "suv", "van", "taxi-svq"];
+export const SVQ_PARKED: KenneyCarModel[] = ["sedan", "taxi-svq", "suv", "hatchback-sports"];
+
 const fillMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp });
 const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 
@@ -63,13 +100,52 @@ function inkOf(model: string, w: number) {
 }
 
 // El coche mira hacia +z, como ComicCar. Mide ≈4,4 m de largo.
-export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0 }: { model: KenneyCarModel; position?: [number, number, number]; rotationY?: number }) {
-  const fill = useMemo(() => (model === "taxi-bcn" ? taxiBcn() : kenneyPiece(model).fill), [model]);
-  const ink = useMemo(() => inkOf(model === "taxi-bcn" ? "taxi" : model, 0.025), [model]);
+const svqStripe = new THREE.MeshToonMaterial({ color: "#ffc21e", gradientMap: toonRamp });
+const svqGreen = new THREE.MeshBasicMaterial({ color: "#3dff6a", toneMapped: false });
+const headMat = new THREE.MeshBasicMaterial({ color: "#fff4c8", toneMapped: false });
+const tailMat = new THREE.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false });
+const beamMat = new THREE.MeshBasicMaterial({ color: "#ffe6a0", transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const beamGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+
+export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0, lights = false }: { model: KenneyCarModel; position?: [number, number, number]; rotationY?: number; lights?: boolean }) {
+  const fill = useMemo(() => (model === "taxi-bcn" ? taxiBcn() : model === "taxi-svq" ? taxiSvq() : kenneyPiece(model).fill), [model]);
+  const ink = useMemo(() => inkOf(model === "taxi-bcn" || model === "taxi-svq" ? "taxi" : model, 0.025), [model]);
+  const box = useMemo(() => {
+    fill.computeBoundingBox();
+    return fill.boundingBox!;
+  }, [fill]);
   return (
     <group position={position} rotation={[0, rotationY + KENNEY_CAR_FRONT, 0]} scale={1.7}>
       <mesh geometry={fill} material={fillMat} castShadow />
       <mesh geometry={ink} material={inkMat} />
+      {model === "taxi-svq" &&
+        // Franja amarilla en diagonal sobre las puertas
+        [-1, 1].map((sd) => (
+          <mesh key={sd} material={svqStripe} position={[sd * (box.max.x + 0.004), box.min.y + (box.max.y - box.min.y) * 0.36, (box.max.z + box.min.z) / 2]} rotation={[0.38, 0, 0]}>
+            <boxGeometry args={[0.012, (box.max.y - box.min.y) * 0.08, (box.max.z - box.min.z) * 0.4]} />
+          </mesh>
+        ))}
+      {model === "taxi-svq" && lights && (
+        <mesh material={svqGreen} position={[0, box.max.y + 0.03, (box.max.z + box.min.z) / 2]}>
+          <boxGeometry args={[0.12, 0.06, 0.08]} />
+        </mesh>
+      )}
+      {lights && (
+        <>
+          {/* Faros, pilotos y el haz de luz sobre el asfalto (de noche) */}
+          {[-1, 1].map((sd) => (
+            <group key={sd}>
+              <mesh material={headMat} position={[sd * box.max.x * 0.62, (box.max.y - box.min.y) * 0.32 + box.min.y, box.max.z + 0.005]}>
+                <boxGeometry args={[0.16, 0.08, 0.02]} />
+              </mesh>
+              <mesh material={tailMat} position={[sd * box.max.x * 0.65, (box.max.y - box.min.y) * 0.36 + box.min.y, box.min.z - 0.005]}>
+                <boxGeometry args={[0.14, 0.07, 0.02]} />
+              </mesh>
+            </group>
+          ))}
+          <mesh geometry={beamGeo} material={beamMat} position={[0, 0.02, box.max.z + 1.4]} scale={[1.3, 1, 2.6]} />
+        </>
+      )}
     </group>
   );
 }

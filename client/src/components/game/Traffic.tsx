@@ -7,7 +7,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { playerWorldPosition, playerDodge } from "@/lib/stores/playerPositionRef";
 import { ComicCar } from "./ComicCar";
-import { BCN_TRAFFIC, KenneyCar, KENNEY_CARS } from "./KenneyCar";
+import { BCN_TRAFFIC, KenneyCar, KENNEY_CARS, SVQ_TRAFFIC } from "./KenneyCar";
 import { Motorbike } from "./Motorbike";
 import { Part, G, m } from "./CityLife";
 import { cityTheme, monumentZone } from "./cityThemes";
@@ -262,8 +262,8 @@ export function Traffic() {
                 <Rider jacket={l.color === "#f2f2ee" ? "#2d5c9e" : "#3a3a48"} />
               </>
             ) : (
-              level === 1 || level === 3 ? (
-                <KenneyCar model={level === 3 ? BCN_TRAFFIC[(COLORS.indexOf(l.color) + i) % BCN_TRAFFIC.length] : KENNEY_CARS[(COLORS.indexOf(l.color) + i) % KENNEY_CARS.length]} />
+              level === 1 || level === 3 || level === 5 ? (
+                <KenneyCar model={level === 3 ? BCN_TRAFFIC[(COLORS.indexOf(l.color) + i) % BCN_TRAFFIC.length] : level === 5 ? SVQ_TRAFFIC[(COLORS.indexOf(l.color) + i) % SVQ_TRAFFIC.length] : KENNEY_CARS[(COLORS.indexOf(l.color) + i) % KENNEY_CARS.length]} lights={level === 5} />
               ) : (
                 <ComicCar position={[0, 0, 0]} color={l.color} model={l.kind} />
               )

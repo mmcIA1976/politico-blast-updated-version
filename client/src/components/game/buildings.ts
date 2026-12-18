@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Builder } from "./monuments";
 import type { CityTheme } from "./cityThemes";
 import { andaluzFacade } from "./sevilla";
+const ball = new THREE.IcosahedronGeometry(1, 1);
 
 // Edificios de cómic con detalles según la ciudad.
 // s: lado de la calle (-1 izquierda, 1 derecha). La fachada queda en x = s * front.
@@ -45,6 +46,11 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
   // Valencia: casa modernista con azulejos y cupulín azul, con piezas de artista (Kenney)
   if (style === "valencia" && b.piece) {
     valenciaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
+    return;
+  }
+  // Sevilla: casa de cal con recercados de albero, rejas, cierros y macetas (piezas Kenney)
+  if (style === "andalucia" && b.piece) {
+    sevillaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
     return;
   }
   // Madrid: edificio decimonónico con piezas de artista (Kenney)
@@ -527,5 +533,163 @@ function valenciaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number
     // Nervios dorados de la cúpula
     for (let k = 0; k < 4; k++) b.shape(RIB.clone().rotateY((k / 4) * Math.PI), [dx, h + 2.1, dz], [1.06, 1.26, 1.06], "#f2c14e", 0);
     b.shape(DOT, [dx, h + 3.45, dz], [0.18, 0.22, 0.18], "#f2c14e", 0.02);
+  }
+}
+
+// ---------- Sevilla ----------
+const SVQ_TILES = ["#1f4f9a", "#f2b632", "#f7f3e8", "#2e8a5a", "#c8553d"];
+const GERANIO = ["#e8392f", "#ff4f7b", "#ff7ad9", "#e8392f"];
+const BUGAMBILLA = "#c2187a";
+function sevillaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front: number, depth: number, wall: string) {
+  const piece = b.piece!;
+  const zc = z0 + len / 2;
+  const L = len - 0.3;
+  const fx = s * front;
+  const out = (d: number) => fx - s * d;
+  const cx = s * (front + depth / 2);
+  const rot = s === -1 ? 0 : Math.PI;
+  const S = 2.1;
+  const G = 3.1;
+  const n = Math.max(1, Math.floor(L / S));
+  const cw = L / n;
+  const px = fx - s * 0.06 + s * 0.5 * S;
+  const cellZ = (i: number) => z0 + 0.15 + cw * (i + 0.5);
+  // Cal blanca con recercados de albero o almagra; fachadas de color con recercados blancos
+  const white = wall === "#ffffff" || wall === "#fbf6ea";
+  const trim = white ? (rnd() < 0.65 ? "#e9b949" : "#b8483e") : "#fbf6ea";
+  const stucco = { stone: wall, wood: trim, roof: "#b8483e", red: "#b8483e" };
+  const shut = t.shutters ?? "#2f7a3a";
+  const flowers = (x: number, y: number, z: number, w: number) => {
+    // Macetas de barro con geranios colgando
+    for (let k = -w / 2 + 0.2; k <= w / 2 - 0.2; k += 0.38) {
+      if (rnd() < 0.3) continue;
+      b.box([0.2, 0.2, 0.2], [x, y, z + k], "#b8603a", 0.02);
+      b.shape(ball, [x - s * 0.02, y + 0.17, z + k], [0.17, 0.12, 0.17], "#3a8a44", 0);
+      b.shape(ball, [x - s * 0.06, y + 0.24, z + k], [0.08, 0.08, 0.08], pick(rnd, GERANIO), 0);
+      if (rnd() < 0.5) b.shape(ball, [x - s * 0.1, y - 0.12, z + k], [0.09, 0.16, 0.09], "#3a8a44", 0);
+    }
+  };
+
+  // ---- Planta baja: zócalo de azulejo, portal con arco y rejas voladas ----
+  for (let i = 0; i < n; i++) piece("wall", [px, 0, cellZ(i)], rot, [S, G, cw], stucco, 0);
+  {
+    const k = Math.max(4, Math.round(L / 0.3));
+    for (let i = 0; i < k; i++)
+      for (let j = 0; j < 3; j++) {
+        const c = j === 1 ? SVQ_TILES[(i % 4) === 0 ? 1 : (i % 4) === 2 ? 3 : 0] : SVQ_TILES[(i + j) % 2 ? 2 : 0];
+        b.box([0.04, 0.27, L / k], [out(0.03), 0.16 + j * 0.28, z0 + 0.15 + (i + 0.5) * (L / k)], c, 0);
+      }
+    b.box([0.07, 0.06, L], [out(0.04), 0.88, zc], trim, 0);
+  }
+  const portal = n > 1 ? 1 + Math.floor(rnd() * (n - 1)) - (rnd() < 0.5 ? 1 : 0) : 0;
+  for (let i = 0; i < n; i++) {
+    const z = cellZ(i);
+    if (i === portal) {
+      const dw = Math.min(1.5, cw * 0.72);
+      // Recercado con pilastras y arco de medio punto
+      for (const d of [-1, 1]) b.box([0.12, 2.5, 0.22], [out(0.06), 1.25, z + d * (dw / 2 + 0.1)], trim, 0.03);
+      b.shape(ARCH, [out(0.07), 2.4, z], [0.22, dw / 2 + 0.2, dw / 2 + 0.2], trim, 0.03);
+      if (rnd() < 0.55) {
+        // Portón abierto: cancela de forja y el patio iluminado al fondo
+        b.box([0.1, 2.3, dw], [out(-0.15), 1.15, z], "#ffe08a", 0);
+        b.shape(ball, [out(-0.05), 0.45, z - dw * 0.3], [0.3, 0.4, 0.3], "#2e7a3e", 0);
+        b.box([0.04, 0.05, dw], [out(0.08), 2.0, z], IRON, 0);
+        for (let k = 0; k <= 6; k++) b.box([0.03, 2.0, 0.03], [out(0.08), 1.0, z - dw / 2 + (k * dw) / 6], IRON, 0);
+        b.shape(ARCH, [out(0.08), 2.35, z], [0.05, dw / 2, dw / 2], IRON, 0);
+      } else {
+        // Portón de madera con clavos
+        b.box([0.14, 2.3, dw], [out(0.06), 1.15, z], "#5a3422", 0.04);
+        b.shape(ARCH, [out(0.06), 2.3, z], [0.14, dw / 2, dw / 2], "#5a3422", 0.03);
+        b.box([0.03, 2.2, 0.04], [out(0.14), 1.15, z], "#2b1a12", 0);
+        for (let yy = 0.4; yy < 2.2; yy += 0.45) for (const d of [-dw / 4, dw / 4]) b.shape(DOT, [out(0.14), yy, z + d], [0.035, 0.035, 0.035], "#d9b04a", 0);
+      }
+      // Farol de forja sobre el portal
+      b.box([0.3, 0.05, 0.05], [out(0.2), 3.0, z], IRON, 0);
+      b.box([0.24, 0.32, 0.24], [out(0.32), 2.85, z], "#ffe08a", 0.03);
+      b.box([0.3, 0.06, 0.3], [out(0.32), 3.03, z], IRON, 0);
+    } else {
+      // Ventana con reja volada y macetas
+      const ww = Math.min(1.0, cw * 0.55);
+      b.box([0.1, 1.5, ww + 0.3], [out(0.05), 1.75, z], trim, 0.03);
+      b.box([0.1, 1.3, ww], [out(0.07), 1.75, z], rnd() < t.litWindows ? "#ffe08a" : "#3a4a6b", 0);
+      for (const d of [-1, 1]) b.box([0.06, 1.3, ww * 0.48], [out(0.09), 1.75, z + d * ww * 0.26], shut, 0.02);
+      const rx = out(0.38);
+      for (let k = 0; k <= 5; k++) b.box([0.03, 1.55, 0.03], [rx, 1.75, z - ww / 2 - 0.1 + (k * (ww + 0.2)) / 5], IRON, 0);
+      for (const yy of [1.0, 1.75, 2.5]) b.box([0.36, 0.035, ww + 0.22], [out(0.22), yy, z], IRON, 0);
+      b.shape(ARCH, [rx, 2.52, z], [0.03, (ww + 0.2) / 2, 0.22], IRON, 0);
+      if (rnd() < 0.6) flowers(out(0.32), 1.08, z, ww);
+    }
+  }
+  b.box([0.2, 0.18, L], [out(0.1), G - 0.05, zc], trim, 0.04);
+
+  // ---- Plantas altas: balcones de forja con macetas, algún cierro acristalado ----
+  const floors = Math.max(1, Math.round((h - G - 0.6) / 2.3));
+  const fh = (h - G - 0.6) / floors;
+  for (let f = 0; f < floors; f++) {
+    const y = G + f * fh;
+    for (let i = 0; i < n; i++) {
+      piece("wall", [px, y, cellZ(i)], rot, [S, fh, cw], stucco, 0);
+      const wz = cellZ(i);
+      const wh = Math.min(1.6, fh * 0.72);
+      const wy = y + fh * 0.5;
+      const lit = rnd() < t.litWindows;
+      // Recercado con orejetas y frontón curvo
+      b.box([0.08, wh + 0.32, 1.12], [out(0.04), wy, wz], trim, 0.03);
+      b.box([0.12, 0.14, 1.32], [out(0.06), wy + wh / 2 + 0.2, wz], trim, 0.03);
+      b.shape(ARCH, [out(0.06), wy + wh / 2 + 0.27, wz], [0.1, 0.55, 0.22], trim, 0.02);
+      b.box([0.1, wh, 0.78], [out(0.07), wy, wz], lit ? "#ffe08a" : "#3a4a6b", 0);
+      const by = wy - wh / 2;
+      if (f === 0 && i === (portal + 1) % n && rnd() < 0.7) {
+        // Cierro: mirador de hierro y cristal
+        const bw = 1.4;
+        b.box([0.7, 0.14, bw + 0.1], [out(0.35), by - 0.07, wz], trim, 0.04);
+        b.box([0.6, wh + 0.1, bw], [out(0.36), wy + 0.05, wz], lit ? "#ffe08a" : "#5d7f99", 0.03);
+        for (let k = 0; k <= 4; k++) b.box([0.64, wh + 0.12, 0.04], [out(0.36), wy + 0.05, wz - bw / 2 + (k * bw) / 4], IRON, 0);
+        b.box([0.66, 0.05, bw + 0.04], [out(0.36), by + 0.5, wz], IRON, 0);
+        b.box([0.8, 0.12, bw + 0.25], [out(0.4), wy + wh / 2 + 0.16, wz], IRON, 0.03);
+        b.shape(DOT, [out(0.55), wy + wh / 2 + 0.32, wz], [0.08, 0.1, 0.08], IRON, 0);
+      } else {
+        for (const d of [-0.56, 0.56]) b.box([0.08, wh, 0.32], [out(0.05), wy, wz + d], shut, 0.03);
+        // Balcón con barandilla de forja y macetas
+        const bw = 1.35;
+        b.box([0.55, 0.12, bw], [out(0.28), by - 0.06, wz], trim, 0.04);
+        b.box([0.05, 0.05, bw], [out(0.53), by + 0.62, wz], IRON, 0);
+        for (let k = 0; k <= 8; k++) b.box([0.03, 0.62, 0.03], [out(0.53), by + 0.31, wz - bw / 2 + (k * bw) / 8], IRON, 0);
+        for (const d of [-bw / 2, bw / 2]) b.box([0.48, 0.05, 0.05], [out(0.3), by + 0.62, wz + d], IRON, 0);
+        if (rnd() < 0.7) flowers(out(0.6), by + 0.5, wz, bw);
+      }
+    }
+    if (f < floors - 1) b.box([0.12, 0.1, L], [out(0.05), y + fh, zc], trim, 0.03);
+  }
+  // Pilastras de esquina
+  for (const zz of [z0 + 0.3, z0 + len - 0.3]) b.box([0.16, h - 0.9, 0.4], [out(0.06), 0.9 + (h - 0.9) / 2, zz], trim, 0.03);
+  // Buganvilla trepando por la fachada
+  if (rnd() < 0.45) {
+    const bz = rnd() < 0.5 ? z0 + 0.8 : z0 + len - 0.8;
+    b.box([0.06, G + 1.4, 0.08], [out(0.12), (G + 1.4) / 2, bz], "#5a3a26", 0);
+    for (let k = 0; k < 9; k++) {
+      const yy = G - 0.6 + rnd() * 2.6;
+      b.shape(ball, [out(0.25), yy, bz + (rnd() - 0.5) * 1.6], [0.35, 0.28, 0.35], k % 3 ? BUGAMBILLA : "#3a8a44", 0);
+    }
+  }
+
+  // ---- Coronación: cornisa, pretil con pináculos o alero de teja árabe ----
+  b.box([depth + 0.5, 0.3, L + 0.25], [cx - s * 0.12, h + 0.15, zc], trim, 0.07);
+  if (rnd() < 0.4) {
+    // Alero de tejas
+    b.box([1.2, 0.12, L + 0.3], [out(0.3), h + 0.42, zc], "#b8483e", 0.05);
+    for (let k = z0; k < z0 + len; k += 0.28) b.shape(CYLZ.clone().rotateY(Math.PI / 2), [out(0.8), h + 0.48, k], [0.11, 0.11, 1.1], "#a8402f", 0);
+    b.box([depth - 1.2, 0.7, L - 0.4], [cx + s * 0.6, h + 0.8, zc], "#a8402f", 0.05);
+  } else {
+    b.box([0.26, 0.7, L], [out(-0.1), h + 0.65, zc], wall, 0.05);
+    b.box([0.3, 0.08, L], [out(-0.1), h + 1.02, zc], trim, 0.02);
+    for (let k = z0 + 0.3; k <= z0 + len - 0.2; k += Math.max(1.6, cw)) {
+      b.box([0.4, 0.9, 0.4], [out(-0.1), h + 0.75, k], trim, 0.03);
+      b.shape(VASE, [out(-0.1), h + 1.42, k], [0.17, 0.22, 0.17], trim, 0.02);
+      b.shape(DOT, [out(-0.1), h + 1.7, k], [0.06, 0.08, 0.06], trim, 0);
+    }
+    b.box([depth - 0.8, 0.1, L - 0.6], [cx + s * 0.2, h + 0.35, zc], "#d9a46a"); // azotea
+    // Tendedero o maceteros en la azotea
+    if (rnd() < 0.5) for (let k = 0; k < 3; k++) b.box([0.4, 0.35, 0.4], [cx + s * (rnd() * 2), h + 0.55, z0 + 1 + rnd() * (len - 2)], "#b8603a", 0.03);
   }
 }
