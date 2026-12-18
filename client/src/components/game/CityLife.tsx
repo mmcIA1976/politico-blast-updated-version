@@ -2,6 +2,7 @@ import type React from "react";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { FeriaLife } from "./FeriaLife";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -240,7 +241,13 @@ export function CityLife() {
   const level = useArcadeGame((s) => s.level);
   const theme = cityTheme(level);
   if (theme?.life === "barcelona") return <BarcelonaLife />;
-  if (theme?.life === "sevilla") return <SevillaLife />;
+  if (theme?.life === "sevilla")
+    return (
+      <>
+        <SevillaLife />
+        <FeriaLife />
+      </>
+    );
   if (!theme?.camino) return null;
   return <SantiagoLife />;
 }
@@ -796,7 +803,8 @@ const SG = {
 function SevillaLife() {
   const walkers = useMemo<Tourist[]>(() => {
     const out: Tourist[] = [];
-    for (let i = 0; i < 9; i++) {
+    // Los paseantes de Feria (FeriaLife) sustituyen a los de antes
+    for (let i = 0; i < 0; i++) {
       const side = i % 2 ? 1 : -1;
       out.push({
         x: side * (15.4 + (i % 3) * 0.9),
