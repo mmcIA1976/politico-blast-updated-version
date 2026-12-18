@@ -342,6 +342,15 @@ const CAR_HALF_W = 0.95; // medio ancho del coche del jugador (choques)
 type Tank = { x: number; z: number; hp: number; alive: boolean; aim: number; next: number; dieT: number; hitT: number; turret: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
 type Sam = { x: number; z: number; side: -1 | 1; hp: number; alive: boolean; aim: number; next: number; fired: number; dieT: number; hitT: number; rack: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
 type Missile = { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; rel: number };
+// Llamas del vehículo cuando te alcanza un cóctel molotov
+const flameGeo = new THREE.ConeGeometry(0.32, 1.3, 8).translate(0, 0.65, 0);
+const flameCore = new THREE.MeshBasicMaterial({ color: "#fff2a8", transparent: true, opacity: 0.95, toneMapped: false, depthWrite: false });
+const flameMid = new THREE.MeshBasicMaterial({ color: "#ffb02e", transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
+const flameOut = new THREE.MeshBasicMaterial({ color: "#ff4a1a", transparent: true, opacity: 0.75, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
+const FLAMES: [number, number, number][] = [
+  [0, 0.9, 0], [0.25, 0.6, 0.4], [-0.25, 0.6, -0.4], [0.3, 1.3, -0.1], [-0.3, 1.2, 0.2], [0, 1.6, 0.1],
+  [0.4, 0.4, -0.5], [-0.4, 0.4, 0.5], [0.1, 0.3, 0.9], [-0.1, 0.3, -0.9], [0.15, 2.0, 0], [-0.2, 1.8, -0.2],
+];
 const TANK_HP = 4;
 const SAM_HP = 3;
 const MAX_MISSILES = 14;
@@ -397,7 +406,7 @@ function makeRun(course: RideEvent[], police = false) {
       );
     }
   return {
-    x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0,
+    x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0, burning: false,
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
     tanks, sams, bridges,
@@ -441,6 +450,7 @@ export function RideStage() {
 
   const bike = useRef<THREE.Group>(null);
   const tilt = useRef<THREE.Group>(null);
+  const flames = useRef<THREE.Group>(null);
   const wheels = useRef<THREE.Group[]>([]);
   const shadow = useRef<THREE.Mesh>(null);
   const rotors = useRef<HeliRefs>({ main: null, tail: null });
@@ -495,12 +505,13 @@ export function RideStage() {
     playGrenadeExplosion();
   };
 
-  const crash = (msg: string) => {
+  const crash = (msg: string, burn = false) => {
     if (rideInfo.phase === "crash") return;
     if ((window as unknown as { __rideGod?: boolean }).__rideGod) return; // solo para pruebas
     rideInfo.phase = "crash";
     rideInfo.crash = msg;
     run.crashT = 0;
+    run.burning = burn;
     blast(run.x, run.y + 0.6, run.z, 1.2);
     playPlayerDamage();
   };
@@ -516,6 +527,8 @@ export function RideStage() {
       run.jumps.length = 0;
     }
   };
+  // Solo para pruebas: arder como si te hubiera alcanzado un cóctel
+  (window as unknown as { __rideBurn?: () => void }).__rideBurn = () => crash("¡TE HAS QUEMADO!", true);
   (window as unknown as { __rideKill?: () => void }).__rideKill = () => {
     const c = run.chasers.find((q) => q.on && q.phase !== "dead");
     if (c) {
@@ -554,7 +567,7 @@ export function RideStage() {
       r.speed *= Math.pow(0.02, dt);
       r.z += r.speed * dt;
       r.spin += dt * 9;
-      if (r.crashT > 1.9) setAttempt((a) => a + 1);
+      if (r.crashT > (r.burning ? 2.6 : 1.9)) setAttempt((a) => a + 1);
     } else if (rideInfo.phase !== "done") {
       if (rideInfo.phase === "intro" && performance.now() - rideInfo.startedAt > 1200) rideInfo.phase = "go";
       r.t += dt;
@@ -666,7 +679,7 @@ export function RideStage() {
         for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 + pw * 0.8 && Math.abs(r.x - b.x) < 0.95 + pw) crash("¡CATACRAC!");
         for (const w of r.walls)
           if (Math.abs(r.z - w.z) < 0.55 + pw) for (const [x0, x1] of w.segs) if (r.x > x0 - 0.45 - pw && r.x < x1 + 0.45 + pw) crash("¡CATACRAC!");
-        for (const p of r.puddles) if (p.on && p.life > 0.15 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 1.5 * 1.5) crash("¡TE HAS QUEMADO!");
+        for (const p of r.puddles) if (p.on && p.life > 0.15 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 1.5 * 1.5) crash("¡TE HAS QUEMADO!", true);
         for (const c of r.cars) if (Math.abs(r.x - c.x) < 1.5 && Math.abs(r.z - c.z) < 2.3) crash("¡CONTRA LA PATRULLA!");
         for (const c of r.cops) if (c.alive && Math.abs(r.x - c.x) < 0.6 && Math.abs(r.z - c.z) < 0.6) crash("¡DETENIDO!");
       }
@@ -1070,6 +1083,8 @@ export function RideStage() {
           const pd = r.puddles.find((q) => !q.on) ?? r.puddles[0];
           Object.assign(pd, { on: true, x: m.x1, z: m.z1, life: 0 });
           blast(m.x1, 0.3, m.z1, 0.55);
+          // Impacto directo: el cóctel revienta encima y sales ardiendo
+          if (rideInfo.phase === "go" && r.y < 1.2 && (r.x - m.x1) ** 2 + (r.z - m.z1) ** 2 < 1.4 * 1.4) crash("¡TE HAS QUEMADO!", true);
         }
       }
       for (const pd of r.puddles) {
@@ -1183,6 +1198,20 @@ export function RideStage() {
     if (bike.current) {
       bike.current.position.set(r.x, r.y, r.z);
       bike.current.visible = rideInfo.phase !== "crash" || r.crashT < 0.25 || Math.floor(r.crashT * 10) % 2 === 0;
+    }
+    // En llamas: el fuego crece y parpadea sobre el vehículo y el soldado
+    if (flames.current) {
+      const on = run.burning && rideInfo.phase === "crash";
+      flames.current.visible = on;
+      if (on) {
+        const grow = Math.min(1, run.crashT * 2.5);
+        flames.current.children.forEach((f, k) => {
+          const fl = 0.75 + Math.sin(t * (17 + k * 3) + k) * 0.25 + Math.sin(t * 31 + k * 2) * 0.12;
+          f.scale.set(grow * (0.8 + fl * 0.3), grow * fl * (1 + (k % 3) * 0.25), grow * (0.8 + fl * 0.3));
+          f.rotation.y = t * 2 + k;
+        });
+        if (Math.random() < dt * 14) vfx("explosion", run.x + (Math.random() - 0.5) * 1.2, run.y + 1.2 + Math.random(), run.z + (Math.random() - 0.5), 0, 1, 0.25);
+      }
     }
     if (tilt.current) {
       const crashed = rideInfo.phase === "crash";
@@ -1485,6 +1514,11 @@ export function RideStage() {
 
       {/* Moto con el soldado */}
       <group ref={bike}>
+        <group ref={flames} visible={false} scale={1.5}>
+          {FLAMES.map((f, k) => (
+            <mesh key={k} geometry={flameGeo} material={k % 3 === 0 ? flameCore : k % 3 === 1 ? flameMid : flameOut} position={f} />
+          ))}
+        </group>
         <group ref={tilt}>
           {heli ? (
             <group scale={0.77}>
