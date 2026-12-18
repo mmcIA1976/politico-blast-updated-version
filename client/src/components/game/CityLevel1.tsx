@@ -12,6 +12,7 @@ import { casaBatllo, flowerStall, laPedrera, palm } from "./gaudi";
 import { castanera, farolillos, plazaEspana, torreDelOro } from "./sevilla";
 import { levelStart } from "./rideConfig";
 import { giralda, santiago, scaled } from "./monuments";
+import { giralda2, plazaEspana2, torreOro2 } from "./sevilla2";
 import { sagradaFamilia2 } from "./sagrada";
 import { gardenRing } from "./plants";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -194,8 +195,8 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
   for (const s of [-1, 1]) {
     const isPlaza = layout === "roundabout" || (layout === "side" && s === t.monument?.side);
     if (landmark && LM && s === landmark.side) {
-      if (landmark.kind === "torreoro") torreDelOro(b, rnd, s, mid);
-      else if (landmark.kind === "plazaespana") plazaEspana(b, rnd, s, mid);
+      if (landmark.kind === "torreoro") torreOro2(b, rnd, s, mid);
+      else if (landmark.kind === "plazaespana") plazaEspana2(b, rnd, s, mid);
       else {
         fill(s, 0, LM.z0);
         if (landmark.kind === "batllo") casaBatllo(b, rnd, s, LM.z0, LM.len);
@@ -234,7 +235,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
         // suelo para que el contorno de la base no parpadee contra las losas
         const mb = t.monument?.kind === "santiago" ? scaled(b, mx, mid, 0.6, 0.42, -0.12) : scaled(b, mx, mid, 0.5, 0.3, 0.12);
         if (t.monument?.kind === "giralda") {
-          giralda(mb, mx + s * 2, mid + 3);
+          giralda2(scaled(b, mx, mid, 0.42, 0.42, 0), mx - s * 1.5, mid - 5, s as -1 | 1);
           // Naranjos alrededor, como en el Patio de los Naranjos
           for (const [dx, dz] of [[-6, -8], [-6, 8], [7, -9], [7, 9]] as const) {
             const tx = mx + s * dx;
@@ -363,8 +364,23 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     }
   });
 
+  // De noche, focos cálidos que bañan los monumentos
+  const floods = useMemo(() => {
+    if (!theme.night) return [] as [number, number, number][];
+    const out: [number, number, number][] = [];
+    if (zone) out.push([zone.x - Math.sign(zone.x) * 4, 7, zone.z - 6]);
+    specials.forEach((_, k) => {
+      const l = (theme.landmarks ?? []).find((q) => Math.floor((levelStart(level) + q.at) / SEG) === k);
+      if (l) out.push([l.side * 11, 9, k * SEG + SEG / 2 - 8]);
+    });
+    return out;
+  }, [theme, zone, specials, level]);
+
   return (
     <>
+      {floods.map((p, i) => (
+        <pointLight key={i} position={p} color="#ffc887" intensity={38} distance={28} decay={1.6} />
+      ))}
       <fog attach="fog" args={[theme.sky, theme.fog[0], theme.fog[1]]} />
       {segments.map((g, i) => (
         <group key={i} ref={(el) => (refs.current[i] = el)}>

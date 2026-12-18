@@ -104,7 +104,46 @@ const svqStripe = new THREE.MeshToonMaterial({ color: "#ffc21e", gradientMap: to
 const svqGreen = new THREE.MeshBasicMaterial({ color: "#3dff6a", toneMapped: false });
 const headMat = new THREE.MeshBasicMaterial({ color: "#fff4c8", toneMapped: false });
 const tailMat = new THREE.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false });
-const beamMat = new THREE.MeshBasicMaterial({ color: "#ffe6a0", transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+// Haz de los faros: dos conos de luz que se abren y se apagan con la distancia, sin bordes
+const beamTex = (() => {
+  if (typeof document === "undefined") return null;
+  const W = 128;
+  const H = 256;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  g.filter = "blur(7px)";
+  for (const hx of [46, 82]) {
+    const grd = g.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, "rgba(255,255,255,0.8)");
+    grd.addColorStop(0.3, "rgba(255,255,255,0.4)");
+    grd.addColorStop(0.65, "rgba(255,255,255,0.12)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.beginPath();
+    g.moveTo(hx - 4, 6);
+    g.lineTo(hx + 4, 6);
+    g.lineTo(hx + 46, H - 8);
+    g.lineTo(hx - 46, H - 8);
+    g.closePath();
+    g.fill();
+  }
+  // Punto caliente justo delante de cada faro
+  g.filter = "blur(4px)";
+  for (const hx of [46, 82]) {
+    const r = g.createRadialGradient(hx, 18, 0, hx, 18, 22);
+    r.addColorStop(0, "rgba(255,255,255,0.8)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r;
+    g.fillRect(hx - 24, 0, 48, 44);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const beamMat = new THREE.MeshBasicMaterial({ color: "#ffe2a8", map: beamTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+// El borde cercano al coche (v = 1) queda en -z: se gira para que el haz salga hacia +z
 const beamGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0, lights = false }: { model: KenneyCarModel; position?: [number, number, number]; rotationY?: number; lights?: boolean }) {
@@ -143,7 +182,7 @@ export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0, lights =
               </mesh>
             </group>
           ))}
-          <mesh geometry={beamGeo} material={beamMat} position={[0, 0.02, box.max.z + 1.4]} scale={[1.3, 1, 2.6]} />
+          <mesh geometry={beamGeo} material={beamMat} position={[0, 0.02, box.max.z + 2.0]} scale={[(box.max.x - box.min.x) * 2.2, 1, 4.0]} />
         </>
       )}
     </group>
