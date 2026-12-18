@@ -16,7 +16,7 @@ import { Part, PersonFigure, newRig, poseRig, type Person } from "./CityLife";
 // ---- Marisco en vuelo (cola compartida con GameManager) ----
 export type Marisco = { on: boolean; kind: 0 | 1; x0: number; z0: number; x1: number; z1: number; t: number; fly: number; spin: number };
 export const MARISCOS: Marisco[] = Array.from({ length: 12 }, () => ({ on: false, kind: 0, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, fly: 1, spin: 0 }));
-const RADIUS = 1.15;
+const RADIUS = 1.35;
 export function throwMarisco(x: number, z: number, tx: number, tz: number) {
   const m = MARISCOS.find((q) => !q.on);
   if (!m) return;
@@ -53,9 +53,26 @@ const G = {
   pole: new THREE.CylinderGeometry(0.008, 0.008, 0.42, 4),
   flag: new THREE.BoxGeometry(0.26, 0.16, 0.005),
   lemon: new THREE.SphereGeometry(0.05, 8, 6).scale(1, 0.8, 1.3),
+  nose: new THREE.SphereGeometry(0.05, 10, 8).scale(1, 0.85, 1.1),
+  stache: new THREE.CapsuleGeometry(0.025, 0.12, 3, 8).rotateZ(Math.PI / 2),
+  eye: new THREE.SphereGeometry(0.026, 8, 6),
+  pupil: new THREE.SphereGeometry(0.013, 6, 5),
+  brow: new THREE.BoxGeometry(0.07, 0.016, 0.02),
+  cheek: new THREE.SphereGeometry(0.03, 8, 6),
+  ear: new THREE.SphereGeometry(0.04, 8, 6).scale(0.5, 1, 0.8),
+  mouth: new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI),
+  beard: new THREE.SphereGeometry(0.14, 12, 10, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5).scale(1.05, 0.9, 1.1),
+  tuft: new THREE.SphereGeometry(0.05, 8, 6).scale(0.9, 1.2, 0.9),
+  lens: new THREE.TorusGeometry(0.032, 0.006, 4, 14),
+  shine: new THREE.SphereGeometry(0.025, 6, 5).scale(1.5, 0.5, 1),
 };
 const warnMat = new THREE.MeshBasicMaterial({ color: "#ff7a3a", transparent: true, opacity: 0.4, depthWrite: false });
 const iceMat = new THREE.MeshBasicMaterial({ color: "#dff3ff" });
+const BEARD = ["#3a2a20", "#6a6a6a", "#1e1b1a", "#8a6a4a"];
+const glassMat = new THREE.MeshBasicMaterial({ color: "#1a1418" });
+const eyeWhite = new THREE.MeshBasicMaterial({ color: "#ffffff" });
+const eyeDark = new THREE.MeshBasicMaterial({ color: "#1a1418" });
+const cheekMat = new THREE.MeshBasicMaterial({ color: "#f08a7a", transparent: true, opacity: 0.6 });
 const wineMat = new THREE.MeshToonMaterial({ color: "#f6e7a0", transparent: true, opacity: 0.85 });
 
 function Gamba() {
@@ -215,10 +232,10 @@ export function MariscoLayer() {
       {MARISCOS.map((_, i) => (
         <group key={i}>
           <group ref={(el) => (groups.current[i] = el)} visible={false}>
-            <group ref={(el) => ((kinds.current[i] ??= [])[0] = el)}>
+            <group ref={(el) => ((kinds.current[i] ??= [])[0] = el)} scale={2.3}>
               <Gamba />
             </group>
-            <group ref={(el) => ((kinds.current[i] ??= [])[1] = el)} visible={false}>
+            <group ref={(el) => ((kinds.current[i] ??= [])[1] = el)} visible={false} scale={2.1}>
               <Pinza />
             </group>
           </group>
@@ -252,7 +269,7 @@ export function LiberadoEnemy({ id }: { id: string }) {
   const p = useMemo<Person>(
     () => ({
       kind: "vendor", x: 0, z: 0, baseX: 0, dir: 1, speed: 0, jacket: "#d8342a", skin: ["#f1c7a3", "#e0a77a", "#c68b5e", "#d9a07a"][v], trousers: "#2d3e5c",
-      hat: false, hair: ["#2b1d14", "#8a8a8a", "#1a1a1a", "#5a3a22"][v], umbrella: "#fff", phase: v * 1.3, state: "pause", t: 99, cheered: false, blend: 0,
+      hat: false, hair: ["#f1c7a3", "#e0a77a", "#c68b5e", "#d9a07a"][v], umbrella: "#fff", phase: v * 1.3, state: "pause", t: 99, cheered: false, blend: 0,
     }),
     [v],
   );
@@ -285,6 +302,8 @@ export function LiberadoEnemy({ id }: { id: string }) {
       rig.head!.rotation.x = 0.15 + k * 0.05;
     }
     if (held.current) held.current.visible = wind > 0.05;
+    // Cabezón de caricatura
+    rig.head!.scale.setScalar(1.75);
   });
   return (
     <group scale={1.7}>
@@ -319,9 +338,26 @@ export function LiberadoEnemy({ id }: { id: string }) {
           ),
           head: (
             <>
-              {/* Gorra roja */}
-              <Part geo={G.cap} color="#d8342a" at={[0, 0.2, -0.01]} scale={[1.02, 0.9, 1.05]} line={1.06} />
-              <Part geo={G.visor} color="#d8342a" at={[0, 0.21, 0.15]} line={1.08} />
+              {/* Cara de caricatura inventada: calvo con flequillo de lado, gafas, barba redonda y mofletes */}
+              <Part geo={G.nose} color={p.skin} at={[0, 0.11, 0.165]} scale={0.8} line={1.1} />
+              <Part geo={G.beard} color={BEARD[v]} at={[0, 0.02, 0.06]} line={1.06} />
+              {[0, 1, 2, 3, 4, 5, 6].map((k) => {
+                const a = Math.PI * (0.95 + (k / 6) * 1.1);
+                return <Part key={k} geo={G.tuft} color={BEARD[v]} at={[Math.cos(a) * 0.15, 0.13, Math.sin(a) * 0.15]} line={1.08} />;
+              })}
+              {[-1, 1].map((sd) => (
+                <group key={sd}>
+                  <mesh geometry={G.eye} material={eyeWhite} position={[sd * 0.055, 0.15, 0.13]} />
+                  <mesh geometry={G.pupil} material={eyeDark} position={[sd * 0.055, 0.15, 0.153]} />
+                  <mesh geometry={G.lens} material={glassMat} position={[sd * 0.058, 0.15, 0.158]} />
+                  <Part geo={G.brow} color={BEARD[v]} at={[sd * 0.058, 0.2, 0.14]} rot={[0, 0, sd * 0.2]} line={0} />
+                  <mesh geometry={G.cheek} material={cheekMat} position={[sd * 0.095, 0.085, 0.115]} />
+                  <Part geo={G.ear} color={p.skin} at={[sd * 0.155, 0.12, 0]} line={1.1} />
+                </group>
+              ))}
+              <Part geo={G.mouth} color="#7a2a22" at={[0, 0.045, 0.155]} rot={[0, 0, Math.PI]} line={0} />
+              {/* Coronilla calva y brillante */}
+              <mesh geometry={G.shine} material={eyeWhite} position={[0.04, 0.3, 0.06]} />
             </>
           ),
           handR: (
