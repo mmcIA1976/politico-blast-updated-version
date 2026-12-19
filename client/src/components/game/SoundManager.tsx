@@ -5,6 +5,14 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 export function SoundManager() {
   const { setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2, isMuted, backgroundMusic, backgroundMusic2, currentPhase, setCurrentPhase, bossMusic, stopBossMusic } = useAudio();
   const { phase, level } = useArcadeGame();
+  const riding = useArcadeGame((s) => !!s.ride);
+  // Música de las transiciones: "Salida de Emergencia" (mismo volumen percibido que el tema de los niveles)
+  const rideMusic = useRef<HTMLAudioElement | null>(null);
+  if (!rideMusic.current && typeof Audio !== "undefined") {
+    rideMusic.current = new Audio("/sounds/salida_de_emergencia.mp3");
+    rideMusic.current.volume = 0.14;
+    rideMusic.current.loop = true;
+  }
   const audioContextRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
   const playbackRateRef = useRef<number>(1.0);
@@ -35,6 +43,11 @@ export function SoundManager() {
     setBackgroundMusic2(bgMusic2);
   }, [setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2]);
   
+  // Cada transición nueva empieza la canción desde el principio
+  useEffect(() => {
+    if (riding && rideMusic.current) rideMusic.current.currentTime = 0;
+  }, [riding]);
+
   useEffect(() => {
     const newPhase = level >= 8 ? 2 : 1;
     if (newPhase !== currentPhase) {
@@ -46,6 +59,19 @@ export function SoundManager() {
     if (!backgroundMusic || !backgroundMusic2) return;
     
     const isBossLevel = level === 7 || level === 14;
+    const ride = rideMusic.current;
+    
+    // En una transición suena su canción y se calla la del nivel
+    if (riding && phase === "playing" && !isMuted) {
+      backgroundMusic.pause();
+      backgroundMusic2.pause();
+      if (bossMusic) bossMusic.pause();
+      if (ride && ride.paused) {
+        ride.play().catch((error) => console.log("Ride music play prevented:", error));
+      }
+      return;
+    }
+    if (ride && !ride.paused) ride.pause();
     
     if (phase === "playing" && !isMuted) {
       if (isBossLevel) {
@@ -77,7 +103,7 @@ export function SoundManager() {
         bossMusic.pause();
       }
     }
-  }, [phase, isMuted, backgroundMusic, backgroundMusic2, currentPhase, level, bossMusic]);
+  }, [phase, isMuted, backgroundMusic, backgroundMusic2, currentPhase, level, bossMusic, riding]);
   
   return null;
 }
