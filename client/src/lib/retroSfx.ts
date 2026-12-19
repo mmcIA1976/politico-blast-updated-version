@@ -193,7 +193,8 @@ if (typeof window !== "undefined") {
   window.addEventListener("keydown", warm);
 }
 
-type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number };
+// direct: salta el compresor general, para que bajar el volumen se note de verdad
+type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number; direct?: boolean };
 // Reproduce una de las muestras (al azar) con tono, filtro y reverberación
 function sample(names: string[], o: PlayOpts) {
   const c = audio();
@@ -218,7 +219,7 @@ function sample(names: string[], o: PlayOpts) {
     node = f;
   }
   node.connect(g);
-  g.connect(master!);
+  g.connect(o.direct ? c.destination : master!);
   if (o.reverb) {
     const r = c.createGain();
     r.gain.value = o.reverb;
@@ -240,7 +241,9 @@ function sample(names: string[], o: PlayOpts) {
 export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
   // Normal y potente bajados tres veces un 20 % (al principio 0.6); la ráfaga de metralleta
   // (más grave) se queda como le gusta al autor
-  if (style === "power") sample(["laserRetro_001"], { vol: 0.215, jitter: 0 }); // −30 % más
+  // El láser pasaba por el compresor y los recortes apenas se notaban: va directo, ya un 30 %
+  // por debajo de como se oía
+  if (style === "power") sample(["laserRetro_001"], { vol: 0.15, jitter: 0, direct: true });
   else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.448, jitter: 0 });
   else sample(["impactPlate_light_001"], { vol: 0.197, jitter: 0 }); // la chapa: bajada varias veces, a 1/3 del original
 }
