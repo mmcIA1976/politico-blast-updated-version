@@ -1,5 +1,5 @@
 import { SFX_LEVEL } from "@/lib/retroSfx";
-import { sfxPlayerHit } from "@/lib/retroSfx";
+import { sfxGrenade, sfxPlayerHit } from "@/lib/retroSfx";
 import { create } from "zustand";
 
 interface SpeechRequest {
@@ -288,12 +288,11 @@ export const useAudio = create<AudioState>((set, get) => ({
   
   // Antes era una voz sintetizada diciendo "¡¡BOOM!!" muy grave (sonaba a "pomm"):
   // ahora suena la explosión de verdad
+  // Todas las explosiones (también las de las transiciones) usan la "Explosión seca 4"
+  // elegida para las granadas
   playGrenadeExplosion: () => {
-    const { explosionSound, isMuted } = get();
-    if (isMuted || !explosionSound) return;
-    const soundClone = explosionSound.cloneNode() as HTMLAudioElement;
-    soundClone.volume = 0.6 * SFX_LEVEL;
-    soundClone.play().catch(() => {});
+    if (get().isMuted) return;
+    sfxGrenade();
   },
   
   // Voltereta: un "fiuu" de aire, ruido filtrado que barre de grave a agudo
