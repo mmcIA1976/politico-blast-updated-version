@@ -10,7 +10,7 @@ export function SoundManager() {
   const rideMusic = useRef<HTMLAudioElement | null>(null);
   if (!rideMusic.current && typeof Audio !== "undefined") {
     rideMusic.current = new Audio("/sounds/salida_de_emergencia.mp3");
-    rideMusic.current.volume = 0.22;
+    rideMusic.current.volume = 0.65; // al nivel de los efectos (antes quedaba unos 9 dB por debajo)
     rideMusic.current.loop = true;
   }
   const audioContextRef = useRef<AudioContext | null>(null);
