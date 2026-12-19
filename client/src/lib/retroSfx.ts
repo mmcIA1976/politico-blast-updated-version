@@ -238,10 +238,10 @@ function sample(names: string[], o: PlayOpts) {
 //  - disparo normal: "Chapa ligera 2"   - disparo rápido: "Golpe blando 4"
 //  - disparo potente: "Láser retro 2"   - disparo enemigo: "Golpe blando fuerte 1"
 export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
-  // Volúmenes bajados un 20 % (antes 0.6 / 0.7 / 0.6)
-  if (style === "power") sample(["laserRetro_001"], { vol: 0.48, jitter: 0 });
-  else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.56, jitter: 0 });
-  else sample(["impactPlate_light_001"], { vol: 0.48, jitter: 0 });
+  // Volúmenes bajados dos veces un 20 % (al principio 0.6 / 0.7 / 0.6)
+  if (style === "power") sample(["laserRetro_001"], { vol: 0.384, jitter: 0 });
+  else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.448, jitter: 0 });
+  else sample(["impactPlate_light_001"], { vol: 0.384, jitter: 0 });
 }
 
 let lastEnemy = -1;
@@ -250,7 +250,7 @@ export function sfxEnemyShot() {
   if (!c) return;
   if (c.currentTime - lastEnemy < 0.08) return;
   lastEnemy = c.currentTime;
-  sample(["impactSoft_heavy_000"], { vol: 0.4, jitter: 0 }); // antes 0.5 (−20 %)
+  sample(["impactSoft_heavy_000"], { vol: 0.32, jitter: 0 }); // al principio 0.5 (−20 % dos veces)
 }
 
 // Aciertas a un enemigo: puñetazo grabado con un toque metálico suave
@@ -260,8 +260,8 @@ export function sfxEnemyHit() {
   if (!c) return;
   if (c.currentTime - lastHit < 0.05) return;
   lastHit = c.currentTime;
-  sample(["impactPunch_medium_000", "impactPunch_medium_001", "impactPunch_medium_002"], { vol: 0.55, jitter: 0.08 });
-  sample(["impactMetal_light_000", "impactMetal_light_001"], { vol: 0.12, rate: 0.8, lowpass: 3000 });
+  sample(["impactPunch_medium_000", "impactPunch_medium_001", "impactPunch_medium_002"], { vol: 0.44, jitter: 0.08 });
+  sample(["impactMetal_light_000", "impactMetal_light_001"], { vol: 0.096, rate: 0.8, lowpass: 3000 });
 }
 
 // Te alcanzan: golpe fuerte grabado más un zumbido de energía que se apaga

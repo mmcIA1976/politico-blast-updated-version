@@ -120,7 +120,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       
       // Clone the sound to allow overlapping playback
       const soundClone = hitSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.9;
+      soundClone.volume = 0.72; // antes 0.9 (−20 %)
       soundClone.play().catch(error => {
         console.log("Hit sound play prevented:", error);
       });
