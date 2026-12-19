@@ -10,7 +10,7 @@ export function SoundManager() {
   const rideMusic = useRef<HTMLAudioElement | null>(null);
   if (!rideMusic.current && typeof Audio !== "undefined") {
     rideMusic.current = new Audio("/sounds/salida_de_emergencia.mp3");
-    rideMusic.current.volume = 0.65; // al nivel de los efectos (antes quedaba unos 9 dB por debajo)
+    rideMusic.current.volume = 0.39; // al nivel de los efectos (antes quedaba unos 9 dB por debajo)
     rideMusic.current.loop = true;
   }
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -32,12 +32,12 @@ export function SoundManager() {
     
     // Tema principal de los niveles 1-6: "Arcade Squelch"
     const bgMusic = new Audio("/sounds/arcade_squelch.mp3");
-    bgMusic.volume = 0.64; // mismo volumen percibido que la música de las transiciones
+    bgMusic.volume = 0.38; // mismo volumen percibido que la música de las transiciones
     bgMusic.loop = true;
     setBackgroundMusic(bgMusic);
     
     const bgMusic2 = new Audio("/sounds/background.mp3");
-    bgMusic2.volume = 0.56; // igualada (la canción es algo más fuerte de por sí)
+    bgMusic2.volume = 0.34; // igualada (la canción es algo más fuerte de por sí)
     bgMusic2.loop = true;
     bgMusic2.playbackRate = 1.3;
     setBackgroundMusic2(bgMusic2);

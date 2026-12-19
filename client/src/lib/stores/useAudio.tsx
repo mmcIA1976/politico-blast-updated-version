@@ -260,11 +260,11 @@ export const useAudio = create<AudioState>((set, get) => ({
     if (!bossAudio) {
       bossAudio = new Audio("/sounds/commando_boss.mp3");
       bossAudio.loop = true;
-      bossAudio.volume = 0.26; // igualada al resto de canciones (esta es mucho más fuerte de por sí)
+      bossAudio.volume = 0.16; // igualada al resto de canciones (esta es mucho más fuerte de por sí)
       set({ bossMusic: bossAudio });
     }
     bossAudio.currentTime = 0;
-    bossAudio.volume = 0.26; // igualada al resto de canciones (esta es mucho más fuerte de por sí)
+    bossAudio.volume = 0.16; // igualada al resto de canciones (esta es mucho más fuerte de por sí)
     bossAudio.play().catch(e => console.log("Boss music play prevented:", e));
     
     const boss1Phrases = [
