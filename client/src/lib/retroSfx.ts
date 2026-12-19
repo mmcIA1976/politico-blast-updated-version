@@ -242,7 +242,7 @@ export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = 
   // (más grave) se queda como le gusta al autor
   if (style === "power") sample(["laserRetro_001"], { vol: 0.307, jitter: 0 });
   else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.448, jitter: 0 });
-  else sample(["impactPlate_light_001"], { vol: 0.307, jitter: 0 });
+  else sample(["impactPlate_light_001"], { vol: 0.246, jitter: 0 }); // la chapa, un 20 % más baja aún
 }
 
 let lastEnemy = -1;
