@@ -10,7 +10,7 @@ export function SoundManager() {
   const rideMusic = useRef<HTMLAudioElement | null>(null);
   if (!rideMusic.current && typeof Audio !== "undefined") {
     rideMusic.current = new Audio("/sounds/salida_de_emergencia.mp3");
-    rideMusic.current.volume = 0.158; // igualada al primer nivel (la canción es 0,2 dB más floja)
+    rideMusic.current.volume = 0.2; // algo más alta que en los niveles, para que se oiga entre la acción
     rideMusic.current.loop = true;
   }
   const audioContextRef = useRef<AudioContext | null>(null);

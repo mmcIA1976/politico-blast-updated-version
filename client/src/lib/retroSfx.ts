@@ -14,8 +14,8 @@ export const SFX_LEVEL = 0.45;
 let sfxOut: GainNode | null = null;
 let rawOut: GainNode | null = null;
 let rideBoomIn: GainNode | null = null;
-// Las explosiones de las transiciones suenan un 20 % más bajas que en los niveles
-const RIDE_BOOM = 0.8;
+// Las explosiones de las transiciones suenan un 40 % más bajas que en los niveles
+const RIDE_BOOM = 0.6;
 function audio() {
   if (useAudio.getState().isMuted) return null;
   if (!ctx) {
