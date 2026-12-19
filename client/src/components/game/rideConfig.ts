@@ -19,7 +19,7 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number }> = {
   1: { vehicle: "moto", seed: 11, police: true },
   2: { vehicle: "patin", seed: 23, spikes: true },
-  3: { vehicle: "coche", seed: 37, chase: true },
+  3: { vehicle: "coche", seed: 37, chase: true, lengthMul: 1.3 },
   4: { vehicle: "heli", seed: 41, lengthMul: 1.3 },
   5: { vehicle: "moto", seed: 59 },
   6: { vehicle: "moto", seed: 67 },
@@ -124,7 +124,9 @@ export const GAP_START = 4.2; // desde el inicio de la rampa
 export const GAP_END = 13.5;
 
 // wide: huecos de las barricadas más anchos (para el coche, que es más ancho que la moto)
-export function buildCourse(seed: number, spikes = false, wide = false): RideEvent[] {
+// spread: separa más los obstáculos (la transición en coche es más larga y con más hueco
+// entre puentes y barricadas para la persecución)
+export function buildCourse(seed: number, spikes = false, wide = false, length = RIDE_LENGTH, spread = 1): RideEvent[] {
   let r = seed * 9301 + 49297;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const pick = (a: number, b: number) => a + rnd() * (b - a);
@@ -136,7 +138,7 @@ export function buildCourse(seed: number, spikes = false, wide = false): RideEve
   const out: RideEvent[] = [];
   let z = 55;
   let sp = 0;
-  const end = RIDE_LENGTH - 45;
+  const end = length - 45;
   for (const k0 of plan) {
     if (z > end) break;
     // Con policías de pinchos: uno de cada dos grupos de punkis y de bidones pasan a ser policías
@@ -144,17 +146,17 @@ export function buildCourse(seed: number, spikes = false, wide = false): RideEve
     if (spikes && (k0 === "punks" || k0 === "barrels") && sp++ % 2 === 1) kind = "spikes";
     if (kind === "spikes") {
       out.push({ kind, z, side: rnd() < 0.5 ? -1 : 1, full: rnd() < 0.6 });
-      z += pick(18, 22);
+      z += pick(18, 22) * spread;
     } else if (kind === "barrels") {
       const n = 2 + Math.floor(rnd() * 2);
       const xs: number[] = [];
       for (let i = 0; i < n; i++) xs.push(lane());
       out.push({ kind, z, xs });
-      z += pick(17, 22);
+      z += pick(17, 22) * spread;
     } else if (kind === "punks") {
       const sides: (-1 | 1)[] = rnd() < 0.5 ? [-1, 1] : [rnd() < 0.5 ? -1 : 1];
       out.push({ kind, z, sides });
-      z += pick(16, 20);
+      z += pick(16, 20) * spread;
     } else if (kind === "barricade") {
       const two = rnd() < 0.35;
       const gaps = two
@@ -165,10 +167,10 @@ export function buildCourse(seed: number, spikes = false, wide = false): RideEve
           ? [{ x: pick(-BIKE_LIMIT + 3.4, BIKE_LIMIT - 3.4), w: 6.6 }]
           : [{ x: lane(), w: 4 }];
       out.push({ kind, z, gaps });
-      z += pick(20, 25);
+      z += pick(20, 25) * spread;
     } else {
       out.push({ kind: "jump", z, x: pick(-4.5, 4.5) });
-      z += GAP_END + pick(18, 22);
+      z += GAP_END + pick(18, 22) * spread;
     }
   }
   return out;
