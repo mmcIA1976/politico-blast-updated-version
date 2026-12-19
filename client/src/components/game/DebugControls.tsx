@@ -26,6 +26,18 @@ export function DebugControls() {
         "BracketRight": { level: 13, scroll: 545, playerZ: 545 },
       };
 
+      // Mayúsculas + 1…6: directo a la transición que sale de esa ciudad (1→2, 2→3, …, 6→7)
+      if (e.shiftKey && /^Digit[1-6]$/.test(e.code)) {
+        const { level, scroll, playerZ } = levelMap[e.code];
+        const st = useArcadeGame.getState();
+        st.setRide(null);
+        clearBattlefield();
+        setScrollPosition(scroll);
+        setPlayerPosition({ x: 0, y: 0.5, z: playerZ });
+        setLevel(level);
+        st.setRide({ from: level });
+        return;
+      }
       if (e.code === "KeyT") {
         const st = useArcadeGame.getState();
         if (!st.ride && st.level >= 1 && st.level <= 6) {
