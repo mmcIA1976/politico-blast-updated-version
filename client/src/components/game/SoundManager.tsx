@@ -10,7 +10,7 @@ export function SoundManager() {
   const rideMusic = useRef<HTMLAudioElement | null>(null);
   if (!rideMusic.current && typeof Audio !== "undefined") {
     rideMusic.current = new Audio("/sounds/salida_de_emergencia.mp3");
-    rideMusic.current.volume = 0.14;
+    rideMusic.current.volume = 0.154;
     rideMusic.current.loop = true;
   }
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -32,12 +32,12 @@ export function SoundManager() {
     
     // Tema principal de los niveles 1-6: "Arcade Squelch"
     const bgMusic = new Audio("/sounds/arcade_squelch.mp3");
-    bgMusic.volume = 0.14;
+    bgMusic.volume = 0.154; // +10 %
     bgMusic.loop = true;
     setBackgroundMusic(bgMusic);
     
     const bgMusic2 = new Audio("/sounds/background.mp3");
-    bgMusic2.volume = 0.25;
+    bgMusic2.volume = 0.275; // +10 %
     bgMusic2.loop = true;
     bgMusic2.playbackRate = 1.3;
     setBackgroundMusic2(bgMusic2);

@@ -120,7 +120,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       
       // Clone the sound to allow overlapping playback
       const soundClone = hitSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.72; // antes 0.9 (−20 %)
+      soundClone.volume = 0.58; // al principio 0.9 (−20 % dos veces)
       soundClone.play().catch(error => {
         console.log("Hit sound play prevented:", error);
       });
@@ -259,11 +259,11 @@ export const useAudio = create<AudioState>((set, get) => ({
     if (!bossAudio) {
       bossAudio = new Audio("/sounds/commando_boss.mp3");
       bossAudio.loop = true;
-      bossAudio.volume = 0.10;
+      bossAudio.volume = 0.11;
       set({ bossMusic: bossAudio });
     }
     bossAudio.currentTime = 0;
-    bossAudio.volume = 0.10;
+    bossAudio.volume = 0.11;
     bossAudio.play().catch(e => console.log("Boss music play prevented:", e));
     
     const boss1Phrases = [
