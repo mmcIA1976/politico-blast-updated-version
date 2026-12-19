@@ -240,7 +240,7 @@ function sample(names: string[], o: PlayOpts) {
 export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
   // Normal y potente bajados tres veces un 20 % (al principio 0.6); la ráfaga de metralleta
   // (más grave) se queda como le gusta al autor
-  if (style === "power") sample(["laserRetro_001"], { vol: 0.307, jitter: 0 });
+  if (style === "power") sample(["laserRetro_001"], { vol: 0.215, jitter: 0 }); // −30 % más
   else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.448, jitter: 0 });
   else sample(["impactPlate_light_001"], { vol: 0.197, jitter: 0 }); // la chapa: bajada varias veces, a 1/3 del original
 }
