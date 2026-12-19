@@ -126,7 +126,9 @@ export const GAP_END = 13.5;
 // wide: huecos de las barricadas más anchos (para el coche, que es más ancho que la moto)
 // spread: separa más los obstáculos (la transición en coche es más larga y con más hueco
 // entre puentes y barricadas para la persecución)
-export function buildCourse(seed: number, spikes = false, wide = false, length = RIDE_LENGTH, spread = 1): RideEvent[] {
+// free: metros libres mínimos entre una barricada o rampa y la siguiente, para que una
+// patrulla tenga sitio de adelantarte (transición en coche)
+export function buildCourse(seed: number, spikes = false, wide = false, length = RIDE_LENGTH, spread = 1, free = 0): RideEvent[] {
   let r = seed * 9301 + 49297;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const pick = (a: number, b: number) => a + rnd() * (b - a);
@@ -139,7 +141,10 @@ export function buildCourse(seed: number, spikes = false, wide = false, length =
   let z = 55;
   let sp = 0;
   const end = length - 45;
+  let lastBlock = -1e9; // fin de la última barricada o rampa
   for (const k0 of plan) {
+    if (z > end) break;
+    if (free && (k0 === "barricade" || k0 === "jump")) z = Math.max(z, lastBlock + free);
     if (z > end) break;
     // Con policías de pinchos: uno de cada dos grupos de punkis y de bidones pasan a ser policías
     let kind: RideEvent["kind"] = k0;
@@ -167,9 +172,11 @@ export function buildCourse(seed: number, spikes = false, wide = false, length =
           ? [{ x: pick(-BIKE_LIMIT + 3.4, BIKE_LIMIT - 3.4), w: 6.6 }]
           : [{ x: lane(), w: 4 }];
       out.push({ kind, z, gaps });
+      lastBlock = z;
       z += pick(20, 25) * spread;
     } else {
       out.push({ kind: "jump", z, x: pick(-4.5, 4.5) });
+      lastBlock = z + GAP_END;
       z += GAP_END + pick(18, 22) * spread;
     }
   }
