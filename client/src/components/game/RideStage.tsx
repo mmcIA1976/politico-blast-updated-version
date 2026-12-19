@@ -940,14 +940,9 @@ export function RideStage() {
 
       // Patrullas de persecución (transición en coche)
       if (chase) {
-        // Una patrulla tarda unos 60 m (de tu recorrido) en adelantarte: no sale si hay una
-        // barricada a menos de 65 m, porque llegaría al paso a la vez que tú. La que tocaba sale en
-        // cuanto la pasas o, si le queda poco, un poco antes de tiempo para adelantarte con margen
-        const nextWall = r.walls.find((w) => w.z > r.z);
-        const toWall = nextWall ? nextWall.z - r.z : 1e9;
-        const blockedSoon = toWall < 65;
-        const wallAhead = toWall >= 65 && toWall < 110;
-        if ((r.t > r.nextChase || (wallAhead && r.t > r.nextChase - 3.5)) && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go" && !blockedSoon) {
+        // No sale una patrulla nueva con una barricada o una rampa encima (a menos de 40 m)
+        const blockedSoon = r.walls.some((w) => w.z > r.z && w.z - r.z < 40) || r.jumps.some((q) => q.z > r.z && q.z - r.z < 40);
+        if (r.t > r.nextChase && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go" && !blockedSoon) {
           const alive = r.chasers.filter((c) => c.on && c.phase !== "dead").length;
           const slot = r.chasers.find((c) => !c.on);
           if (slot && alive < 2) {
@@ -992,7 +987,9 @@ export function RideStage() {
           const j = r.jumps.find((q) => q.z + GAP_END > c.z && q.z - c.z < 26);
           if (j && (c.plan === null || c.planJ !== j.z) && c.z < j.z) {
             // Solo salta si va bien por delante; si no, se aparta y frena para no tapar la rampa
-            c.plan = c.z > r.z + 12 && Math.random() < 0.5 ? "jump" : "skid";
+            // Muy por delante: salta o frena a un lado. Por detrás de ti: te sigue y salta la rampa
+            // cuando ya la has pasado. A tu altura: se aparta y frena para no taparte
+            c.plan = c.z > r.z + 12 ? (Math.random() < 0.5 ? "jump" : "skid") : c.z < r.z - 6 ? "jump" : "skid";
             c.planJ = j.z;
           }
           if (j && c.plan === "jump" && c.z < j.z + RAMP_L) {
@@ -1020,10 +1017,9 @@ export function RideStage() {
           if (c.phase === "overtake") {
             // Si aún no te ha adelantado al llegar a una barricada, se queda atrás para no taparte el paso
             const wallNear = r.walls.some((w) => w.z > c.z && w.z - c.z < 30);
-            if (wallNear && c.z < r.z + 10) {
-              c.speed = Math.max(0, r.speed - 8);
-              if (c.z < r.z - 22) c.on = false;
-            }
+            // Se queda unos metros detrás de ti (sin desaparecer) y adelanta cuando la has pasado
+            if (wallNear && c.z < r.z + 10 && c.z > r.z - 9) c.speed = Math.max(0, r.speed - 8);
+            else if (wallNear && c.z <= r.z - 9) c.speed = r.speed;
             c.z += c.speed * dt;
             if (c.z > r.z + 15) {
               c.phase = "ahead";
