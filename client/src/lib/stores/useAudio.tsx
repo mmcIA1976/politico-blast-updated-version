@@ -1,3 +1,4 @@
+import { SFX_LEVEL } from "@/lib/retroSfx";
 import { sfxPlayerHit } from "@/lib/retroSfx";
 import { create } from "zustand";
 
@@ -120,7 +121,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       
       // Clone the sound to allow overlapping playback
       const soundClone = hitSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.58; // al principio 0.9 (−20 % dos veces)
+      soundClone.volume = 0.58 * SFX_LEVEL;
       soundClone.play().catch(error => {
         console.log("Hit sound play prevented:", error);
       });
@@ -291,7 +292,7 @@ export const useAudio = create<AudioState>((set, get) => ({
     const { explosionSound, isMuted } = get();
     if (isMuted || !explosionSound) return;
     const soundClone = explosionSound.cloneNode() as HTMLAudioElement;
-    soundClone.volume = 0.6;
+    soundClone.volume = 0.6 * SFX_LEVEL;
     soundClone.play().catch(() => {});
   },
   
@@ -313,7 +314,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       f.frequency.setValueAtTime(500, ctx.currentTime);
       f.frequency.exponentialRampToValueAtTime(2600, ctx.currentTime + 0.3);
       const g = ctx.createGain();
-      g.gain.value = 0.35;
+      g.gain.value = 0.35 * SFX_LEVEL;
       src.connect(f).connect(g).connect(ctx.destination);
       src.start();
     } catch {
@@ -334,7 +335,7 @@ export const useAudio = create<AudioState>((set, get) => ({
     // Usar el sonido de éxito (campana) para power-up
     if (successSound) {
       const soundClone = successSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.8;
+      soundClone.volume = 0.8 * SFX_LEVEL;
       soundClone.playbackRate = 1.2; // Ligeramente más rápido
       soundClone.play().catch(error => {
         console.log("Power-up sound play prevented:", error);
@@ -349,7 +350,7 @@ export const useAudio = create<AudioState>((set, get) => ({
     // Reproducir sonido de explosión real
     if (explosionSound) {
       const soundClone = explosionSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.8;
+      soundClone.volume = 0.8 * SFX_LEVEL;
       soundClone.play().catch(error => {
         console.log("Explosion sound play prevented:", error);
       });

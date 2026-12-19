@@ -9,6 +9,9 @@ let crunch: AudioBuffer | null = null;
 let white: AudioBuffer | null = null;
 let echoBus: GainNode | null = null;
 
+// Nivel general de todos los efectos de sonido (1 = como estaba). La metralleta va aparte.
+export const SFX_LEVEL = 0.45;
+let sfxOut: GainNode | null = null;
 function audio() {
   if (useAudio.getState().isMuted) return null;
   if (!ctx) {
@@ -20,7 +23,11 @@ function audio() {
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14;
     comp.ratio.value = 4;
-    master.connect(comp).connect(ctx.destination);
+    // Volumen general de los efectos, DESPUÉS del compresor (si se baja antes, el compresor
+    // se lo come y no se nota)
+    sfxOut = ctx.createGain();
+    sfxOut.gain.value = SFX_LEVEL;
+    master.connect(comp).connect(sfxOut).connect(ctx.destination);
     // Ruido "de chip": valores que se mantienen varias muestras (suena granulado, a 8 bits)
     const len = Math.floor(ctx.sampleRate * 1.2);
     crunch = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -193,8 +200,8 @@ if (typeof window !== "undefined") {
   window.addEventListener("keydown", warm);
 }
 
-// direct: salta el compresor general, para que bajar el volumen se note de verdad
-type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number; direct?: boolean };
+// direct: salta el compresor (pasa sólo por el volumen general); raw: va tal cual, sin el volumen general
+type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number; direct?: boolean; raw?: boolean };
 // Reproduce una de las muestras (al azar) con tono, filtro y reverberación
 function sample(names: string[], o: PlayOpts) {
   const c = audio();
@@ -219,7 +226,7 @@ function sample(names: string[], o: PlayOpts) {
     node = f;
   }
   node.connect(g);
-  g.connect(o.direct ? c.destination : master!);
+  g.connect(o.raw ? c.destination : o.direct ? sfxOut! : master!);
   if (o.reverb) {
     const r = c.createGain();
     r.gain.value = o.reverb;
@@ -244,7 +251,9 @@ export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = 
   // El láser pasaba por el compresor y los recortes apenas se notaban: va directo, ya un 30 %
   // por debajo de como se oía
   if (style === "power") sample(["laserRetro_001"], { vol: 0.15, jitter: 0, direct: true });
-  else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.448, jitter: 0 });
+  // La ráfaga de metralleta suena exactamente como antes (le gusta al autor): va aparte, sin
+  // compresor ni volumen general, con el nivel equivalente al que tenía
+  else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.26, jitter: 0, raw: true });
   else sample(["impactPlate_light_001"], { vol: 0.197, jitter: 0 }); // la chapa: bajada varias veces, a 1/3 del original
 }
 
