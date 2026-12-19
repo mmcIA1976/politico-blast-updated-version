@@ -415,6 +415,7 @@ function makeRun(course: RideEvent[], police = false) {
     roll: 0, rollDir: 0, rollCd: 0, tapL: -9, tapR: -9, prevL: false, prevR: false,
     chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0, ref: { current: null }, wreck: { current: null } })),
     nextChase: 3.5,
+    chasePending: true,
     copShots: Array.from({ length: MAX_COP_SHOTS }, (): CopShot => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, life: 0, rel: 99, ox: 0, oz: 0 })),
     molos: Array.from({ length: MAX_MOLOTOVS }, (): Molo => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, T: 1 })),
     puddles: Array.from({ length: MAX_PUDDLES }, (): Puddle => ({ on: false, x: 0, z: 0, life: 0 })),
@@ -538,7 +539,7 @@ export function RideStage() {
       blast(c.x, 0.9, c.z, 1.6);
     }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const finish = () => {
     if (finished.current) return;
@@ -940,15 +941,21 @@ export function RideStage() {
 
       // Patrullas de persecución (transición en coche)
       if (chase) {
-        if (r.t > r.nextChase && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go") {
+        // Las patrullas salen al pasar tú una barricada o una rampa (y una al empezar): hasta la
+        // siguiente hay al menos 70 m libres y en ~58 m ya te han adelantado
+        for (const w of r.walls) if (prevZ < w.z && r.z >= w.z) r.chasePending = true;
+        for (const q of r.jumps) if (prevZ < q.z + GAP_END && r.z >= q.z + GAP_END) r.chasePending = true;
+        if (r.chasePending && r.t > 2 && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go") {
+          const nextObs = Math.min(...r.walls.filter((w) => w.z > r.z).map((w) => w.z - r.z), ...r.jumps.filter((q) => q.z > r.z).map((q) => q.z - r.z), 1e9);
           const alive = r.chasers.filter((c) => c.on && c.phase !== "dead").length;
           const slot = r.chasers.find((c) => !c.on);
-          if (slot && alive < 2) {
+          if (nextObs < 60) r.chasePending = false; // ya no da tiempo: espera a la siguiente
+          else if (slot && alive < 2) {
             const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
             Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
-            r.nextChase = r.t + CHASE_EVERY + Math.random() * 2;
+            r.chasePending = false;
             r.spawnLog.push(Math.round(r.z));
-          } else r.nextChase = r.t + 1;
+          }
         }
         for (const c of r.chasers) {
           if (!c.on) continue;
@@ -985,9 +992,7 @@ export function RideStage() {
           const j = r.jumps.find((q) => q.z + GAP_END > c.z && q.z - c.z < 26);
           if (j && (c.plan === null || c.planJ !== j.z) && c.z < j.z) {
             // Solo salta si va bien por delante; si no, se aparta y frena para no tapar la rampa
-            // Muy por delante: salta o frena a un lado. Por detrás de ti: te sigue y salta la rampa
-            // cuando ya la has pasado. A tu altura: se aparta y frena para no taparte
-            c.plan = c.z > r.z + 12 ? (Math.random() < 0.5 ? "jump" : "skid") : c.z < r.z - 6 ? "jump" : "skid";
+            c.plan = c.z > r.z + 12 && Math.random() < 0.5 ? "jump" : "skid";
             c.planJ = j.z;
           }
           if (j && c.plan === "jump" && c.z < j.z + RAMP_L) {
