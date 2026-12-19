@@ -407,7 +407,7 @@ function makeRun(course: RideEvent[], police = false) {
       );
     }
   return {
-    x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0, burning: false,
+    x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0, burning: false, spawnLog: [] as number[],
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
     tanks, sams, bridges,
@@ -538,7 +538,7 @@ export function RideStage() {
       blast(c.x, 0.9, c.z, 1.6);
     }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const finish = () => {
     if (finished.current) return;
@@ -940,12 +940,13 @@ export function RideStage() {
 
       // Patrullas de persecución (transición en coche)
       if (chase) {
-        // Barricada final: ninguna patrulla sale justo antes (llegaría a la vez que tú); la que
-        // tocaba entonces sale antes, para adelantarte con tiempo
-        const lastWall = r.walls.length ? r.walls[r.walls.length - 1].z : -1e9;
-        const toLast = lastWall - r.z;
-        const blockedSoon = toLast > 0 && toLast < 75;
-        const wallAhead = toLast >= 75 && toLast < 120;
+        // Una patrulla tarda unos 60 m (de tu recorrido) en adelantarte: no sale si hay una
+        // barricada a menos de 65 m, porque llegaría al paso a la vez que tú. La que tocaba sale en
+        // cuanto la pasas o, si le queda poco, un poco antes de tiempo para adelantarte con margen
+        const nextWall = r.walls.find((w) => w.z > r.z);
+        const toWall = nextWall ? nextWall.z - r.z : 1e9;
+        const blockedSoon = toWall < 65;
+        const wallAhead = toWall >= 65 && toWall < 110;
         if ((r.t > r.nextChase || (wallAhead && r.t > r.nextChase - 3.5)) && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go" && !blockedSoon) {
           const alive = r.chasers.filter((c) => c.on && c.phase !== "dead").length;
           const slot = r.chasers.find((c) => !c.on);
@@ -953,6 +954,7 @@ export function RideStage() {
             const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
             Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
             r.nextChase = r.t + CHASE_EVERY + Math.random() * 2;
+            r.spawnLog.push(Math.round(r.z));
           } else r.nextChase = r.t + 1;
         }
         for (const c of r.chasers) {
@@ -1016,9 +1018,8 @@ export function RideStage() {
             continue;
           }
           if (c.phase === "overtake") {
-            // Si aún no te ha adelantado al llegar a la barricada final, se queda atrás para no taparte el paso
-            const lw = r.walls.length ? r.walls[r.walls.length - 1].z : -1e9;
-            const wallNear = lw > c.z && lw - c.z < 30;
+            // Si aún no te ha adelantado al llegar a una barricada, se queda atrás para no taparte el paso
+            const wallNear = r.walls.some((w) => w.z > c.z && w.z - c.z < 30);
             if (wallNear && c.z < r.z + 10) {
               c.speed = Math.max(0, r.speed - 8);
               if (c.z < r.z - 22) c.on = false;
