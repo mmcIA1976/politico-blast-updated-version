@@ -13,6 +13,9 @@ let echoBus: GainNode | null = null;
 export const SFX_LEVEL = 0.45;
 let sfxOut: GainNode | null = null;
 let rawOut: GainNode | null = null;
+let rideBoomIn: GainNode | null = null;
+// Las explosiones de las transiciones suenan un 20 % más bajas que en los niveles
+const RIDE_BOOM = 0.8;
 function audio() {
   if (useAudio.getState().isMuted) return null;
   if (!ctx) {
@@ -37,6 +40,15 @@ function audio() {
     comp2.threshold.value = -14;
     comp2.ratio.value = 4;
     rawOut.connect(comp2).connect(ctx.destination);
+    // Explosiones de las transiciones: misma cadena que los efectos, con su propio volumen final
+    rideBoomIn = ctx.createGain();
+    rideBoomIn.gain.value = 1.3;
+    const comp3 = ctx.createDynamicsCompressor();
+    comp3.threshold.value = -14;
+    comp3.ratio.value = 4;
+    const rbOut = ctx.createGain();
+    rbOut.gain.value = SFX_LEVEL * RIDE_BOOM;
+    rideBoomIn.connect(comp3).connect(rbOut).connect(ctx.destination);
     // Ruido "de chip": valores que se mantienen varias muestras (suena granulado, a 8 bits)
     const len = Math.floor(ctx.sampleRate * 1.2);
     crunch = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -210,7 +222,7 @@ if (typeof window !== "undefined") {
 }
 
 // direct: salta el compresor (pasa sólo por el volumen general); raw: va tal cual, sin el volumen general
-type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number; direct?: boolean; raw?: boolean };
+type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number; direct?: boolean; raw?: boolean; rideBoom?: boolean };
 // Reproduce una de las muestras (al azar) con tono, filtro y reverberación
 function sample(names: string[], o: PlayOpts) {
   const c = audio();
@@ -235,7 +247,7 @@ function sample(names: string[], o: PlayOpts) {
     node = f;
   }
   node.connect(g);
-  g.connect(o.raw ? rawOut! : o.direct ? sfxOut! : master!);
+  g.connect(o.raw ? rawOut! : o.rideBoom ? rideBoomIn! : o.direct ? sfxOut! : master!);
   if (o.reverb) {
     const r = c.createGain();
     r.gain.value = o.reverb;
@@ -305,8 +317,8 @@ export function sfxPlayerDamage() {
 }
 
 // Granada: "Explosión seca 4" (Kenney Sci-Fi explosionCrunch_003), elegida en el selector
-export function sfxGrenade() {
-  sample(["explosionCrunch_003"], { vol: 0.8, jitter: 0 });
+export function sfxGrenade(ride = false) {
+  sample(["explosionCrunch_003"], { vol: 0.8, jitter: 0, rideBoom: ride });
 }
 
 // Explosión de 8 bits: ruido granulado que se oscurece, con un bajón de tono

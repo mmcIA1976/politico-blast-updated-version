@@ -1,3 +1,4 @@
+import { sfxGrenade } from "@/lib/retroSfx";
 import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text, useTexture } from "@react-three/drei";
@@ -171,7 +172,7 @@ export function Blockade() {
         r.y = 0;
         r.air = false;
         r.landed = r.t;
-        playGrenadeExplosion();
+        sfxGrenade(true);
       }
     }
     if (bikeG.current) bikeG.current.position.set(bike.x, r.y, r.z);

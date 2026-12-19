@@ -1,3 +1,4 @@
+import { sfxGrenade } from "@/lib/retroSfx";
 import { sfxPlayerShot } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -502,7 +503,7 @@ export function RideStage() {
     const b = run.blasts.find((q) => !q.on) ?? run.blasts[0];
     Object.assign(b, { on: true, x, y, z, p: 0, scale });
     vfx("explosion", x, y + 0.4, z, 0, 1, scale);
-    playGrenadeExplosion();
+    sfxGrenade(true);
   };
 
   const crash = (msg: string, burn = false) => {
