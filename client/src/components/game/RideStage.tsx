@@ -940,12 +940,16 @@ export function RideStage() {
 
       // Patrullas de persecución (transición en coche)
       if (chase) {
-        if (r.t > r.nextChase && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go") {
+        // No salen patrullas si hay una barricada o una rampa cerca: llegarían a la vez que tú
+        const blockedSoon = r.walls.some((w) => w.z > r.z && w.z - r.z < 75) || r.jumps.some((q) => q.z > r.z && q.z - r.z < 75);
+        // ...y si una va a tocar poco antes de una barricada, sale antes para adelantarte con tiempo
+        const wallAhead = r.walls.some((w) => w.z - r.z >= 75 && w.z - r.z < 120) || r.jumps.some((q) => q.z - r.z >= 75 && q.z - r.z < 120);
+        if ((r.t > r.nextChase || (wallAhead && r.t > r.nextChase - 3.5)) && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go" && !blockedSoon) {
           const alive = r.chasers.filter((c) => c.on && c.phase !== "dead").length;
           const slot = r.chasers.find((c) => !c.on);
           if (slot && alive < 2) {
             const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
-            Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
+            Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 12, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
             r.nextChase = r.t + CHASE_EVERY + Math.random() * 2;
           } else r.nextChase = r.t + 1;
         }
@@ -1010,6 +1014,12 @@ export function RideStage() {
             continue;
           }
           if (c.phase === "overtake") {
+            // Si aún no te ha adelantado y se acerca una barricada, se queda atrás para no taparte el paso
+            const wallNear = r.walls.some((w) => w.z > c.z && w.z - c.z < 30) || r.jumps.some((q) => q.z > c.z && q.z - c.z < 30);
+            if (wallNear && c.z < r.z + 10) {
+              c.speed = Math.max(0, r.speed - 8);
+              if (c.z < r.z - 22) c.on = false;
+            }
             c.z += c.speed * dt;
             if (c.z > r.z + 15) {
               c.phase = "ahead";
