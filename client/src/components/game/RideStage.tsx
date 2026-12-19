@@ -957,6 +957,18 @@ export function RideStage() {
             c.dieT += dt;
             c.speed = Math.max(0, c.speed - 22 * dt);
             c.z += c.speed * dt;
+            // Si arde cerca de una rampa o de una barricada, el golpe lo saca hacia un lado
+            {
+              const jr = r.jumps.find((q) => q.z - c.z < 22 && q.z + GAP_START > c.z);
+              const wl = r.walls.find((w) => w.z - c.z < 16 && w.z > c.z - 1);
+              let tx: number | null = null;
+              if (jr && Math.abs(c.x - jr.x) < RAMP_W / 2 + 2.2) tx = Math.max(-7, Math.min(7, jr.x + (c.x >= jr.x ? 1 : -1) * (RAMP_W / 2 + 3)));
+              else if (wl && wl.segs.length) {
+                const seg = wl.segs.reduce((a, b) => (Math.abs((b[0] + b[1]) / 2 - c.x) < Math.abs((a[0] + a[1]) / 2 - c.x) ? b : a));
+                if (c.x < seg[0] || c.x > seg[1]) tx = (seg[0] + seg[1]) / 2;
+              }
+              if (tx !== null && c.dieT < 1.6) c.x += (tx - c.x) * Math.min(1, dt * 2.5);
+            }
             for (const j of r.jumps) if (c.z > j.z + GAP_START - 3 && c.z < j.z + GAP_START) c.z = Math.min(c.z, j.z + GAP_START - 3);
             if (c.z < r.z - 16) c.on = false;
             continue;
@@ -971,7 +983,8 @@ export function RideStage() {
           // ¿Viene un río? Decide: saltar por la rampa o frenar derrapando antes del agua
           const j = r.jumps.find((q) => q.z + GAP_END > c.z && q.z - c.z < 26);
           if (j && (c.plan === null || c.planJ !== j.z) && c.z < j.z) {
-            c.plan = Math.random() < 0.5 ? "jump" : "skid";
+            // Solo salta si va bien por delante; si no, se aparta y frena para no tapar la rampa
+            c.plan = c.z > r.z + 12 && Math.random() < 0.5 ? "jump" : "skid";
             c.planJ = j.z;
           }
           if (j && c.plan === "jump" && c.z < j.z + RAMP_L) {
@@ -980,7 +993,7 @@ export function RideStage() {
             if (!c.air && c.z > j.z - 3 && Math.abs(c.x - j.x) > RAMP_W / 2 - 0.4) c.plan = "skid";
           }
           // La que frena se aparta de la rampa para no taparla
-          if (j && c.plan === "skid") c.lane = Math.max(-6, Math.min(6, j.x + (j.x > 0 ? -5 : 5)));
+          if (j && c.plan === "skid") c.lane = Math.max(-7, Math.min(7, j.x + (j.x > 0 ? -6.5 : 6.5)));
           if (j && c.plan === "skid" && !c.air && c.z > j.z - 12 && c.z < j.z + GAP_START) {
             // Frenazo con derrape: cruza el morro y se para antes del agua
             c.skid = Math.min(1, c.skid + dt * 1.6);
@@ -1034,7 +1047,8 @@ export function RideStage() {
             for (let k = 1; k < wall.segs.length; k++) gaps.push((wall.segs[k - 1][1] + wall.segs[k][0]) / 2);
             const last = wall.segs[wall.segs.length - 1];
             if (last && last[1] < ROAD_HALF - 2) gaps.push((last[1] + ROAD_HALF) / 2);
-            if (gaps.length) c.lane = gaps.reduce((a, b) => (Math.abs(b - c.x) < Math.abs(a - c.x) ? b : a));
+            // Deja libre el hueco del jugador: va por el que más lejos le quede de él
+            if (gaps.length) c.lane = gaps.reduce((a, b) => (Math.abs(b - r.x) > Math.abs(a - r.x) ? b : a));
           }
           c.vx += (c.lane - c.x) * dt * (wall ? 5 : 2);
           c.vx *= Math.pow(0.2, dt);
@@ -1042,6 +1056,10 @@ export function RideStage() {
           // Si al llegar a la barricada no ha podido meterse por el hueco, se estrella contra ella
           if (wall && !c.air && z0 < wall.z && c.z >= wall.z - 2.2 && wall.segs.some(([a, b]) => c.x > a - 0.95 && c.x < b + 0.95)) {
             c.z = wall.z - 2.3;
+            {
+              const seg = wall.segs.find(([a, b]) => c.x > a - 0.95 && c.x < b + 0.95)!;
+              c.x = Math.max(seg[0] + 0.6, Math.min(seg[1] - 0.6, c.x));
+            }
             c.phase = "dead";
             c.dieT = 0;
             c.speed = 0;
@@ -1221,7 +1239,7 @@ export function RideStage() {
         // Morro algo bajado al avanzar, inclinación al girar y alabeo fuerte hacia el lado del quiebro
         const rollA = r.roll > 0 ? -r.rollDir * Math.sin((1 - r.roll / ROLL_T) * Math.PI) * 0.75 : 0;
         tilt.current.rotation.set(crashed ? -r.spin * 0.3 : 0.12, crashed ? r.spin : 0, crashed ? r.spin * 0.6 : -r.vx * 0.032 + rollA);
-      } else tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -r.vx * 0.035);
+      } else tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -r.vx * (carRide ? 0.011 : 0.035)); // el coche bascula poco; la moto se tumba
       tilt.current.scale.set(1 + r.squash * 0.08, 1 - r.squash * 0.12, 1);
     }
     wheels.current.forEach((w) => w && (w.rotation.x += (r.speed * dt) / (scooter ? 0.21 : 0.46)));
