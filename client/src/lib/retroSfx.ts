@@ -12,6 +12,7 @@ let echoBus: GainNode | null = null;
 // Nivel general de todos los efectos de sonido (1 = como estaba). La metralleta va aparte.
 export const SFX_LEVEL = 0.45;
 let sfxOut: GainNode | null = null;
+let rawOut: GainNode | null = null;
 function audio() {
   if (useAudio.getState().isMuted) return null;
   if (!ctx) {
@@ -28,6 +29,14 @@ function audio() {
     sfxOut = ctx.createGain();
     sfxOut.gain.value = SFX_LEVEL;
     master.connect(comp).connect(sfxOut).connect(ctx.destination);
+    // Copia exacta de la cadena de antes (ganancia + compresor, sin volumen general) para la
+    // metralleta, que debe sonar igual que siempre
+    rawOut = ctx.createGain();
+    rawOut.gain.value = 1.3;
+    const comp2 = ctx.createDynamicsCompressor();
+    comp2.threshold.value = -14;
+    comp2.ratio.value = 4;
+    rawOut.connect(comp2).connect(ctx.destination);
     // Ruido "de chip": valores que se mantienen varias muestras (suena granulado, a 8 bits)
     const len = Math.floor(ctx.sampleRate * 1.2);
     crunch = ctx.createBuffer(1, len, ctx.sampleRate);
@@ -226,7 +235,7 @@ function sample(names: string[], o: PlayOpts) {
     node = f;
   }
   node.connect(g);
-  g.connect(o.raw ? c.destination : o.direct ? sfxOut! : master!);
+  g.connect(o.raw ? rawOut! : o.direct ? sfxOut! : master!);
   if (o.reverb) {
     const r = c.createGain();
     r.gain.value = o.reverb;
@@ -251,9 +260,9 @@ export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = 
   // El láser pasaba por el compresor y los recortes apenas se notaban: va directo, ya un 30 %
   // por debajo de como se oía
   if (style === "power") sample(["laserRetro_001"], { vol: 0.15, jitter: 0, direct: true });
-  // La ráfaga de metralleta suena exactamente como antes (le gusta al autor): va aparte, sin
-  // compresor ni volumen general, con el nivel equivalente al que tenía
-  else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.26, jitter: 0, raw: true });
+  // La ráfaga de metralleta suena exactamente como antes (le gusta al autor): mismo volumen y
+  // misma cadena de siempre, sin el volumen general de efectos
+  else if (style === "rapid") sample(["impactSoft_medium_003"], { vol: 0.448, jitter: 0, raw: true });
   else sample(["impactPlate_light_001"], { vol: 0.197, jitter: 0 }); // la chapa: bajada varias veces, a 1/3 del original
 }
 
