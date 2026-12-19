@@ -43,10 +43,8 @@ export function SoundManager() {
     setBackgroundMusic2(bgMusic2);
   }, [setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2]);
   
-  // Cada transición nueva empieza la canción desde el principio
-  useEffect(() => {
-    if (riding && rideMusic.current) rideMusic.current.currentTime = 0;
-  }, [riding]);
+  // La canción de las transiciones no vuelve a empezar: cada transición sigue donde se quedó
+  // la anterior, igual que la música de los niveles
 
   useEffect(() => {
     const newPhase = level >= 8 ? 2 : 1;
