@@ -32,12 +32,12 @@ export function SoundManager() {
     
     // Tema principal de los niveles 1-6: "Arcade Squelch"
     const bgMusic = new Audio("/sounds/arcade_squelch.mp3");
-    bgMusic.volume = 0.19;
+    bgMusic.volume = 0.64; // mismo volumen percibido que la música de las transiciones
     bgMusic.loop = true;
     setBackgroundMusic(bgMusic);
     
     const bgMusic2 = new Audio("/sounds/background.mp3");
-    bgMusic2.volume = 0.33;
+    bgMusic2.volume = 0.56; // igualada (la canción es algo más fuerte de por sí)
     bgMusic2.loop = true;
     bgMusic2.playbackRate = 1.3;
     setBackgroundMusic2(bgMusic2);
