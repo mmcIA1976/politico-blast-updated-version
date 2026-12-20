@@ -389,7 +389,7 @@ const ES_MAX = 40;
 const EP_HP = 2;
 const EB_HP = 16;
 const EH_HP = 8;
-const ESHOT_V = 22; // respecto a la vista: claramente más rápidas que el avión que las dispara
+const ESHOT_V = 18.7; // -15% // respecto a la vista: claramente más rápidas que el avión que las dispara
 
 const newEPlane = (big: boolean): EPlane => ({ on: false, kind: "dive", x: 0, z: 0, sx: 0, sy: 0, hd: Math.PI, spd: 10, t: 0, ph: 0, hp: EP_HP, hitT: 0, side: 1, acc: 0, next: 0, shots: 0, bank: 0, aux: 0, big });
 const wrapA = (a: number) => {
