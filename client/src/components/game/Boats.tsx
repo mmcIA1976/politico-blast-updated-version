@@ -9,7 +9,6 @@ const m = (c: string) => {
   if (!mats.has(c)) mats.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }));
   return mats.get(c)!;
 };
-const foam = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false });
 
 // Casco visto desde arriba: popa recta y proa en punta, extruido hacia arriba
 function hull(width: number, length: number, height: number, bow = 0.35, stern = 0.85) {
@@ -38,18 +37,6 @@ function Inked({ geo, color, at = [0, 0, 0], scale = 1.04 }: { geo: THREE.Buffer
 const box = new THREE.BoxGeometry(1, 1, 1);
 const head = new THREE.SphereGeometry(0.2, 10, 8);
 const body = new THREE.CapsuleGeometry(0.2, 0.3, 4, 8);
-const wakeGeo = (() => {
-  const s = new THREE.Shape();
-  s.moveTo(-0.3, 0);
-  s.lineTo(0.3, 0);
-  s.lineTo(2.2, -9);
-  s.lineTo(1.4, -9);
-  s.lineTo(0, -1.5);
-  s.lineTo(-1.4, -9);
-  s.lineTo(-2.2, -9);
-  s.closePath();
-  return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2).rotateY(Math.PI);
-})();
 
 export function Gabarra() {
   const g = useMemo(
@@ -63,7 +50,6 @@ export function Gabarra() {
   const people = [[-0.8, -2.8, "#e8392f"], [0.7, -3.4, "#2d5c9e"], [0.9, 3.2, "#ffd34d"], [-0.6, 3.6, "#3cb371"]] as const;
   return (
     <group>
-      <mesh geometry={wakeGeo} material={foam} position={[0, 0.02, -5]} />
       <Inked geo={g.hull} color="#b8322c" at={[0, -0.5, 0]} />
       <mesh geometry={g.band} material={m("#f2f2ee")} position={[0, 0.2, 0]} />
       <mesh geometry={g.deck} material={m("#8a6a4a")} position={[0, 0.5, 0]} />
@@ -108,7 +94,6 @@ export const Trainera = forwardRef<(THREE.Group | null)[]>(function Trainera(_, 
   };
   return (
     <group>
-      <mesh geometry={wakeGeo} material={foam} position={[0, 0.02, -4.5]} scale={[0.5, 1, 0.7]} />
       <Inked geo={g.hull} color="#2d5c9e" at={[0, -0.25, 0]} />
       <mesh geometry={g.stripe} material={m("#ffd34d")} position={[0, 0.1, 0]} />
       {Array.from({ length: 6 }, (_, k) => {
