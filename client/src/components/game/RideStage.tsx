@@ -15,13 +15,14 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
+import { Fighter } from "./PlaneParts";
 import { BRIDGE_UNDER, Mountains, TankShell, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
 import { speedFx } from "./SpeedTransition";
 import {
-  rideLength, heliCorridor, HELI_LIMIT, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
+  rideLength, heliCorridor, HELI_LIMIT, PLANE_LIMIT, PLANE_OZ, PLANE_Y, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
   buildCourse, buildHeliCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
 } from "./rideConfig";
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
@@ -407,7 +408,7 @@ function makeRun(course: RideEvent[], police = false) {
       );
     }
   return {
-    x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0, burning: false, spawnLog: [] as number[],
+    x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0, burning: false, spawnLog: [] as number[], cz: 0, oz: -3, voz: 0,
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
     tanks, sams, bridges,
@@ -432,11 +433,12 @@ export function RideStage() {
   // Se fija al montar: al terminar, el estado ya no tiene "ride" pero aún se pinta un instante
   const from = useRef(useArcadeGame.getState().ride?.from ?? 1).current;
   const heli = RIDES[from]?.vehicle === "heli";
+  const plane = RIDES[from]?.vehicle === "avion";
   const RIDE_LENGTH = rideLength(from);
   // Los obuses de los tanques van un 20 % más rápido que las balas de la policía
   const SHOT_V = heli ? COP_SHOT_SPEED * 1.2 : COP_SHOT_SPEED;
   const course = useMemo(
-    () => (RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche", rideLength(from), 1, RIDES[from]?.chase ? 70 : 0)),
+    () => (RIDES[from]?.vehicle === "avion" ? [] : RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche", rideLength(from), 1, RIDES[from]?.chase ? 70 : 0)),
     [from],
   );
   const scooter = RIDES[from]?.vehicle === "patin";
@@ -456,9 +458,12 @@ export function RideStage() {
   const wheels = useRef<THREE.Group[]>([]);
   const shadow = useRef<THREE.Mesh>(null);
   const rotors = useRef<HeliRefs>({ main: null, tail: null });
+  const prop = useRef<THREE.Group>(null);
+  // La vista cenital del avión cambia el "arriba" de la cámara: se deja como estaba al salir
+  useEffect(() => () => void camera.up.set(0, 1, 0), [camera]);
   // Doble toque ←/→ (o A/D) para el alabeo del helicóptero
   useEffect(() => {
-    if (!heli) return;
+    if (!heli && !plane) return;
     const last = { l: -9999, r: -9999 };
     const onKey = (e: KeyboardEvent) => {
 
@@ -478,7 +483,7 @@ export function RideStage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [heli]);
+  }, [heli, plane]);
   const missileRefs = useRef<(THREE.Group | null)[]>([]);
   const shotRefs = useRef<(THREE.Group | null)[]>([]);
   const copShotRefs = useRef<(OrbHandle | null)[]>([]);
@@ -574,7 +579,7 @@ export function RideStage() {
       if (rideInfo.phase === "intro" && performance.now() - rideInfo.startedAt > 1200) rideInfo.phase = "go";
       r.t += dt;
       const up = !!(keys.forward || tc.forward);
-      const boost = up && !scooter && !heli ? 3.5 : 0;
+      const boost = up && !scooter && !heli && !plane ? 3.5 : 0;
       // Patinete: ↑ salta (una vez por pulsación y solo con las ruedas en el suelo)
       if (scooter && up && !r.jumpHeld && !r.air && !r.onRamp && rideInfo.phase === "go") {
         r.air = true;
@@ -583,7 +588,7 @@ export function RideStage() {
         playDodge();
       }
       r.jumpHeld = up;
-      const brake = keys.back || tc.back ? -5 : 0;
+      const brake = (keys.back || tc.back) && !plane ? -5 : 0;
       const target = RIDE_SPEED + boost + brake;
       r.speed += (Math.min(target, RIDE_SPEED * Math.min(1, 0.25 + r.t * 0.8)) - r.speed) * Math.min(1, dt * 3);
       let steer = (keys.left || tc.left ? 1 : 0) - (keys.right || tc.right ? 1 : 0);
@@ -599,14 +604,22 @@ export function RideStage() {
         }
         steer = Math.abs(tx - r.x) < 0.3 ? 0 : Math.sign(tx - r.x);
       }
-      r.vx += (steer * (heli ? 14 : 11) - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
-      const XL = heli ? HELI_LIMIT : BIKE_LIMIT;
+      r.vx += (steer * (heli || plane ? 14 : 11) - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
+      const XL = plane ? PLANE_LIMIT : heli ? HELI_LIMIT : BIKE_LIMIT;
       r.x = Math.max(-XL, Math.min(XL, r.x + r.vx * dt));
       const prevZ = r.z;
-      r.z += r.speed * dt;
+      if (plane) {
+        // La vista avanza sola; el avión se mueve por la pantalla, también adelante y atrás
+        const fw = (keys.forward || tc.forward ? 1 : 0) - (keys.back || tc.back ? 1 : 0);
+        r.voz += (fw * 12 - r.voz) * Math.min(1, dt * 8);
+        r.oz = Math.max(PLANE_OZ[0], Math.min(PLANE_OZ[1], r.oz + r.voz * dt));
+        r.cz += r.speed * dt;
+        r.z = r.cz + r.oz;
+      } else r.z += r.speed * dt;
 
       // Helicóptero: altura de crucero; con ↑ baja a vuelo raso. Doble toque a un lado: alabeo
-      if (heli) {
+      // (el avión usa el mismo doble toque para el tonel)
+      if (heli || plane) {
         // Teclado: lo detecta el listener de teclas (abajo); aquí sólo los botones táctiles
         const L = !!tc.left;
         const R = !!tc.right;
@@ -634,8 +647,12 @@ export function RideStage() {
           // Desplazamiento lateral brusco: arranca muy rápido y frena al final
           const k = r.roll / ROLL_T;
           r.roll -= dt;
-          r.x = Math.max(-HELI_LIMIT, Math.min(HELI_LIMIT, r.x + r.rollDir * ROLL_SPEED * 2 * k * dt));
+          const LIM = plane ? PLANE_LIMIT : HELI_LIMIT;
+          r.x = Math.max(-LIM, Math.min(LIM, r.x + r.rollDir * ROLL_SPEED * 2 * k * dt));
         }
+      }
+      if (plane) r.y += ((rideInfo.phase === "intro" ? 3 : PLANE_Y) - r.y) * Math.min(1, dt * 3);
+      if (heli) {
         let low = up;
         if ((window as unknown as { __rideAuto?: boolean }).__rideAuto) low = r.bridges.some((bz) => bz - r.z < 14 && bz - r.z > -3);
         const targetY = rideInfo.phase === "intro" ? 1.5 : low ? HELI_LOW : HELI_HIGH;
@@ -650,7 +667,7 @@ export function RideStage() {
 
       // Rampas y vuelo
       r.onRamp = false;
-      if (!r.air && !heli) {
+      if (!r.air && !heli && !plane) {
         for (const j of r.jumps) {
           if (Math.abs(r.x - j.x) < RAMP_W / 2 && r.z >= j.z && r.z <= j.z + RAMP_L) {
             r.onRamp = true;
@@ -1243,7 +1260,11 @@ export function RideStage() {
     if (tilt.current) {
       const crashed = rideInfo.phase === "crash";
       const pitch = r.onRamp ? -Math.atan2(RAMP_H, RAMP_L) : r.air ? Math.max(-0.5, Math.min(0.35, -r.vy * 0.04)) : 0;
-      if (heli) {
+      if (plane) {
+        // Se ladea al girar; con el doble toque da un tonel completo hacia ese lado
+        const rollA = r.roll > 0 ? -r.rollDir * (1 - r.roll / ROLL_T) * Math.PI * 2 : 0;
+        tilt.current.rotation.set(crashed ? -r.spin * 0.3 : 0, crashed ? r.spin : 0, crashed ? r.spin * 0.6 : -r.vx * 0.045 + rollA);
+      } else if (heli) {
         // Morro algo bajado al avanzar, inclinación al girar y alabeo fuerte hacia el lado del quiebro
         const rollA = r.roll > 0 ? -r.rollDir * Math.sin((1 - r.roll / ROLL_T) * Math.PI) * 0.75 : 0;
         tilt.current.rotation.set(crashed ? -r.spin * 0.3 : 0.12, crashed ? r.spin : 0, crashed ? r.spin * 0.6 : -r.vx * 0.032 + rollA);
@@ -1252,6 +1273,7 @@ export function RideStage() {
     }
     wheels.current.forEach((w) => w && (w.rotation.x += (r.speed * dt) / (scooter ? 0.21 : 0.46)));
     if (rotors.current.main) rotors.current.main.rotation.y += dt * 28;
+    if (prop.current) prop.current.rotation.z += dt * 45;
     if (rotors.current.tail) rotors.current.tail.rotation.x += dt * 40;
     // Tanques, baterías y misiles
     for (const k of r.tanks) {
@@ -1424,6 +1446,17 @@ export function RideStage() {
 
     // Cámara: la misma vista del juego, siguiendo a la moto
     const f = 1 - Math.pow(0.002, dt);
+    if (plane) {
+      // Vista cenital, mirando recto hacia abajo, con lo de delante arriba de la pantalla
+      camera.up.set(0, 0, 1);
+      const cx = r.x * 0.35;
+      const cz = (rideInfo.phase === "crash" ? r.z - r.oz : r.cz) + 2;
+      camPos.current.lerp(new THREE.Vector3(cx, 30, cz), f);
+      camLook.current.lerp(new THREE.Vector3(cx, 0, cz + 0.01), f);
+      camera.position.copy(camPos.current);
+      camera.lookAt(camLook.current);
+      return;
+    }
     const cf = heli ? 0.7 : 0.55;
     camPos.current.lerp(new THREE.Vector3(r.x * cf, 15, r.z - 10.5), f);
     camLook.current.lerp(new THREE.Vector3(r.x * cf, 0, r.z + 7), f);
@@ -1547,7 +1580,11 @@ export function RideStage() {
           ))}
         </group>
         <group ref={tilt}>
-          {heli ? (
+          {plane ? (
+            <group scale={1.35}>
+              <Fighter ref={prop} />
+            </group>
+          ) : heli ? (
             <group scale={0.77}>
               <Helicopter ref={rotors} />
               <group position={[0.62, 0.6, 0.35]} scale={0.8}>

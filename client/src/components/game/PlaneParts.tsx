@@ -1,0 +1,151 @@
+import { forwardRef } from "react";
+import * as THREE from "three";
+import { ink, tm } from "./RideProps";
+
+// Transición en avión (Sevilla → Bilbao): caza de hélice clásico visto desde arriba, al estilo
+// de los matamarcianos de aviones de los 80. Mira hacia +z; la hélice se expone para girarla.
+
+function P({ geo, color, at, scale = [1, 1, 1], rot, line = 0.04 }: { geo: THREE.BufferGeometry; color: string; at: [number, number, number]; scale?: [number, number, number]; rot?: [number, number, number]; line?: number }) {
+  return (
+    <group position={at} rotation={rot}>
+      <mesh geometry={geo} material={tm(color)} scale={scale} castShadow />
+      {line > 0 && <mesh geometry={geo} material={ink} scale={scale.map((v) => v + line) as [number, number, number]} />}
+    </group>
+  );
+}
+// Pieza con su tamaño ya en la geometría: contorno como copia algo mayor
+function E({ geo, color, mat, at = [0, 0, 0], k = 1.04 }: { geo: THREE.BufferGeometry; color?: string; mat?: THREE.Material; at?: [number, number, number]; k?: number }) {
+  return (
+    <group position={at}>
+      <mesh geometry={geo} material={mat ?? tm(color!)} castShadow />
+      <mesh geometry={geo} material={ink} scale={[k, k, k]} />
+    </group>
+  );
+}
+
+// Alas y planos de cola: piezas finas a dos caras (las mitades izquierdas son espejos y
+// quedarían del revés), con un borde oscuro en vez de la silueta de tinta
+const dbl = new Map<string, THREE.Material>();
+function W({ geo, color, at }: { geo: THREE.BufferGeometry; color: string; at: [number, number, number] }) {
+  let m = dbl.get(color);
+  if (!m) {
+    m = new THREE.MeshToonMaterial({ color, side: THREE.DoubleSide });
+    dbl.set(color, m);
+  }
+  return (
+    <group position={at}>
+      <mesh geometry={geo} material={m} castShadow />
+      <lineSegments geometry={edgesOf(geo)} material={edgeMat} />
+    </group>
+  );
+}
+const edgeMat = new THREE.LineBasicMaterial({ color: "#1a1418" });
+const edgeCache = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
+const edgesOf = (g: THREE.BufferGeometry) => {
+  let e = edgeCache.get(g);
+  if (!e) {
+    e = new THREE.EdgesGeometry(g, 35);
+    edgeCache.set(g, e);
+  }
+  return e;
+};
+
+// Fuselaje: perfil de revolución a lo largo de z (morro en +z)
+const fuselage = (() => {
+  const pts = [
+    [0.0, -2.35], [0.12, -2.3], [0.2, -1.8], [0.3, -0.9], [0.4, 0.0], [0.44, 0.7], [0.44, 1.2], [0.4, 1.6], [0.36, 1.85], [0.0, 1.9],
+  ].map(([r, z]) => new THREE.Vector2(r, z));
+  const g = new THREE.LatheGeometry(pts, 18);
+  g.rotateX(Math.PI / 2); // eje y del torno -> eje z
+  g.scale(1, 0.92, 1);
+  return g;
+})();
+// Planta de un ala (x hacia la punta, z hacia delante) con la punta redondeada
+function wingGeo(span: number, root: number, tip: number, thick: number, sweep = 0) {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, root * 0.4);
+  sh.lineTo(span - tip * 0.5, tip * 0.45 - sweep);
+  sh.quadraticCurveTo(span + tip * 0.15, 0 - sweep, span - tip * 0.5, -tip * 0.55 - sweep);
+  sh.lineTo(0, -root * 0.6);
+  sh.lineTo(0, root * 0.4);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.4, bevelSize: thick * 0.4, bevelSegments: 2, curveSegments: 8 });
+  g.translate(0, 0, -thick / 2);
+  g.rotateX(Math.PI / 2); // la planta queda en el plano xz, el grosor en y
+  return g;
+}
+const wingR = wingGeo(2.9, 1.5, 0.85, 0.1);
+const wingL = wingR.clone().scale(-1, 1, 1);
+const tailR = wingGeo(1.05, 0.7, 0.42, 0.06);
+const tailL = tailR.clone().scale(-1, 1, 1);
+const fin = (() => {
+  const sh = new THREE.Shape();
+  sh.moveTo(0, 0);
+  sh.lineTo(0.75, 0);
+  sh.quadraticCurveTo(0.1, 0.95, -0.15, 0.9);
+  sh.lineTo(0, 0);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.07, bevelEnabled: false, curveSegments: 6 });
+  g.translate(0, 0, -0.035);
+  g.rotateY(-Math.PI / 2); // la aleta en el plano yz, mirando hacia atrás
+  return g;
+})();
+const G = {
+  ball: new THREE.SphereGeometry(1, 16, 12),
+  cylZ: new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2),
+  cone: new THREE.ConeGeometry(1, 1, 14).rotateX(Math.PI / 2),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  blade: new THREE.BoxGeometry(0.14, 1, 0.04).translate(0, 0.5, 0),
+};
+const canopy = new THREE.MeshToonMaterial({ color: "#8fd0f0", transparent: true, opacity: 0.7 });
+const propDisc = new THREE.MeshBasicMaterial({ color: "#cfcfcf", transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
+
+export const Fighter = forwardRef<THREE.Group, { color?: string }>(function Fighter({ color = "#6f8248" }, propRef) {
+  const dark = "#4a5a30";
+  const metal = "#3a3d40";
+  return (
+    <group>
+      {/* Fuselaje, alas, estabilizadores y deriva */}
+      <E geo={fuselage} color={color} k={1.05} />
+      <W geo={wingR} color={color} at={[0.3, -0.12, 0.25]} />
+      <W geo={wingL} color={color} at={[-0.3, -0.12, 0.25]} />
+      <W geo={tailR} color={color} at={[0.12, 0.05, -1.95]} />
+      <W geo={tailL} color={color} at={[-0.12, 0.05, -1.95]} />
+      <W geo={fin} color={color} at={[0, 0.2, -1.55]} />
+      {/* Paneles más oscuros, alerones y franjas amarillas en las puntas */}
+      <P geo={G.box} color={dark} at={[0, 0.41, 0.7]} scale={[0.32, 0.02, 1.1]} line={0} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <P geo={G.box} color={dark} at={[s * 2.0, 0.0, -0.38]} scale={[1.2, 0.03, 0.22]} line={0} />
+          <P geo={G.box} color="#e8c23a" at={[s * 2.95, 0.0, 0.18]} rot={[0, s * 0.25, 0]} scale={[0.3, 0.035, 0.75]} line={0} />
+          {/* Ametralladoras en el borde de ataque */}
+          {[1.1, 1.4].map((x) => (
+            <P key={x} geo={G.cylZ} color={metal} at={[s * x, -0.05, 0.95]} scale={[0.035, 0.035, 0.45]} line={0.02} />
+          ))}
+          {/* Tubos de escape a los lados del morro */}
+          {[0.9, 1.1, 1.3].map((z) => (
+            <P key={z} geo={G.box} color="#2a2a2a" at={[s * 0.38, 0.12, z]} scale={[0.08, 0.07, 0.12]} line={0} />
+          ))}
+          {/* Tren replegado: tapas */}
+          <P geo={G.box} color={dark} at={[s * 0.85, -0.2, 0.35]} scale={[0.45, 0.02, 0.5]} line={0} />
+        </group>
+      ))}
+      {/* Cabina de burbuja con el piloto */}
+      <mesh geometry={G.ball} material={canopy} position={[0, 0.42, -0.1]} scale={[0.27, 0.3, 0.62]} />
+      <P geo={G.ball} color="#6a5232" at={[0, 0.45, -0.05]} scale={[0.15, 0.16, 0.16]} line={0.03} />
+      <P geo={G.box} color={dark} at={[0, 0.66, -0.1]} scale={[0.04, 0.04, 1.1]} line={0} />
+      {/* Número blanco en el fuselaje (sin banderas) */}
+      {[-1, 1].map((s) => (
+        <P key={s} geo={G.box} color="#e8e4d2" at={[s * 0.33, 0.1, -1.0]} scale={[0.02, 0.18, 0.5]} line={0} />
+      ))}
+      {/* Morro: buje y hélice de tres palas */}
+      <P geo={G.cone} color="#c4362f" at={[0, 0, 2.05]} scale={[0.22, 0.22, 0.42]} line={0.03} />
+      <group ref={propRef} position={[0, 0, 2.0]}>
+        {[0, 1, 2].map((k) => (
+          <P key={k} geo={G.blade} color="#2a2a2a" at={[0, 0, 0]} rot={[0, 0, (k / 3) * Math.PI * 2]} scale={[1, 0.95, 1]} line={0.02} />
+        ))}
+        <mesh rotation={[0, 0, 0]} material={propDisc}>
+          <circleGeometry args={[1.0, 28]} />
+        </mesh>
+      </group>
+    </group>
+  );
+});

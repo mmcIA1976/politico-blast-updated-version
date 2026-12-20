@@ -13,6 +13,7 @@ import { PhotoHead } from "./PhotoHead";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
 import { Helicopter, type HeliRefs } from "./HeliParts";
+import { Fighter } from "./PlaneParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { Soldier } from "./Soldier";
 import { BarricadeRun, Punk, Ramp, type PunkRefs } from "./RideProps";
@@ -98,6 +99,7 @@ export function Blockade() {
   const tilt = useRef<THREE.Group>(null);
   const wheels = useRef<THREE.Group[]>([]);
   const heliRotors = useRef<HeliRefs>({ main: null, tail: null });
+  const planeProp = useRef<THREE.Group>(null);
   const run = useRef({ on: false, t: 0, z: 0, y: 0, vy: 0, speed: 0, air: false, landed: -1 });
   // La moto y la barricada no se ven hasta acercarse al final de la ciudad
   const [near, setNear] = useState(false);
@@ -114,6 +116,7 @@ export function Blockade() {
     const t = s.clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
     const r = run.current;
+    if (planeProp.current) planeProp.current.rotation.z += dt * (r.on ? 45 : 4);
     if (heliRotors.current.main) heliRotors.current.main.rotation.y += dt * (r.on ? 28 : 3);
     if (heliRotors.current.tail) heliRotors.current.tail.rotation.x += dt * (r.on ? 40 : 4);
     if (arrow.current) {
@@ -147,7 +150,7 @@ export function Blockade() {
     const prevZ = r.z;
     r.z += r.speed * dt;
     let pitch = 0;
-    const heliLaunch = RIDES[level]?.vehicle === "heli";
+    const heliLaunch = RIDES[level]?.vehicle === "heli" || RIDES[level]?.vehicle === "avion";
     if (heliLaunch) {
       // El helicóptero despega en vertical, sobrevuela la barricada y sale lanzado
       if (r.t < 0.7) r.z = prevZ + (r.z - prevZ) * 0.15;
@@ -212,7 +215,9 @@ export function Blockade() {
       </group>
       <group ref={bikeG} position={[bike.x, 0, bike.z]}>
         <group ref={tilt}>
-          {RIDES[level]?.vehicle === "heli" ? (
+          {RIDES[level]?.vehicle === "avion" ? (
+            <Fighter ref={planeProp} />
+          ) : RIDES[level]?.vehicle === "heli" ? (
             <group scale={0.77}>
               <Helicopter ref={heliRotors} />
               {launching && (

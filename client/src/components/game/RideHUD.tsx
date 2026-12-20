@@ -31,8 +31,9 @@ export function RideHUD() {
   const scooter = RIDES[ride.from]?.vehicle === "patin";
   const car = RIDES[ride.from]?.vehicle === "coche";
   const heli = RIDES[ride.from]?.vehicle === "heli";
+  const avion = RIDES[ride.from]?.vehicle === "avion";
   const touch = typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
-  const showIntro = rideInfo.phase !== "crash" && since < ((scooter || car || heli) && rideInfo.attempt === 1 ? (heli ? 6500 : 5200) : 2600);
+  const showIntro = rideInfo.phase !== "crash" && since < ((scooter || car || heli || avion) && rideInfo.attempt === 1 ? (heli || avion ? 6500 : 5200) : 2600);
 
   return (
     <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 900 }}>
@@ -44,14 +45,25 @@ export function RideHUD() {
         </div>
         <div style={{ position: "relative", height: 12, marginTop: 6, background: "#fff6d6", border: "3px solid #140d12", borderRadius: 8 }}>
           <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${p * 100}%`, background: "#e8392f", borderRadius: 5 }} />
-          <div style={{ position: "absolute", top: -14, left: `calc(${p * 100}% - 14px)`, fontSize: 24, transform: "scaleX(-1)" }}>{scooter ? "🛴" : car ? "🚗" : heli ? "🚁" : "🏍️"}</div>
+          <div style={{ position: "absolute", top: -14, left: `calc(${p * 100}% - 14px)`, fontSize: 24, transform: "scaleX(-1)" }}>{scooter ? "🛴" : car ? "🚗" : heli ? "🚁" : avion ? "✈️" : "🏍️"}</div>
         </div>
       </div>
 
       {showIntro && (
         <div style={{ position: "absolute", top: "34%", left: "50%", transform: "translate(-50%, -50%) rotate(-3deg)", ...card, padding: "14px 28px", animation: "ridePop 0.35s ease-out" }}>
-          <div style={{ fontSize: 40, lineHeight: 1 }}>{scooter ? "¡HUYE EN PATINETE!" : car ? "¡HUYE EN COCHE!" : heli ? "¡HUYE EN HELICÓPTERO!" : "¡HUYE EN MOTO!"}</div>
-          {heli ? (
+          <div style={{ fontSize: 40, lineHeight: 1 }}>{scooter ? "¡HUYE EN PATINETE!" : car ? "¡HUYE EN COCHE!" : heli ? "¡HUYE EN HELICÓPTERO!" : avion ? "¡HUYE EN AVIÓN!" : "¡HUYE EN MOTO!"}</div>
+          {avion ? (
+            <>
+              <div style={{ fontSize: 13, letterSpacing: 2, color: "#c4362f", marginTop: 10 }}>¡A LOS MANDOS!</div>
+              <div style={{ fontSize: 15, marginTop: 4, fontWeight: 800 }}>
+                Muévete por toda la pantalla con <b>{touch ? "las flechas" : "↑ ↓ ← → (o W A S D)"}</b>, también en diagonal
+                <br />
+                Doble toque <b>{touch ? "◀ ◀ o ▶ ▶" : "← ← o → →"}</b>: tonel completo para esquivar
+                <br />
+                {touch ? "DISPARO" : "ESPACIO"} dispara
+              </div>
+            </>
+          ) : heli ? (
             <>
               <div style={{ fontSize: 13, letterSpacing: 2, color: "#c4362f", marginTop: 10 }}>¡MOVIMIENTOS NUEVOS!</div>
               <div style={{ fontSize: 15, marginTop: 4, fontWeight: 800 }}>

@@ -2,7 +2,7 @@ import { cityTheme } from "./cityThemes";
 
 // Minifases en vehículo entre ciudades. Al final de cada nivel de calle (1 a 6) un
 // bloqueo corta la calle y hay que subir al vehículo para escapar a la siguiente ciudad.
-export type Vehicle = "moto" | "patin" | "coche" | "heli";
+export type Vehicle = "moto" | "patin" | "coche" | "heli" | "avion";
 
 export const LEVEL_LENGTH = 59;
 export const RIDE_SECONDS = 30;
@@ -21,7 +21,7 @@ export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: bo
   2: { vehicle: "patin", seed: 23, spikes: true },
   3: { vehicle: "coche", seed: 37, chase: true, lengthMul: 1.3 },
   4: { vehicle: "heli", seed: 41, lengthMul: 1.3 },
-  5: { vehicle: "moto", seed: 59 },
+  5: { vehicle: "avion", seed: 59, lengthMul: 1.56 }, // un 20 % más larga que la del helicóptero
   6: { vehicle: "moto", seed: 67 },
 };
 
@@ -63,6 +63,10 @@ export type RideEvent =
 // Helicóptero: puede moverse por todo el ancho; antes de cada puente unas montañas
 // estrechan el paso hasta la carretera para obligar a pasar por debajo
 export const HELI_LIMIT = 18;
+// Avión: vista cenital; se mueve por toda la pantalla
+export const PLANE_LIMIT = 17;
+export const PLANE_Y = 6;
+export const PLANE_OZ: [number, number] = [-8, 9]; // cuánto puede ir por detrás/delante del centro de la vista
 export const HELI_NARROW = 7.6;
 const FUNNEL_IN = 30; // empieza a estrecharse
 const NARROW_IN = 17; // ya sólo queda la carretera
