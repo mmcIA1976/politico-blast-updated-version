@@ -763,6 +763,27 @@ export function GameManager() {
       );
     }
     
+    // Madrid: caseta de armadura extra casi al final, en medio del paseo, a la vista antes
+    // de que aparezca el patinete de la transición
+    if (level === 2 && !boothSpawnedLevels.current[102]) {
+      boothSpawnedLevels.current[102] = true;
+      const bz = getLevelRangeStart(level) + levelLengthOf(level) - 26;
+      bulletCounter++;
+      enemiesToSpawn.push(
+        spawnEnemyFromSeed({
+          id: `booth-${level}-fin-${bulletCounter}`,
+          position: { x: 0, y: 0.5, z: bz },
+          health: 4,
+          maxHealth: 4,
+          type: "booth",
+          shootTimer: 5,
+          movePattern: "straight",
+          spawnTime: currentTime,
+          initialX: 0,
+        })
+      );
+    }
+
     // Límite de 4 enemigos en pantalla - spawn más frecuente para mejor distribución
     const spawnInterval = level === 1 ? 1.6 : 2.0; // Nivel 1 ligeramente más rápido
     const levelLength = levelLengthOf(level);
