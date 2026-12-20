@@ -189,7 +189,19 @@ export function PunkBikerLayer() {
           b.dieT = 0;
           st.addScore(300);
         }
-        if ((b.dir < 0 && b.z < pz - 18) || (b.dir > 0 && b.z > pz + 48)) b.on = false;
+        // Si sale de la pantalla sin haber sido destruida, da la vuelta y vuelve a pasar
+        // (tirando otro cóctel) mientras sigamos en Bilbao
+        const gone = (b.dir < 0 && b.z < pz - 18) || (b.dir > 0 && b.z > pz + 48);
+        if (gone) {
+          if (pz > start + 220) b.on = false;
+          else {
+            b.dir = b.dir < 0 ? 1 : -1;
+            b.z = b.dir < 0 ? pz + 40 : pz - 16;
+            b.thrown = false;
+            b.aim = 0;
+            b.x0 = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3);
+          }
+        }
       }
       if (g) {
         g.visible = true;
