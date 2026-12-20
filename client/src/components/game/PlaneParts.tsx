@@ -190,3 +190,32 @@ export function Bomber({ color = "#59616b" }: { color?: string }) {
     </group>
   );
 }
+
+// Caja de misiles lanzada en paracaídas: se recoge volando por encima
+const chute = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
+const kitGlow = new THREE.MeshBasicMaterial({ color: "#ffe14a", transparent: true, opacity: 0.35, toneMapped: false, depthWrite: false });
+export function MissileKit() {
+  return (
+    <group>
+      {/* Halo amarillo para verla bien desde arriba */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.6, 0]} material={kitGlow}>
+        <ringGeometry args={[1.5, 2.1, 32]} />
+      </mesh>
+      {/* Caja verde con franja amarilla y tres misiles encima */}
+      <P geo={G.box} color="#56693a" at={[0, 0, 0]} scale={[1.6, 0.8, 1.1]} />
+      <P geo={G.box} color="#e8c23a" at={[0, 0.41, 0]} scale={[1.62, 0.02, 0.25]} line={0} />
+      {[-0.45, 0, 0.45].map((x) => (
+        <group key={x} position={[x, 0.55, 0]}>
+          <P geo={G.cylZ} color="#e8e4d2" at={[0, 0, 0]} scale={[0.12, 0.12, 0.9]} line={0.02} />
+          <P geo={G.cone} color="#c4362f" at={[0, 0, 0.55]} scale={[0.12, 0.12, 0.22]} line={0.02} />
+        </group>
+      ))}
+      {/* Paracaídas rojo y blanco con sus cuerdas */}
+      <P geo={chute} color="#e8392f" at={[0, 2.1, 0]} scale={[1.5, 0.8, 1.5]} line={0.03} />
+      <P geo={chute} color="#f4efe2" at={[0, 2.12, 0]} scale={[0.75, 0.82, 0.75]} line={0} />
+      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => (
+        <P key={`${a}${b}`} geo={G.box} color="#2a2a2a" at={[a * 0.95, 1.25, b * 0.75]} rot={[b * 0.45, 0, -a * 0.55]} scale={[0.03, 1.8, 0.03]} line={0} />
+      ))}
+    </group>
+  );
+}

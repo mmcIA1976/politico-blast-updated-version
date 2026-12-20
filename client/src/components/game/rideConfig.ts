@@ -59,7 +59,8 @@ export type RideEvent =
   | { kind: "sam"; z: number; x: number } // batería lanzamisiles (en cualquier punto del ancho)
   | { kind: "bridge"; z: number } // puente por encima: hay que pasar por debajo en vuelo raso
   | { kind: "pwave"; z: number; pattern: "dive" | "behind" | "arc" | "loop" | "stalker" | "scissor" | "bomber"; x: number } // avión enemigo con su maniobra
-  | { kind: "eheli"; z: number; x: number }; // helicóptero enemigo
+  | { kind: "eheli"; z: number; x: number } // helicóptero enemigo
+  | { kind: "mkit"; z: number; x: number }; // caja de tres misiles (avión)
 
 // Recorrido del helicóptero: sin barricadas ni ríos; tanques, baterías y puentes
 // Helicóptero: puede moverse por todo el ancho; antes de cada puente unas montañas
@@ -246,5 +247,10 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
     }
     z += pick(20, 27);
   }
-  return out.sort((p, q) => p.z - q.z);
+  // Un 30% menos de aviones (los dos bombarderos se quedan): se quitan 3 de cada 10, repartidos
+  let idx = 0;
+  const kept = out.filter((e) => !(e.kind === "pwave" && e.pattern !== "bomber" && [1, 4, 7].includes(idx++ % 10)));
+  // Exactamente tres cajas de misiles repartidas por el recorrido
+  for (const f of [0.22, 0.5, 0.78]) kept.push({ kind: "mkit", z: length * f, x: pick(-10, 10) });
+  return kept.sort((p, q) => p.z - q.z);
 }

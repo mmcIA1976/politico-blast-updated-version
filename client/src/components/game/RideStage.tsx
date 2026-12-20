@@ -15,7 +15,7 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
-import { Bomber, Fighter } from "./PlaneParts";
+import { Bomber, Fighter, MissileKit } from "./PlaneParts";
 import { BRIDGE_UNDER, Mountains, TankShell, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
@@ -30,6 +30,8 @@ import { sfxEnemyShot } from "@/lib/retroSfx";
 import { EnemyOrb, type OrbHandle } from "./Bullets";
 
 // Estado compartido con el marcador de la minifase (lo lee RideHUD)
+export const rideAmmo = { missiles: 0 }; // misiles del avión (para el marcador)
+const missileReq = { n: 0 }; // tecla Z pulsada
 export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0 };
 
 const RAMP_H = 1.1;
@@ -376,6 +378,9 @@ type PlaneEv = Extract<RideEvent, { kind: "pwave" | "eheli" }> & { done: boolean
 type EKind = "dive" | "behind" | "arc" | "loop" | "stalker" | "scissor" | "bomber";
 type EPlane = { on: boolean; kind: EKind; x: number; z: number; sx: number; sy: number; hd: number; spd: number; t: number; ph: number; hp: number; hitT: number; side: number; acc: number; next: number; shots: number; bank: number; aux: number; big: boolean };
 type EHeli = { on: boolean; x: number; z: number; hz: number; t: number; hp: number; next: number; burst: number; hitT: number; leave: boolean };
+type PMissile = { on: boolean; x: number; z: number; vx: number; vz: number; age: number };
+type MKit = { x: number; z: number; taken: boolean };
+const PM_MAX = 6;
 type EShot = { on: boolean; x: number; z: number; vx: number; vz: number; life: number };
 const EP_MAX = 12;
 const EB_MAX = 2;
@@ -395,6 +400,9 @@ const wrapA = (a: number) => {
 
 function makeRun(course: RideEvent[], police = false) {
   const planeEvents: PlaneEv[] = [];
+  const kits: MKit[] = [];
+  rideAmmo.missiles = 0; // cada intento empieza sin misiles
+  missileReq.n = 0;
   const tanks: Tank[] = [];
   const sams: Sam[] = [];
   const bridges: number[] = [];
@@ -414,6 +422,7 @@ function makeRun(course: RideEvent[], police = false) {
     else if (e.kind === "sam") sams.push({ x: e.x, z: e.z, side: e.x < 0 ? -1 : 1, hp: SAM_HP, alive: true, aim: 0, next: -1, fired: 0, dieT: 0, hitT: 0, rack: { current: null }, root: { current: null }, wreck: { current: null } });
     else if (e.kind === "bridge") bridges.push(e.z);
     else if (e.kind === "pwave" || e.kind === "eheli") planeEvents.push({ ...e, done: false });
+    else if (e.kind === "mkit") kits.push({ x: e.x, z: e.z, taken: false });
     else if (e.kind === "barricade") {
       const gaps = [...e.gaps].sort((a, b) => a.x - b.x);
       const segs: [number, number][] = [];
@@ -441,7 +450,9 @@ function makeRun(course: RideEvent[], police = false) {
     x: 0, y: 0, z: 0, vy: 0, vx: 0, air: false, onRamp: false, speed: 0, t: 0, crashT: 0, spin: 0, squash: 0, burning: false, spawnLog: [] as number[], cz: 0, oz: -3, voz: 0,
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
-    tanks, sams, bridges, planeEvents,
+    tanks, sams, bridges, planeEvents, kits,
+    pm: Array.from({ length: PM_MAX }, (): PMissile => ({ on: false, x: 0, z: 0, vx: 0, vz: 0, age: 0 })),
+    grPrev: false,
     ep: Array.from({ length: EP_MAX }, (): EPlane => newEPlane(false)),
     eb: Array.from({ length: EB_MAX }, (): EPlane => newEPlane(true)),
     eh: Array.from({ length: EH_MAX }, (): EHeli => ({ on: false, x: 0, z: 0, hz: 10, t: 0, hp: EH_HP, next: 0, burst: 0, hitT: 0, leave: false })),
@@ -483,7 +494,7 @@ export function RideStage() {
   const startScore = useRef(useArcadeGame.getState().score);
   const { camera } = useThree();
   const [, getKeys] = useKeyboardControls<Controls>();
-  const { playHit, playGrenadeExplosion, playPlayerDamage, playDodge } = useAudio();
+  const { playHit, playGrenadeExplosion, playPlayerDamage, playDodge, playPowerUpPickup } = useAudio();
   const finished = useRef(false);
 
   const bike = useRef<THREE.Group>(null);
@@ -507,6 +518,7 @@ export function RideStage() {
     const onKey = (e: KeyboardEvent) => {
 
       if (e.repeat) return;
+      if (plane && e.code === "KeyZ") missileReq.n++;
       const now = performance.now();
       if (e.code === "ArrowLeft" || e.code === "KeyA") {
         if (now - last.l < DOUBLE_TAP * 1000) {
@@ -524,6 +536,8 @@ export function RideStage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [heli, plane]);
   const missileRefs = useRef<(THREE.Group | null)[]>([]);
+  const pmRefs = useRef<(THREE.Group | null)[]>([]);
+  const kitRefs = useRef<(THREE.Group | null)[]>([]);
   const shotRefs = useRef<(THREE.Group | null)[]>([]);
   const copShotRefs = useRef<(OrbHandle | null)[]>([]);
   const shellRefs = useRef<(THREE.Group | null)[]>([]);
@@ -565,6 +579,7 @@ export function RideStage() {
   // Solo para pruebas: saltar a un punto del recorrido
   (window as unknown as { __rideSkip?: (z: number, clear?: boolean) => void }).__rideSkip = (z: number, clear = false) => {
     run.z = z;
+    run.cz = z - run.oz;
     if (clear) {
       // Solo pruebas: deja únicamente las cadenas de pinchos
       run.barrels.forEach((b) => (b.alive = false));
@@ -583,7 +598,7 @@ export function RideStage() {
       blast(c.x, 0.9, c.z, 1.6);
     }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, ep: run.ep.filter((e) => e.on).length, epl: [...run.ep, ...run.eb].filter((e) => e.on).map((e) => [e.kind, Math.round(e.sx), Math.round(e.sy), e.ph]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, ep: run.ep.filter((e) => e.on).length, ammo: rideAmmo.missiles, pm: run.pm.filter((m) => m.on).length, epl: [...run.ep, ...run.eb].filter((e) => e.on).map((e) => [e.kind, Math.round(e.sx), Math.round(e.sy), e.ph]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const finish = () => {
     if (finished.current) return;
@@ -802,7 +817,10 @@ export function RideStage() {
         r.eh.forEach((h) => h.on && consider(h.x, h.z));
         r.barrels.forEach((b) => b.alive && consider(b.x, b.z));
         const s = r.shots.find((q) => !q.on);
-        if (s) Object.assign(s, { on: true, x: r.x + 0.25, y: r.y + 1.15, z: r.z + 1.3, dx, dz, life: 1.1 });
+        if (plane) {
+          // En avión el disparo va recto hacia delante, como en los juegos de aviones
+          if (s) Object.assign(s, { on: true, x: r.x, y: r.y + 0.2, z: r.z + 1.4, dx: 0, dz: 1, life: 1.1 });
+        } else if (s) Object.assign(s, { on: true, x: r.x + 0.25, y: r.y + 1.15, z: r.z + 1.3, dx, dz, life: 1.1 });
         rideFx.shot++;
         sfxPlayerShot("rapid");
       }
@@ -899,6 +917,93 @@ export function RideStage() {
         }
       }
 
+      // ---- Avión: cajas de misiles y misiles propios (Z o el botón de granadas) ----
+      if (plane) {
+        for (const k of r.kits)
+          if (!k.taken && rideInfo.phase === "go" && Math.abs(k.x - r.x) < 2.4 && Math.abs(k.z - r.z) < 2.4) {
+            k.taken = true;
+            rideAmmo.missiles += 3;
+            playPowerUpPickup();
+            vfx("hitEnemy", k.x, PLANE_Y, k.z);
+          }
+        const gr = !!tc.throwingGrenade || !!keys.grenade;
+        if (gr && !r.grPrev) missileReq.n++;
+        r.grPrev = gr;
+        if (missileReq.n > 0) {
+          missileReq.n = 0;
+          const m = r.pm.find((q) => !q.on);
+          if (m && rideAmmo.missiles > 0 && rideInfo.phase === "go") {
+            rideAmmo.missiles--;
+            Object.assign(m, { on: true, x: r.x, z: r.z + 1.6, vx: 0, vz: r.speed + 14, age: 0 });
+            sfxPlayerShot("power");
+          }
+        }
+        for (const m of r.pm) {
+          if (!m.on) continue;
+          m.age += dt;
+          // Busca el enemigo más cercano por delante y gira hacia él
+          let tx = 0, tz = 0, best = 1e9;
+          const look = (x: number, z: number) => {
+            const dz = z - m.z;
+            if (dz < -2 || dz > 45) return;
+            const d = Math.hypot(x - m.x, dz);
+            if (d < best) {
+              best = d;
+              tx = x;
+              tz = z;
+            }
+          };
+          r.ep.forEach((e) => e.on && look(e.x, e.z));
+          r.eb.forEach((e) => e.on && look(e.x, e.z));
+          r.eh.forEach((h) => h.on && look(h.x, h.z));
+          r.sams.forEach((k) => k.alive && look(k.x, k.z));
+          const sp = 30; // respecto a la vista
+          let rvx = m.vx, rvz = m.vz - r.speed;
+          const cur = Math.atan2(rvx, rvz);
+          let want = cur;
+          if (best < 1e9 && m.age > 0.12) want = Math.atan2(tx - m.x, tz - m.z);
+          const d = wrapA(want - cur);
+          const a = cur + Math.max(-5 * dt, Math.min(5 * dt, d));
+          const v = Math.min(sp, Math.hypot(rvx, rvz) + 40 * dt);
+          rvx = Math.sin(a) * v;
+          rvz = Math.cos(a) * v;
+          m.vx = rvx;
+          m.vz = rvz + r.speed;
+          m.x += m.vx * dt;
+          m.z += m.vz * dt;
+          if (m.age > 2.6 || Math.abs(m.z - r.cz) > 40) m.on = false;
+          const boom = () => {
+            m.on = false;
+            blast(m.x, PLANE_Y - 0.5, m.z, 1.5);
+          };
+          for (const e of [...r.ep, ...r.eb])
+            if (m.on && e.on && Math.abs(m.x - e.x) < (e.big ? 3.4 : 1.8) && Math.abs(m.z - e.z) < (e.big ? 2.6 : 1.8)) {
+              boom();
+              e.hp -= e.big ? 8 : 99;
+              e.hitT = 0.12;
+              if (e.hp <= 0) {
+                e.on = false;
+                st.addScore(e.big ? 1000 : 150);
+                blast(e.x, PLANE_Y - 1, e.z, e.big ? 2 : 1.1);
+              }
+            }
+          for (const h of r.eh)
+            if (m.on && h.on && Math.abs(m.x - h.x) < 2.4 && Math.abs(m.z - h.z) < 2.6) {
+              boom();
+              h.on = false;
+              st.addScore(500);
+              blast(h.x, PLANE_Y - 1, h.z, 1.6);
+            }
+          for (const k of r.sams)
+            if (m.on && k.alive && Math.abs(m.x - k.x) < 2.2 && Math.abs(m.z - k.z) < 2.8) {
+              boom();
+              k.alive = false;
+              k.dieT = 0;
+              st.addScore(300);
+              blast(k.x, 1.0, k.z, 1.6);
+            }
+        }
+      }
       // ---- Avión: enemigos que entran por arriba de la pantalla ----
       if (plane) {
         const top = r.cz + 23; // un poco por encima del borde superior de la vista
@@ -1665,6 +1770,24 @@ export function RideStage() {
       if (b.wreck.current) b.wreck.current.visible = !b.alive;
       if (b.rack.current && b.alive) b.rack.current.rotation.y = Math.atan2(-(r.x - b.x), -(r.z - b.z)) + Math.PI;
     }
+    r.pm.forEach((m, i) => {
+      const g = pmRefs.current[i];
+      if (!g) return;
+      g.visible = m.on;
+      if (m.on) {
+        g.position.set(m.x, PLANE_Y - 0.3, m.z);
+        g.rotation.set(0, Math.atan2(m.vx, m.vz - r.speed), 0);
+      }
+    });
+    r.kits.forEach((k, i) => {
+      const g = kitRefs.current[i];
+      if (!g) return;
+      g.visible = !k.taken;
+      if (!k.taken) {
+        g.position.set(k.x + Math.sin(t * 1.3 + i) * 0.4, PLANE_Y - 1 + Math.sin(t * 2 + i) * 0.15, k.z);
+        g.rotation.y = Math.sin(t * 0.9 + i) * 0.4;
+      }
+    });
     r.missiles.forEach((m, i) => {
       const g = missileRefs.current[i];
       if (!g) return;
@@ -1908,6 +2031,21 @@ export function RideStage() {
           run.ep.map((_, i) => (
             <group key={`ep${i}`} ref={(el) => (epRefs.current[i] = el)} visible={false} scale={0.61}>
               <Fighter color="#5b6672" />
+            </group>
+          ))}
+        {plane &&
+          run.pm.map((_, i) => (
+            <group key={`pm${i}`} ref={(el) => (pmRefs.current[i] = el)} visible={false} scale={1.3}>
+              <MissileMesh />
+              <mesh position={[0, 0, -0.9]} rotation={[-Math.PI / 2, 0, 0]} material={tracerTail}>
+                <coneGeometry args={[0.16, 1.1, 8]} />
+              </mesh>
+            </group>
+          ))}
+        {plane &&
+          run.kits.map((_, i) => (
+            <group key={`kit${i}`} ref={(el) => (kitRefs.current[i] = el)}>
+              <MissileKit />
             </group>
           ))}
         {plane &&

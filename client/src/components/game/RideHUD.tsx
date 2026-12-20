@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
-import { rideInfo } from "./RideStage";
+import { rideAmmo, rideInfo } from "./RideStage";
 import { RIDES, rideNames } from "./rideConfig";
 
 // Marcador de la minifase en moto: recorrido de ciudad a ciudad, cartel de salida
@@ -49,6 +49,12 @@ export function RideHUD() {
         </div>
       </div>
 
+      {avion && (
+        <div style={{ position: "absolute", bottom: 18, right: 18, ...card, padding: "6px 14px", fontSize: 22, display: "flex", alignItems: "center", gap: 8, opacity: rideAmmo.missiles > 0 ? 1 : 0.55 }}>
+          <span style={{ fontSize: 26 }}>🚀</span>× {rideAmmo.missiles}
+          <span style={{ fontSize: 12, letterSpacing: 1, marginLeft: 4 }}>{touch ? "GRANADA" : "Z"}</span>
+        </div>
+      )}
       {showIntro && (
         <div style={{ position: "absolute", top: "34%", left: "50%", transform: "translate(-50%, -50%) rotate(-3deg)", ...card, padding: "14px 28px", animation: "ridePop 0.35s ease-out" }}>
           <div style={{ fontSize: 40, lineHeight: 1 }}>{scooter ? "¡HUYE EN PATINETE!" : car ? "¡HUYE EN COCHE!" : heli ? "¡HUYE EN HELICÓPTERO!" : avion ? "¡HUYE EN AVIÓN!" : "¡HUYE EN MOTO!"}</div>
@@ -60,7 +66,7 @@ export function RideHUD() {
                 <br />
                 Doble toque <b>{touch ? "◀ ◀ o ▶ ▶" : "← ← o → →"}</b>: tonel completo para esquivar
                 <br />
-                {touch ? "DISPARO" : "ESPACIO"} dispara
+                {touch ? "DISPARO" : "ESPACIO"} dispara · recoge las cajas de misiles y lánzalos con <b>{touch ? "GRANADA" : "Z"}</b>
               </div>
             </>
           ) : heli ? (
