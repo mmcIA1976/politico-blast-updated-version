@@ -268,8 +268,8 @@ export function Player() {
     const playerScale = (level === 7 || level === 14) ? 1.4 : 1;
     meshRef.current.scale.set(playerScale, playerScale, playerScale);
     
-    const baseSpeed = 8.6; // algo más ágil (antes 7)
-    const speedMultiplier = hasActivePowerUp("speedBoost") ? 1.4 : 1;
+    const baseSpeed = 10.8; // más ágil (antes 8,6; al principio 7)
+    const speedMultiplier = hasActivePowerUp("speedBoost") ? 1.3 : 1; // con la poción 14 (antes 12)
     const speed = baseSpeed * speedMultiplier;
     
     let dx = 0;
