@@ -643,8 +643,8 @@ export function RideStage() {
       }
       r.jumpHeld = up;
       const brake = (keys.back || tc.back) && !plane ? -5 : 0;
-      const target = (plane ? RIDE_SPEED * 0.648 : RIDE_SPEED) + boost + brake; // el avión avanza más despacio
-      r.speed += (Math.min(target, (plane ? RIDE_SPEED * 0.648 : RIDE_SPEED) * Math.min(1, 0.25 + r.t * 0.8)) - r.speed) * Math.min(1, dt * 3);
+      const target = (plane ? RIDE_SPEED * 0.55 : RIDE_SPEED) + boost + brake; // el avión avanza más despacio
+      r.speed += (Math.min(target, (plane ? RIDE_SPEED * 0.55 : RIDE_SPEED) * Math.min(1, 0.25 + r.t * 0.8)) - r.speed) * Math.min(1, dt * 3);
       let steer = (keys.left || tc.left ? 1 : 0) - (keys.right || tc.right ? 1 : 0);
       if ((window as unknown as { __rideAuto?: boolean }).__rideAuto) {
         // Piloto automático para las pruebas: va hacia la rampa o el hueco siguiente
