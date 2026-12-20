@@ -343,7 +343,7 @@ const CHASE_AIM = 0.45;
 const CAR_HALF_W = 0.95; // medio ancho del coche del jugador (choques)
 
 // ---- Helicóptero: tanques, baterías lanzamisiles, misiles y puentes ----
-type Tank = { burst?: number; x: number; z: number; hp: number; alive: boolean; aim: number; next: number; dieT: number; hitT: number; turret: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
+type Tank = { burst?: number; tph?: number; tur?: number; tt?: number; x: number; z: number; hp: number; alive: boolean; aim: number; next: number; dieT: number; hitT: number; turret: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
 type Sam = { x: number; z: number; side: -1 | 1; hp: number; alive: boolean; aim: number; next: number; fired: number; dieT: number; hitT: number; rack: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
 type Missile = { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; rel: number };
 // Balas trazadoras de los aviones y helicópteros enemigos
@@ -1275,39 +1275,66 @@ export function RideStage() {
           }
           const rel = k.z - r.cz;
           const onScreen = rel < 15 && rel > -8;
-          if (k.aim > 0) {
+          const fire = (dx: number, dz: number) => {
+            const sh = r.ts.find((q) => !q.on);
+            if (!sh) return;
+            const l = Math.hypot(dx, dz) || 1;
+            const ux = dx / l, uz = dz / l;
+            const bx = k.x + ux * 4.4, bz = k.z + uz * 4.4; // boca del cañón
+            Object.assign(sh, { on: true, x: bx, z: bz, vx: ux * ESHOT_V, vz: uz * ESHOT_V, life: 4 });
+            sfxEnemyShot();
+            vfx("muzzle", bx, 2.0, bz, ux, uz, 1.4);
+          };
+          const ph = k.tph ?? 0;
+          if (ph === 0) {
+            // Nada más asomar por arriba: dos obuses casi seguidos, recto hacia abajo
+            if (onScreen) {
+              k.tph = 1;
+              k.burst = 2;
+              k.aim = 0.15;
+              k.tur = 0;
+            }
+          } else if (ph === 1) {
             k.aim -= dt;
             if (k.aim <= 0) {
-              const sh = r.ts.find((q) => !q.on);
-              if (sh) {
-                Object.assign(sh, { on: true, x: k.x, z: k.z - 4.4, vx: 0, vz: -ESHOT_V, life: 4 });
-                sfxEnemyShot();
-                vfx("muzzle", k.x, 2.0, k.z - 4.4, 0, -1, 1.4);
-              }
+              fire(0, -1);
               k.burst = (k.burst ?? 1) - 1;
-              if (k.burst > 0) k.aim = 0.32; // segundo obús casi seguido
-              else k.next = r.t + 2.2;
+              if (k.burst > 0) k.aim = 0.32;
+              else {
+                k.tph = 2;
+                k.tt = 0;
+              }
             }
-          } else if (onScreen && k.next < 0) {
-            // Nada más asomar por arriba: dos obuses casi seguidos
-            k.next = r.t;
-            k.burst = 2;
-            k.aim = 0.15;
-          } else if (onScreen && r.z < k.z - 3 && Math.abs(r.x - k.x) < 2.5 && r.t > k.next) {
-            k.burst = 2;
-            k.aim = 0.35;
+          } else if (ph === 2) {
+            // Te sigue por la carretera mientras gira la torreta hacia ti; luego un disparo
+            k.tt = (k.tt ?? 0) + dt;
+            k.z += r.speed * 0.85 * dt;
+            k.x += Math.max(-3 * dt, Math.min(3 * dt, r.x - k.x));
+            k.x = Math.max(-5, Math.min(5, k.x));
+            const want = Math.atan2(-(r.x - k.x), -(r.z - k.z));
+            k.tur = (k.tur ?? 0) + wrapA(want - (k.tur ?? 0)) * Math.min(1, dt * 2.5);
+            if (k.tt > 1.6) {
+              // El cañón apunta según la torreta (dirección -z girada)
+              fire(-Math.sin(k.tur), -Math.cos(k.tur));
+              k.tph = 3;
+            }
           }
+          // ph 3: se queda parado en la carretera
         }
         for (const sh of r.ts) {
           if (!sh.on) continue;
           sh.life -= dt;
-          const pz = sh.z;
+          const px0 = sh.x, pz = sh.z;
+          sh.x += sh.vx * dt;
           sh.z += (sh.vz + r.speed) * dt;
-          if (sh.life <= 0 || sh.z < r.cz - 22) {
+          if (sh.life <= 0 || sh.z < r.cz - 22 || sh.z > r.cz + 30) {
             sh.on = false;
             continue;
           }
-          if (r.roll <= 0 && Math.abs(r.x - sh.x) < 0.9 && r.z <= pz + 0.8 && r.z >= sh.z - 0.8) {
+          const ax = sh.x - px0, az = sh.z - pz;
+          const L2 = ax * ax + az * az || 1;
+          const kk = Math.max(0, Math.min(1, ((r.x - px0) * ax + (r.z - pz) * az) / L2));
+          if (r.roll <= 0 && Math.hypot(r.x - (px0 + ax * kk), r.z - (pz + az * kk)) < 0.9) {
             sh.on = false;
             vfx("hitPlayer", r.x, PLANE_Y, r.z, 0, -1);
             crash("¡TE HA DADO UN OBÚS!");
@@ -1810,7 +1837,7 @@ export function RideStage() {
         g.visible = sh.on;
         if (sh.on) {
           g.position.set(sh.x, PLANE_Y - 0.5, sh.z);
-          g.rotation.set(0, Math.PI, 0);
+          g.rotation.set(0, Math.atan2(sh.vx, sh.vz), 0);
         }
       });
       r.es.forEach((sh, i) => {
@@ -1826,13 +1853,14 @@ export function RideStage() {
     if (rotors.current.tail) rotors.current.tail.rotation.x += dt * 40;
     // Tanques, baterías y misiles
     for (const k of r.tanks) {
+      if (plane) k.root.current?.parent?.position.set(k.x, 0, k.z); // en avión los tanques se mueven
       if (k.root.current) {
         k.root.current.visible = k.alive;
         k.root.current.position.y = k.hitT > 0 ? 0.1 : 0;
       }
       if (k.wreck.current) k.wreck.current.visible = !k.alive;
       if (k.turret.current && k.alive) {
-        const want = plane ? 0 : Math.atan2(-(r.x - k.x), -(r.z - k.z)); // en avión, cañón fijo hacia abajo
+        const want = plane ? (k.tur ?? 0) : Math.atan2(-(r.x - k.x), -(r.z - k.z)); // en avión, la torreta la mueve la lógica
         k.turret.current.rotation.y += (want - k.turret.current.rotation.y) * Math.min(1, dt * 4);
         k.turret.current.position.y = 1.2 + (k.aim > 0 ? Math.sin(t * 60) * 0.03 : 0);
       }
