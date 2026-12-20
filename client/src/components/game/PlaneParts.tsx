@@ -207,13 +207,17 @@ export function MissileKit() {
       <P geo={G.box} color="#4a5a2e" at={[0, -0.2, 0]} scale={[2.6, 0.6, 2.2]} />
       <P geo={G.box} color="#e8c23a" at={[0, 0.11, 1.05]} scale={[2.62, 0.04, 0.12]} line={0} />
       <P geo={G.box} color="#e8c23a" at={[0, 0.11, -1.05]} scale={[2.62, 0.04, 0.12]} line={0} />
-      {/* Tres misiles grandes: cuerpo blanco, morro rojo y aletas */}
+      {/* Tres misiles militares: cuerpo gris verdoso, ojiva oscura, franja amarilla de
+          explosivo, aletas cruciformes y tobera negra */}
       {[-0.8, 0, 0.8].map((x) => (
         <group key={x} position={[x, 0.42, -0.1]}>
-          <P geo={G.cylZ} color="#f2efe6" at={[0, 0, 0]} scale={[0.26, 0.26, 1.9]} line={0.03} />
-          <P geo={G.cone} color="#d8332b" at={[0, 0, 1.2]} scale={[0.26, 0.26, 0.5]} line={0.03} />
-          <P geo={G.box} color="#d8332b" at={[0, 0, -0.85]} scale={[0.7, 0.05, 0.35]} line={0.02} />
-          <P geo={G.box} color="#d8332b" at={[0, 0.25, -0.85]} scale={[0.05, 0.45, 0.35]} line={0.02} />
+          <P geo={G.cylZ} color="#7c8466" at={[0, 0, 0]} scale={[0.24, 0.24, 1.9]} line={0.03} />
+          <P geo={G.cone} color="#3a3d40" at={[0, 0, 1.17]} scale={[0.24, 0.24, 0.45]} line={0.03} />
+          <P geo={G.cylZ} color="#e8c23a" at={[0, 0, 0.62]} scale={[0.25, 0.25, 0.1]} line={0} />
+          <P geo={G.cylZ} color="#1e1e1e" at={[0, 0, -1.0]} scale={[0.17, 0.17, 0.14]} line={0.02} />
+          <P geo={G.box} color="#4b5040" at={[0, 0, -0.72]} scale={[0.62, 0.04, 0.32]} line={0.02} />
+          <P geo={G.box} color="#4b5040" at={[0, 0, -0.72]} scale={[0.04, 0.62, 0.32]} line={0.02} />
+          <P geo={G.box} color="#4b5040" at={[0, 0, 0.3]} scale={[0.42, 0.03, 0.18]} line={0.02} />
         </group>
       ))}
       {/* Paracaídas plegado detrás, con sus cuerdas */}
