@@ -916,7 +916,7 @@ export function RideStage() {
           if (ev.done || top < ev.z) continue;
           ev.done = true;
           if (ev.kind === "eheli") {
-            const h = r.eh.find((q) => !q.on);
+            const h = r.eb.some((q) => q.on) ? undefined : r.eh.find((q) => !q.on); // nunca a la vez que un bombardero
             if (h) Object.assign(h, { on: true, x: ev.x, z: top + 4, hz: 9 + Math.random() * 4, t: 0, hp: EH_HP, next: 1.2, burst: 0, hitT: 0, leave: false });
           } else {
             const k = ev.pattern;

@@ -202,7 +202,7 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
   const pick = (a: number, b: number) => a + rnd() * (b - a);
   const out: RideEvent[] = [];
   // Maniobras mezcladas al azar (sin repetir la anterior); de vez en cuando dos a la vez
-  const kinds = ["dive", "behind", "arc", "loop", "stalker", "scissor", "bomber"] as const;
+  const kinds = ["dive", "behind", "arc", "loop", "stalker", "scissor"] as const; // el bombardero va aparte
   type K = (typeof kinds)[number];
   let bag: K[] = [];
   let last: K | null = null;
@@ -219,10 +219,11 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
   };
   let z = 45;
   let n = 0;
+  let hs = 0;
   while (z < length - 45) {
     const k = next();
     out.push({ kind: "pwave", z, pattern: k, x: 0 });
-    if (k !== "bomber" && k !== "stalker" && rnd() < 0.3) {
+    if (k !== "stalker" && rnd() < 0.3) {
       const k2 = (["dive", "arc", "loop", "behind"] as const).filter((q) => q !== k)[Math.floor(rnd() * 3)];
       out.push({ kind: "pwave", z: z + pick(4, 8), pattern: k2, x: 0 });
     }
@@ -231,7 +232,13 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
       if ((n / 3) % 2 === 1) {
         out.push({ kind: "sam", z: z + 10, x: pick(-14, -5) });
         if (rnd() < 0.6) out.push({ kind: "sam", z: z + 16, x: pick(5, 14) });
-      } else out.push({ kind: "eheli", z: z + 8, x: pick(-8, 8) });
+      } else {
+        // Huecos de helicóptero: el 2º y el 4º son para los dos únicos bombarderos (así
+        // nunca coinciden un bombardero y un helicóptero en pantalla)
+        hs++;
+        if (hs === 2 || hs === 4) out.push({ kind: "pwave", z: z + 8, pattern: "bomber", x: 0 });
+        else out.push({ kind: "eheli", z: z + 8, x: pick(-8, 8) });
+      }
     }
     z += pick(20, 27);
   }
