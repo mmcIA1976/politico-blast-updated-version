@@ -58,7 +58,7 @@ export type RideEvent =
   | { kind: "tank"; z: number; x: number } // tanque en la calzada (helicóptero)
   | { kind: "sam"; z: number; x: number } // batería lanzamisiles (en cualquier punto del ancho)
   | { kind: "bridge"; z: number } // puente por encima: hay que pasar por debajo en vuelo raso
-  | { kind: "pwave"; z: number; pattern: "v" | "line" | "curve"; n: number; x: number } // escuadrilla de aviones
+  | { kind: "pwave"; z: number; pattern: "v" | "line" | "curve"; n: number; x: number; old?: boolean } // escuadrilla de aviones (old: cruza sin virar)
   | { kind: "eheli"; z: number; x: number }; // helicóptero enemigo
 
 // Recorrido del helicóptero: sin barricadas ni ríos; tanques, baterías y puentes
@@ -211,7 +211,14 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
       if (rnd() < 0.5) out.push({ kind: "sam", z: z + 18, x: pick(5, 14) });
     } else if (kind === "heli") out.push({ kind: "eheli", z, x: pick(-8, 8) });
     else out.push({ kind: "pwave", z, pattern: kind, n: 3, x: pick(-10, 10) }); // escuadrillas de tres
-    z += pick(34, 42);
+    const gap = pick(34, 42);
+    // Tras baterías y helicópteros (zonas con poco enemigo), una escuadrilla "clásica"
+    // que cruza la pantalla de arriba abajo sin virar, como las de antes
+    if (kind === "sam" || kind === "heli") {
+      const pat = (["v", "line", "curve"] as const)[Math.floor(rnd() * 3)];
+      out.push({ kind: "pwave", z: z + gap * 0.5, pattern: pat, n: pat === "v" ? 5 : 4, x: pick(-10, 10), old: true });
+    }
+    z += gap;
   }
-  return out;
+  return out.sort((p, q) => p.z - q.z);
 }

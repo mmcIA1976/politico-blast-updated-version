@@ -920,7 +920,7 @@ export function RideStage() {
                 z = top + i * 3;
                 vx = -sd * 7;
               } else z = top + i * 4.5;
-              Object.assign(e, { on: true, x, x0: x, z, vx, t: 0, pattern: ev.pattern, ph: i * 0.8, hp: EP_HP, next: 0.6 + Math.random() * 0.8 + i * 0.25, shots: 1, hitT: 0, vzs: -10, turn: false, turnAt: -2 + Math.random() * 9, hd: Math.PI });
+              Object.assign(e, { on: true, x, x0: x, z, vx, t: 0, pattern: ev.pattern, ph: i * 0.8, hp: EP_HP, next: 0.6 + Math.random() * 0.8 + i * 0.25, shots: 1, hitT: 0, vzs: ev.old ? -9 : -10, turn: false, turnAt: ev.old ? -999 : -2 + Math.random() * 9, hd: Math.PI });
             }
           }
         }
