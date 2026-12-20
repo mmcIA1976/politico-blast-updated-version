@@ -195,26 +195,33 @@ export function Bomber({ color = "#59616b" }: { color?: string }) {
 const chute = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
 const kitGlow = new THREE.MeshBasicMaterial({ color: "#ffe14a", transparent: true, opacity: 0.35, toneMapped: false, depthWrite: false });
 export function MissileKit() {
+  // Vista desde arriba: caja abierta con tres misiles grandes bien visibles encima; el
+  // paracaídas va por detrás (hacia la parte de arriba de la pantalla) para no taparlos
   return (
     <group>
-      {/* Halo amarillo para verla bien desde arriba */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.6, 0]} material={kitGlow}>
-        <ringGeometry args={[1.5, 2.1, 32]} />
+      {/* Halo amarillo para verla bien */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.7, 0]} material={kitGlow}>
+        <ringGeometry args={[2.0, 2.7, 32]} />
       </mesh>
-      {/* Caja verde con franja amarilla y tres misiles encima */}
-      <P geo={G.box} color="#56693a" at={[0, 0, 0]} scale={[1.6, 0.8, 1.1]} />
-      <P geo={G.box} color="#e8c23a" at={[0, 0.41, 0]} scale={[1.62, 0.02, 0.25]} line={0} />
-      {[-0.45, 0, 0.45].map((x) => (
-        <group key={x} position={[x, 0.55, 0]}>
-          <P geo={G.cylZ} color="#e8e4d2" at={[0, 0, 0]} scale={[0.12, 0.12, 0.9]} line={0.02} />
-          <P geo={G.cone} color="#c4362f" at={[0, 0, 0.55]} scale={[0.12, 0.12, 0.22]} line={0.02} />
+      {/* Caja de madera oscura con bordes */}
+      <P geo={G.box} color="#4a5a2e" at={[0, -0.2, 0]} scale={[2.6, 0.6, 2.2]} />
+      <P geo={G.box} color="#e8c23a" at={[0, 0.11, 1.05]} scale={[2.62, 0.04, 0.12]} line={0} />
+      <P geo={G.box} color="#e8c23a" at={[0, 0.11, -1.05]} scale={[2.62, 0.04, 0.12]} line={0} />
+      {/* Tres misiles grandes: cuerpo blanco, morro rojo y aletas */}
+      {[-0.8, 0, 0.8].map((x) => (
+        <group key={x} position={[x, 0.42, -0.1]}>
+          <P geo={G.cylZ} color="#f2efe6" at={[0, 0, 0]} scale={[0.26, 0.26, 1.9]} line={0.03} />
+          <P geo={G.cone} color="#d8332b" at={[0, 0, 1.2]} scale={[0.26, 0.26, 0.5]} line={0.03} />
+          <P geo={G.box} color="#d8332b" at={[0, 0, -0.85]} scale={[0.7, 0.05, 0.35]} line={0.02} />
+          <P geo={G.box} color="#d8332b" at={[0, 0.25, -0.85]} scale={[0.05, 0.45, 0.35]} line={0.02} />
         </group>
       ))}
-      {/* Paracaídas rojo y blanco con sus cuerdas */}
-      <P geo={chute} color="#e8392f" at={[0, 2.1, 0]} scale={[1.5, 0.8, 1.5]} line={0.03} />
-      <P geo={chute} color="#f4efe2" at={[0, 2.12, 0]} scale={[0.75, 0.82, 0.75]} line={0} />
-      {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => (
-        <P key={`${a}${b}`} geo={G.box} color="#2a2a2a" at={[a * 0.95, 1.25, b * 0.75]} rot={[b * 0.45, 0, -a * 0.55]} scale={[0.03, 1.8, 0.03]} line={0} />
+      {/* Paracaídas plegado detrás, con sus cuerdas */}
+      <group position={[0, 0.6, -2.4]} rotation={[-1.1, 0, 0]}>
+        <P geo={chute} color="#e8392f" at={[0, 0, 0]} scale={[1.3, 0.5, 0.9]} line={0.03} />
+      </group>
+      {[-1, 1].map((a) => (
+        <P key={a} geo={G.box} color="#2a2a2a" at={[a * 0.7, 0.35, -1.6]} rot={[1.2, 0, 0]} scale={[0.04, 1.1, 0.04]} line={0} />
       ))}
     </group>
   );
