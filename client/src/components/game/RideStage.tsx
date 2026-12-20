@@ -605,7 +605,9 @@ export function RideStage() {
         steer = Math.abs(tx - r.x) < 0.3 ? 0 : Math.sign(tx - r.x);
       }
       r.vx += (steer * (heli || plane ? 14 : 11) - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
-      const XL = plane ? PLANE_LIMIT : heli ? HELI_LIMIT : BIKE_LIMIT;
+      // Avión: puede llegar a los bordes de la pantalla, sea cual sea su anchura
+      const planeLim = Math.max(PLANE_LIMIT, 30 * Math.tan(THREE.MathUtils.degToRad(30)) * (camera as THREE.PerspectiveCamera).aspect - 3);
+      const XL = plane ? planeLim : heli ? HELI_LIMIT : BIKE_LIMIT;
       r.x = Math.max(-XL, Math.min(XL, r.x + r.vx * dt));
       const prevZ = r.z;
       if (plane) {
@@ -647,7 +649,7 @@ export function RideStage() {
           // Desplazamiento lateral brusco: arranca muy rápido y frena al final
           const k = r.roll / ROLL_T;
           r.roll -= dt;
-          const LIM = plane ? PLANE_LIMIT : HELI_LIMIT;
+          const LIM = plane ? planeLim : HELI_LIMIT;
           r.x = Math.max(-LIM, Math.min(LIM, r.x + r.rollDir * ROLL_SPEED * 2 * k * dt));
         }
       }
@@ -1449,7 +1451,7 @@ export function RideStage() {
     if (plane) {
       // Vista cenital, mirando recto hacia abajo, con lo de delante arriba de la pantalla
       camera.up.set(0, 0, 1);
-      const cx = r.x * 0.35;
+      const cx = 0; // la vista no se mueve de lado: el avión recorre toda la pantalla
       const cz = (rideInfo.phase === "crash" ? r.z - r.oz : r.cz) + 2;
       camPos.current.lerp(new THREE.Vector3(cx, 30, cz), f);
       camLook.current.lerp(new THREE.Vector3(cx, 0, cz + 0.01), f);
@@ -1581,7 +1583,7 @@ export function RideStage() {
         </group>
         <group ref={tilt}>
           {plane ? (
-            <group scale={1.35}>
+            <group scale={1.08}>
               <Fighter ref={prop} />
             </group>
           ) : heli ? (
