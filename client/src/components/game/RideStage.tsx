@@ -15,7 +15,7 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
-import { Bomber, Fighter, MissileKit } from "./PlaneParts";
+import { Bomber, Fighter, HeavyTank, MissileKit } from "./PlaneParts";
 import { BRIDGE_UNDER, Mountains, TankShell, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
@@ -343,7 +343,7 @@ const CHASE_AIM = 0.45;
 const CAR_HALF_W = 0.95; // medio ancho del coche del jugador (choques)
 
 // ---- Helicóptero: tanques, baterías lanzamisiles, misiles y puentes ----
-type Tank = { x: number; z: number; hp: number; alive: boolean; aim: number; next: number; dieT: number; hitT: number; turret: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
+type Tank = { burst?: number; x: number; z: number; hp: number; alive: boolean; aim: number; next: number; dieT: number; hitT: number; turret: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
 type Sam = { x: number; z: number; side: -1 | 1; hp: number; alive: boolean; aim: number; next: number; fired: number; dieT: number; hitT: number; rack: React.MutableRefObject<THREE.Group | null>; root: React.MutableRefObject<THREE.Group | null>; wreck: React.MutableRefObject<THREE.Group | null> };
 type Missile = { on: boolean; x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; rel: number };
 // Balas trazadoras de los aviones y helicópteros enemigos
@@ -1274,18 +1274,29 @@ export function RideStage() {
             continue;
           }
           const rel = k.z - r.cz;
+          const onScreen = rel < 15 && rel > -8;
           if (k.aim > 0) {
             k.aim -= dt;
             if (k.aim <= 0) {
               const sh = r.ts.find((q) => !q.on);
               if (sh) {
-                Object.assign(sh, { on: true, x: k.x, z: k.z - 2.6, vx: 0, vz: -ESHOT_V, life: 4 });
+                Object.assign(sh, { on: true, x: k.x, z: k.z - 4.4, vx: 0, vz: -ESHOT_V, life: 4 });
                 sfxEnemyShot();
-                vfx("muzzle", k.x, 2.0, k.z - 2.6, 0, -1, 1.4);
+                vfx("muzzle", k.x, 2.0, k.z - 4.4, 0, -1, 1.4);
               }
-              k.next = r.t + 2;
+              k.burst = (k.burst ?? 1) - 1;
+              if (k.burst > 0) k.aim = 0.32; // segundo obús casi seguido
+              else k.next = r.t + 2.2;
             }
-          } else if (rel < 15 && rel > -8 && r.z < k.z - 3 && Math.abs(r.x - k.x) < 2.5 && r.t > k.next) k.aim = 0.5;
+          } else if (onScreen && k.next < 0) {
+            // Nada más asomar por arriba: dos obuses casi seguidos
+            k.next = r.t;
+            k.burst = 2;
+            k.aim = 0.15;
+          } else if (onScreen && r.z < k.z - 3 && Math.abs(r.x - k.x) < 2.5 && r.t > k.next) {
+            k.burst = 2;
+            k.aim = 0.35;
+          }
         }
         for (const sh of r.ts) {
           if (!sh.on) continue;
@@ -2068,10 +2079,10 @@ export function RideStage() {
         {run.tanks.map((k, i) => (
           <group key={`tk${i}`} position={[k.x, 0, k.z]}>
             <group ref={(el) => (k.root.current = el)}>
-              <Tank ref={(el) => (k.turret.current = el)} />
+              {plane ? <HeavyTank ref={(el) => (k.turret.current = el)} /> : <Tank ref={(el) => (k.turret.current = el)} />}
             </group>
             <group ref={(el) => (k.wreck.current = el)} visible={false}>
-              <Tank burnt />
+              {plane ? <HeavyTank burnt /> : <Tank burnt />}
               <group position={[0, 1.6, 0]} scale={[0.9, 1.4, 1.4]}>
                 <FirePuddle />
               </group>

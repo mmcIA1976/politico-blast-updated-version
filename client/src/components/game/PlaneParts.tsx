@@ -230,3 +230,66 @@ export function MissileKit() {
     </group>
   );
 }
+
+// Tanque pesado para la vista desde arriba (cañón hacia -z): orugas con eslabones, casco con
+// manchas de camuflaje, rejillas del motor, torreta ancha con escotillas, ametralladora y antena
+const cylY = new THREE.CylinderGeometry(1, 1, 1, 18);
+export const HeavyTank = forwardRef<THREE.Group, { burnt?: boolean }>(function HeavyTank({ burnt = false }, turret) {
+  const c = burnt ? "#2a2624" : "#6f7442";
+  const d = burnt ? "#1c1a19" : "#4d5230";
+  const cam = burnt ? "#221f1d" : "#8a7f4e";
+  const tr = burnt ? "#151414" : "#262628";
+  const met = burnt ? "#1a1a1a" : "#3c3d3f";
+  return (
+    <group scale={1.3}>
+      {/* Orugas con eslabones y guardabarros */}
+      {[-1.05, 1.05].map((x) => (
+        <group key={x}>
+          <P geo={G.box} color={tr} at={[x, 0.35, 0]} scale={[0.55, 0.62, 3.6]} line={0.04} />
+          {Array.from({ length: 14 }, (_, i) => (
+            <P key={i} geo={G.box} color="#3d3d40" at={[x, 0.67, -1.68 + i * 0.26]} scale={[0.56, 0.03, 0.08]} line={0} />
+          ))}
+          <P geo={G.box} color={d} at={[x * 1.02, 0.72, 0]} scale={[0.62, 0.05, 3.2]} line={0.03} />
+        </group>
+      ))}
+      {/* Casco: placa delantera inclinada y cubierta trasera del motor con rejillas */}
+      <P geo={G.box} color={c} at={[0, 0.85, 0.15]} scale={[1.6, 0.5, 2.9]} line={0.05} />
+      <P geo={G.box} color={c} at={[0, 0.78, -1.45]} rot={[0.55, 0, 0]} scale={[1.58, 0.35, 0.55]} line={0.04} />
+      {[0.95, 1.15, 1.35].map((z) => (
+        <P key={z} geo={G.box} color={met} at={[0, 1.11, z]} scale={[1.1, 0.02, 0.1]} line={0} />
+      ))}
+      {[-0.45, 0.45].map((x) => (
+        <P key={x} geo={cylY} color={met} at={[x, 1.0, 1.62]} rot={[Math.PI / 2, 0, 0]} scale={[0.09, 0.25, 0.09]} line={0.02} />
+      ))}
+      {/* Manchas de camuflaje */}
+      <P geo={G.box} color={cam} at={[0.45, 1.105, -0.6]} scale={[0.55, 0.01, 0.7]} line={0} />
+      <P geo={G.box} color={cam} at={[-0.5, 1.105, 0.5]} scale={[0.45, 0.01, 0.5]} line={0} />
+      {/* Eslabones de repuesto en la parte delantera y caja de herramientas */}
+      {[-0.35, 0, 0.35].map((x) => (
+        <P key={x} geo={G.box} color={tr} at={[x, 0.98, -1.55]} rot={[0.55, 0, 0]} scale={[0.26, 0.05, 0.22]} line={0.015} />
+      ))}
+      <P geo={G.box} color={d} at={[0.6, 1.13, 0.6]} scale={[0.3, 0.12, 0.6]} line={0.02} />
+      {/* Torreta */}
+      <group ref={turret} position={[0, 1.15, 0.05]}>
+        <P geo={cylY} color={c} at={[0, 0.22, 0]} scale={[0.82, 0.42, 0.95]} line={0.05} />
+        <P geo={G.box} color={d} at={[0, 0.2, 0.85]} scale={[1.05, 0.32, 0.55]} line={0.03} />
+        <P geo={G.box} color={cam} at={[-0.3, 0.435, 0.15]} scale={[0.4, 0.01, 0.45]} line={0} />
+        {/* Mantelete, cañón largo con evacuador y freno de boca */}
+        <P geo={G.box} color={d} at={[0, 0.22, -0.85]} scale={[0.55, 0.32, 0.3]} line={0.03} />
+        <P geo={G.cylZ} color={d} at={[0, 0.22, -2.1]} scale={[0.12, 0.12, 2.4]} line={0.03} />
+        <P geo={G.cylZ} color={d} at={[0, 0.22, -1.75]} scale={[0.17, 0.17, 0.35]} line={0.02} />
+        <P geo={G.box} color={met} at={[0, 0.22, -3.35]} scale={[0.36, 0.2, 0.28]} line={0.02} />
+        {/* Cúpula del jefe con escotilla abierta, ametralladora y escotilla del artillero */}
+        <P geo={cylY} color={d} at={[0.35, 0.5, 0.25]} scale={[0.24, 0.14, 0.24]} line={0.03} />
+        <P geo={cylY} color={c} at={[0.35, 0.62, 0.52]} rot={[1.2, 0, 0]} scale={[0.22, 0.04, 0.22]} line={0.02} />
+        <P geo={G.cylZ} color={met} at={[0.35, 0.62, -0.1]} scale={[0.04, 0.04, 0.6]} line={0.015} />
+        <P geo={cylY} color={d} at={[-0.35, 0.46, 0.1]} scale={[0.2, 0.05, 0.2]} line={0.02} />
+        {/* Lanzagranadas de humo y antena */}
+        {[-1, 1].map((s) => (
+          <P key={s} geo={G.cylZ} color={met} at={[s * 0.7, 0.35, -0.45]} rot={[0, s * 0.5, 0]} scale={[0.07, 0.07, 0.22]} line={0.01} />
+        ))}
+        <P geo={cylY} color="#1a1a1a" at={[-0.55, 0.9, 0.75]} rot={[0.35, 0, 0]} scale={[0.015, 1.1, 0.015]} line={0} />
+      </group>
+    </group>
+  );
+});
