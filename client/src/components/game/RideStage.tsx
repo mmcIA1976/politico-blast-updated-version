@@ -930,7 +930,7 @@ export function RideStage() {
               Object.assign(e, { on: true, kind: k, t: 0, ph: 0, hp: k === "bomber" ? EB_HP : EP_HP, hitT: 0, side, acc: 0, next: 0, shots: 0, bank: 0, aux: 0 });
               const clampX = (v: number) => Math.max(-16, Math.min(16, v));
               if (k === "dive") Object.assign(e, { sx: clampX(r.x + (Math.random() - 0.5) * 8), sy: 19, hd: Math.PI, spd: 9, shots: 1, next: 0.7 });
-              else if (k === "behind") Object.assign(e, { sx: clampX(r.x + side * (5 + Math.random() * 6)), sy: -17, hd: 0, spd: 17 });
+              else if (k === "behind") Object.assign(e, { sx: clampX(r.x + side * (5 + Math.random() * 6)), sy: -17, hd: 0, spd: 10 }); // sube despacio para dar tiempo a verlo
               else if (k === "arc") Object.assign(e, { sx: side * 28, sy: 6 + Math.random() * 7, hd: -side * Math.PI / 2, spd: 13, shots: 2, next: 1.0 });
               else if (k === "loop") Object.assign(e, { sx: clampX(r.x + (Math.random() - 0.5) * 16), sy: 19, hd: Math.PI, spd: 12, shots: 2, next: 0.6, aux: 6 + Math.random() * 4 });
               else if (k === "stalker") Object.assign(e, { sx: clampX((Math.random() - 0.5) * 24), sy: 19, hd: Math.PI, spd: 13 });

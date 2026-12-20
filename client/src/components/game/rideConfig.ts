@@ -220,11 +220,15 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
   let z = 45;
   let n = 0;
   let hs = 0;
+  let behinds = 0;
   while (z < length - 45) {
-    const k = next();
+    let k = next();
+    // Los que salen por detrás, limitados (son los más difíciles de esquivar)
+    while (k === "behind" && behinds >= 4) k = next();
+    if (k === "behind") behinds++;
     out.push({ kind: "pwave", z, pattern: k, x: 0 });
     if (k !== "stalker" && rnd() < 0.3) {
-      const k2 = (["dive", "arc", "loop", "behind"] as const).filter((q) => q !== k)[Math.floor(rnd() * 3)];
+      const k2 = (["dive", "arc", "loop"] as const).filter((q) => q !== k)[Math.floor(rnd() * 2)];
       out.push({ kind: "pwave", z: z + pick(4, 8), pattern: k2, x: 0 });
     }
     n++;
