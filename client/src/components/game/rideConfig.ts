@@ -251,6 +251,9 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
   let idx = 0;
   const kept = out.filter((e) => !(e.kind === "pwave" && e.pattern !== "bomber" && [1, 4, 7].includes(idx++ % 10)));
   // Exactamente tres cajas de misiles repartidas por el recorrido
-  for (const f of [0.22, 0.5, 0.78]) kept.push({ kind: "mkit", z: length * f, x: pick(-10, 10) });
+  // (la primera, antes del primer helicóptero, para poder usarla contra él)
+  const heli1 = kept.find((e) => e.kind === "eheli")?.z ?? length * 0.25;
+  kept.push({ kind: "mkit", z: Math.max(60, heli1 - 40), x: pick(-10, 10) });
+  for (const f of [0.5, 0.78]) kept.push({ kind: "mkit", z: length * f, x: pick(-10, 10) });
   return kept.sort((p, q) => p.z - q.z);
 }
