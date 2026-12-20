@@ -48,6 +48,31 @@ const mistTexture = () => {
 };
 
 const LAMPS = 12;
+// Tranvía de Bilbao por la otra orilla de la ría: tres coches verdes y blancos
+const TRAM_X = -54.2;
+const tramBox = new THREE.BoxGeometry(1, 1, 1);
+const tm = (c: string) => new THREE.MeshToonMaterial({ color: c });
+const TM = { green: tm("#2f8a4a"), white: tm("#f2f2ee"), glass: new THREE.MeshBasicMaterial({ color: "#ffe9a8", toneMapped: false }), dark: tm("#2a2d33"), grey: tm("#8c8f94"), rail: tm("#6b6e73"), quay: tm("#9b968a") };
+const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+function TramCar({ z, front }: { z: number; front?: boolean }) {
+  const L = 8.2;
+  return (
+    <group position={[0, 0, z]}>
+      <mesh geometry={tramBox} material={TM.white} position={[0, 1.75, 0]} scale={[2.4, 2.5, L]} />
+      <mesh geometry={tramBox} material={ink} position={[0, 1.75, 0]} scale={[2.48, 2.58, L + 0.08]} />
+      <mesh geometry={tramBox} material={TM.green} position={[0, 0.9, 0]} scale={[2.44, 0.9, L + 0.02]} />
+      <mesh geometry={tramBox} material={TM.green} position={[0, 3.05, 0]} scale={[2.3, 0.15, L - 0.2]} />
+      {/* Ventanas iluminadas a los dos lados */}
+      {[-1, 1].map((sd) => (
+        <mesh key={sd} geometry={tramBox} material={TM.glass} position={[sd * 1.22, 2.05, 0]} scale={[0.04, 0.9, L - 1]} />
+      ))}
+      {[-3, -1, 1, 3].map((k) => [-1, 1].map((sd) => <mesh key={`${k}${sd}`} geometry={tramBox} material={TM.white} position={[sd * 1.24, 2.05, k * (L / 8)]} scale={[0.05, 0.92, 0.12]} />))}
+      {/* Pantógrafo en el coche delantero */}
+      {front && <mesh geometry={tramBox} material={TM.dark} position={[0, 3.45, 0]} rotation={[0.6, 0, 0]} scale={[0.6, 0.06, 1.4]} />}
+      {front && <mesh geometry={tramBox} material={TM.glass} position={[0, 1.9, L / 2 + 0.02]} scale={[2.0, 1.0, 0.04]} />}
+    </group>
+  );
+}
 const MISTS = 7;
 
 export function BilbaoAmbience({ level }: { level: number }) {
@@ -68,6 +93,9 @@ export function BilbaoAmbience({ level }: { level: number }) {
   const streakMat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3, toneMapped: false }), [poolTex]);
   const mistMat = useMemo(() => new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.45, fog: true }), [mistTex]);
   const lamps = useRef<(THREE.Group | null)[]>([]);
+  const tram = useRef<THREE.Group>(null);
+  const quay = useRef<THREE.Group>(null);
+  const tramZ = useRef(NaN);
   const mists = useRef<(THREE.Sprite | null)[]>([]);
   const mistState = useMemo(() => Array.from({ length: MISTS }, (_, i) => ({ x: -26 - Math.random() * 16, z: NaN, dz: i * 12 - 18, v: 0.3 + Math.random() * 0.5, s: 14 + Math.random() * 10 })), []);
 
@@ -91,6 +119,12 @@ export function BilbaoAmbience({ level }: { level: number }) {
       }
     }
     for (; n < LAMPS; n++) if (lamps.current[n]) lamps.current[n]!.visible = false;
+    // Muelle de la otra orilla con las vías, y el tranvía que pasa cada poco en sentido contrario
+    if (quay.current) quay.current.position.z = Math.floor(pz / 20) * 20;
+    if (Number.isNaN(tramZ.current)) tramZ.current = pz + 90;
+    tramZ.current -= 9 * dt;
+    if (tramZ.current < pz - 60) tramZ.current = pz + 120 + Math.random() * 80;
+    if (tram.current) tram.current.position.set(TRAM_X, 0, tramZ.current);
     // Bruma sobre la ría: avanza despacio de lado y se recicla delante del jugador
     mistState.forEach((m, i) => {
       m.x += m.v * dt;
@@ -120,6 +154,17 @@ export function BilbaoAmbience({ level }: { level: number }) {
           </mesh>
         </group>
       ))}
+      <group ref={quay}>
+        <mesh geometry={tramBox} material={TM.quay} position={[-54.3, -0.1, 40]} scale={[4.6, 0.4, 200]} />
+        {[-0.72, 0.72].map((d) => (
+          <mesh key={d} geometry={tramBox} material={TM.rail} position={[TRAM_X + d, 0.12, 40]} scale={[0.1, 0.06, 200]} />
+        ))}
+      </group>
+      <group ref={tram} rotation={[0, Math.PI, 0]}>
+        <TramCar z={0} front />
+        <TramCar z={-8.6} />
+        <TramCar z={-17.2} />
+      </group>
       {Array.from({ length: MISTS }, (_, i) => (
         <sprite key={i} ref={(el) => (mists.current[i] = el)} material={mistMat.clone()} />
       ))}

@@ -48,6 +48,11 @@ export function building(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
     valenciaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
     return;
   }
+  // Bilbao: fachadas altas de colores o de piedra oscura, miradores blancos y mansarda
+  if (style === "bilbao" && b.piece) {
+    bilbaoHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
+    return;
+  }
   // Sevilla: casa de cal con recercados de albero, rejas, cierros y macetas (piezas Kenney)
   if (style === "andalucia" && b.piece) {
     sevillaHouse(b, rnd, t, s, z0, len, h, front, depth, wall);
@@ -692,4 +697,128 @@ function sevillaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number,
     // Tendedero o maceteros en la azotea
     if (rnd() < 0.5) for (let k = 0; k < 3; k++) b.box([0.4, 0.35, 0.4], [cx + s * (rnd() * 2), h + 0.55, z0 + 1 + rnd() * (len - 2)], "#b8603a", 0.03);
   }
+}
+
+// ---------- Bilbao: Casco Viejo y Ensanche ----------
+// Fachadas altas y estrechas de colores (o de piedra oscura con sillares marcados), bajos de
+// piedra con comercios, columnas de miradores blancos acristalados, balcones de hierro y
+// tejado de pizarra con buhardillas
+const BIO_STONE = ["#5d5852", "#6b645b"];
+function bilbaoHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number, len: number, h: number, front: number, depth: number, wall: string) {
+  const piece = b.piece!;
+  h = Math.max(h, 10) + rnd() * 3; // casas altas
+  const zc = z0 + len / 2;
+  const L = len - 0.3;
+  b.box([depth, h, L], [s * (front + depth / 2), h / 2, zc], wall, 0.1); // cuerpo a la nueva altura
+  const fx = s * front;
+  const out = (d: number) => fx - s * d;
+  const cx = s * (front + depth / 2);
+  const rot = s === -1 ? 0 : Math.PI;
+  const S = 2.1;
+  const G = 3.0;
+  const n = Math.max(1, Math.floor(L / S));
+  const cw = L / n;
+  const px = fx - s * 0.06 + s * 0.5 * S;
+  const cellZ = (i: number) => z0 + 0.15 + cw * (i + 0.5);
+  const stoneHouse = BIO_STONE.includes(wall);
+  const trim = stoneHouse ? "#8d877d" : "#f4efe4";
+  const frame = "#f7f5ef"; // carpintería blanca de los miradores
+  const glass = () => (rnd() < t.litWindows ? "#ffe08a" : pick(rnd, ["#7d9bb5", "#8fb0c8", "#6f8ca6"]));
+  const facade = { stone: wall, wood: trim, roof: "#3d434c", red: "#8e3b3b" };
+  const base = { stone: stoneHouse ? "#4f4a45" : "#8a8378", wood: trim, roof: "#3d434c", red: "#8e3b3b" };
+
+  // ---- Bajo de piedra: comercios con escaparate y toldo, y un portal de madera ----
+  for (let i = 0; i < n; i++) piece("wall", [px, 0, cellZ(i)], rot, [S, G, cw], base, 0);
+  const portal = Math.floor(rnd() * n);
+  const awning = pick(rnd, t.awnings);
+  for (let i = 0; i < n; i++) {
+    const z = cellZ(i);
+    if (i === portal) {
+      const dw = Math.min(1.2, cw * 0.6);
+      b.box([0.12, 2.4, dw + 0.3], [out(0.05), 1.2, z], "#3a2f28", 0.03);
+      b.box([0.14, 2.2, dw], [out(0.08), 1.1, z], "#5a3a26", 0.03);
+      b.box([0.04, 0.5, dw * 0.8], [out(0.16), 2.0, z], "#ffe08a", 0);
+      b.box([0.05, 0.08, 0.2], [out(0.17), 1.1, z + dw * 0.3], "#d9b04a", 0);
+    } else {
+      // Escaparate con marco oscuro, luz cálida dentro y toldo
+      const ww = cw * 0.78;
+      b.box([0.1, 2.0, ww + 0.2], [out(0.05), 1.3, z], "#2c2f36", 0.03);
+      b.box([0.1, 1.7, ww], [out(0.07), 1.35, z], rnd() < 0.7 ? "#ffd98a" : "#7d9bb5", 0);
+      b.box([0.06, 1.7, 0.05], [out(0.1), 1.35, z], "#2c2f36", 0);
+      b.box([0.8, 0.08, ww + 0.2], [out(0.45), 2.6, z], awning, 0.03);
+      b.box([0.06, 0.35, ww + 0.2], [out(0.85), 2.43, z], awning, 0.02);
+    }
+  }
+  b.box([0.25, 0.22, L + 0.1], [out(0.12), G, zc], trim, 0.04);
+
+  // ---- Plantas altas ----
+  const floors = Math.max(2, Math.round((h - G - 1.2) / 2.6));
+  const fh = (h - G - 1.2) / floors;
+  // Columnas de miradores: una o dos, nunca en todas
+  const mir = new Set<number>();
+  mir.add(Math.floor(rnd() * n));
+  if (n > 2 && rnd() < 0.6) mir.add((Array.from(mir)[0] + 2) % n);
+  const mirTop = rnd() < 0.5 ? floors : floors - 1; // a veces el último piso no lo tiene
+  for (let f = 0; f < floors; f++) {
+    const y = G + f * fh;
+    for (let i = 0; i < n; i++) {
+      piece("wall", [px, y, cellZ(i)], rot, [S, fh, cw], facade, 0);
+      const z = cellZ(i);
+      const wh = Math.min(1.7, fh * 0.68);
+      const wy = y + fh * 0.52;
+      if (mir.has(i) && f < mirTop) {
+        // Mirador: caja acristalada volada con carpintería blanca
+        const mw = cw * 0.86;
+        const d = 0.7;
+        b.box([d + 0.1, 0.16, mw + 0.12], [out(d / 2), y + 0.08, z], frame, 0.03);
+        b.box([d, fh - 0.16, mw], [out(d / 2 + 0.02), y + fh / 2 + 0.04, z], glass(), 0.03);
+        // Parteluces y travesaños blancos (frente y laterales)
+        for (let k = 0; k <= 3; k++) b.box([0.06, fh - 0.16, 0.07], [out(d + 0.04), y + fh / 2 + 0.04, z - mw / 2 + (k * mw) / 3], frame, 0);
+        for (const yy of [y + 0.75, y + fh - 0.1]) b.box([0.07, 0.08, mw + 0.04], [out(d + 0.05), yy, z], frame, 0);
+        b.box([d, 0.55, mw + 0.02], [out(d / 2 + 0.03), y + 0.42, z], frame, 0.02); // antepecho de madera
+        for (const e of [-1, 1]) b.box([d + 0.02, fh - 0.16, 0.07], [out(d / 2 + 0.02), y + fh / 2 + 0.04, z + e * (mw / 2)], frame, 0);
+        if (f === mirTop - 1) b.box([d + 0.2, 0.14, mw + 0.24], [out(d / 2 + 0.05), y + fh, z], frame, 0.03);
+      } else {
+        // Ventana alta con recercado y balcón de hierro
+        b.box([0.08, wh + 0.3, 1.1], [out(0.04), wy, z], trim, 0.03);
+        b.box([0.1, wh, 0.82], [out(0.07), wy, z], glass(), 0);
+        b.box([0.06, wh, 0.05], [out(0.1), wy, z], frame, 0);
+        for (const e of [-0.52, 0.52]) b.box([0.07, wh, 0.26], [out(0.06), wy, z + e], stoneHouse ? "#3d3a36" : "#ece6d8", 0.02);
+        const by = wy - wh / 2;
+        if (rnd() < 0.75) {
+          const bw = 1.3;
+          b.box([0.5, 0.1, bw], [out(0.25), by - 0.05, z], trim, 0.03);
+          b.box([0.04, 0.04, bw], [out(0.48), by + 0.62, z], IRON, 0);
+          for (let k = 0; k <= 7; k++) b.box([0.025, 0.6, 0.025], [out(0.48), by + 0.31, z - bw / 2 + (k * bw) / 7], IRON, 0);
+          for (const e of [-bw / 2, bw / 2]) b.box([0.45, 0.04, 0.04], [out(0.26), by + 0.62, z + e], IRON, 0);
+        }
+      }
+    }
+    // Imposta entre plantas
+    if (f < floors - 1) b.box([0.1, 0.08, L], [out(0.05), y + fh, zc], trim, 0.02);
+  }
+  // Piedra oscura: juntas de sillería horizontales y verticales
+  if (stoneHouse) {
+    for (let y = G + 0.5; y < h - 0.2; y += 0.5) b.box([0.02, 0.025, L], [out(0.015), y, zc], "#3a3632", 0);
+    for (let y = G + 0.25, r = 0; y < h - 0.2; y += 0.5, r++)
+      for (let z = z0 + 0.3 + (r % 2) * 0.45; z < z0 + len - 0.2; z += 0.9) b.box([0.02, 0.48, 0.025], [out(0.015), y, z], "#3a3632", 0);
+  }
+  // Pilastras de esquina
+  for (const zz of [z0 + 0.25, z0 + len - 0.25]) b.box([0.14, h - G, 0.32], [out(0.05), G + (h - G) / 2, zz], trim, 0.03);
+
+  // ---- Cornisa y mansarda de pizarra con buhardillas ----
+  b.box([0.7, 0.28, L + 0.3], [out(0.3), h + 0.14, zc], stoneHouse ? "#4a4540" : "#5a4a3c", 0.05);
+  const slate = "#3d434c";
+  b.shape(new THREE.BoxGeometry(1, 1, 1), [cx - s * 0.6, h + 1.0, zc], [depth - 0.6, 1.6, L], slate, 0.06);
+  b.box([1.6, 0.12, L], [out(-0.45), h + 0.95, zc], "#4a5160", 0.03);
+  for (let i = 0; i < n; i++) {
+    if (rnd() < 0.35) continue;
+    const z = cellZ(i);
+    b.box([0.9, 1.0, 0.9], [out(-0.6), h + 1.05, z], slate, 0.04);
+    b.box([0.06, 0.6, 0.55], [out(-0.14), h + 1.0, z], glass(), 0);
+    b.box([0.1, 0.7, 0.68], [out(-0.12), h + 1.0, z], frame, 0.02);
+    b.box([1.0, 0.12, 1.0], [out(-0.6), h + 1.6, z], "#2f343c", 0.03);
+  }
+  // Chimeneas
+  if (rnd() < 0.7) b.box([0.5, 1.0, 0.5], [cx + s * (rnd() * 1.5), h + 2.1, z0 + 0.8 + rnd() * (len - 1.6)], stoneHouse ? "#4f4a45" : "#8a5a4a", 0.04);
 }

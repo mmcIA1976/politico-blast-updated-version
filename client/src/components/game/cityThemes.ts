@@ -16,7 +16,7 @@ export type CityTheme = {
   // Niveles de parque: paseo de arena entre jardines
   park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1; retiro?: boolean };
   bullring?: boolean; // nivel del jefe: plaza de toros
-  style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid" | "valencia";
+  style?: "default" | "galicia" | "eixample" | "andalucia" | "madrid" | "valencia" | "bilbao";
   trim?: string; // cornisas y marcos de ventana
   shutters?: string; // contraventanas
   plaza?: string; // color del pavimento de la plaza
@@ -156,13 +156,13 @@ Object.assign(CITY_THEMES, {
     fog: [24, 78],
     road: "#d8cfb8",
     sidewalk: "#d8cfb8",
-    walls: ["#c9c0a8", "#8a5a5a", "#5c78a8", "#e9e4d8", "#a9a393", "#b86a4a"],
+    walls: ["#e6d9b8", "#c98f4a", "#5f8a6a", "#4f6f9a", "#8e3b3b", "#d9c9a3", "#5d5852", "#6b645b"],
     awnings: ["#2f7a55", "#c4362f", "#2d5c9e"],
     litWindows: 0.35,
     hemi: ["#c8d3de", "#4b5850", 1.2],
     sun: { color: "#dde6ee", intensity: 1.05, height: 18 },
     greens: ["#2f7a3a", "#3a8a44", "#2a6e35"],
-    style: "galicia",
+    style: "bilbao",
     trim: "#ffffff",
     monument: { kind: "vizcaya", side: 1, layout: "side" },
     // Paseo junto a la ría (a la derecha), con la ciudad al otro lado
