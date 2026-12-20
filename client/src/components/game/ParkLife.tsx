@@ -663,7 +663,7 @@ function RiaLife({ side }: { side: -1 | 1 }) {
 const WING = new THREE.BoxGeometry(0.9, 0.04, 0.26).translate(0.45, 0, 0);
 
 // ---------- Txirimiri: lluvia fina que va y viene ----------
-const DROPS = 1100;
+const DROPS = 320;
 function Txirimiri() {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const mat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#d8e6f2", transparent: true, opacity: 0.45, depthWrite: false }), []);
@@ -674,8 +674,8 @@ function Txirimiri() {
     const t = state.clock.elapsedTime;
     // Txirimiri constante, con ráfagas algo más intensas de vez en cuando
     const gust = Math.max(0, Math.sin(t * 0.21) * Math.sin(t * 0.13 + 1));
-    const k = 0.75 + gust * 0.5;
-    mat.opacity = 0.42 * k;
+    const k = 0.85 + gust * 0.25;
+    mat.opacity = 0.2 * k; // fina y sutil
     const r = mesh.current;
     if (!r) return;
     r.visible = k > 0.01;
@@ -684,14 +684,14 @@ function Txirimiri() {
     const pz = playerWorldPosition.z;
     drops.forEach((d, i) => {
       d[1] -= dt * 14;
-      d[0] += dt * (3.5 + gust * 3); // el viento la inclina
+      d[0] += dt * (2.5 + gust * 1.5); // el viento la inclina
       if (d[1] < 0) {
         d[1] += 16;
         d[0] = Math.random() * 60 - 34;
         d[2] = Math.random() * 60 - 15;
       }
       dummy.position.set(cx + d[0], d[1], pz + d[2]);
-      dummy.rotation.z = -0.24 - gust * 0.12;
+      dummy.rotation.z = -0.17 - gust * 0.06;
       dummy.updateMatrix();
       r.setMatrixAt(i, dummy.matrix);
     });
@@ -699,7 +699,7 @@ function Txirimiri() {
   });
   return (
     <instancedMesh ref={mesh} args={[undefined as any, undefined as any, DROPS]} material={mat} frustumCulled={false}>
-      <boxGeometry args={[0.018, 0.7, 0.018]} />
+      <boxGeometry args={[0.014, 0.45, 0.014]} />
     </instancedMesh>
   );
 }

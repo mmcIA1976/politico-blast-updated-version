@@ -130,7 +130,6 @@ export function Game() {
                 <BoothIndicator />
                 <Blockade />
                 {santiago && <WetStreet quality={isMobile ? "low" : "high"} />}
-                {level === 6 && !riding && <WetStreet paseo quality={isMobile ? "low" : "high"} />}
                 {level === 6 && !riding && <BilbaoAmbience level={6} />}
                 <Traffic />
                 <SideTraffic />
