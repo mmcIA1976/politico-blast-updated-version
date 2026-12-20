@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Billboard } from "@react-three/drei";
 import { Gabarra, Trainera } from "./Boats";
+import { BilbaoLife } from "./BilbaoLife";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { G, HAIR, JACKETS, Part, PersonFigure, SKINS, TROUSERS, m, newRig, poseRig, type Kind as PKind, type Person, type Rig } from "./CityLife";
@@ -504,6 +505,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
       {fallas && <Mascleta />}
       {theme.park?.ria && <RiaLife side={theme.park.ria} />}
       {theme.txirimiri && <Txirimiri />}
+      {theme.style === "bilbao" && <BilbaoLife />}
       {flies.map((f, i) => (
         <group key={i} ref={(el) => (flyRefs.current[i] = el)}>
           <mesh ref={(el) => (wingRefs.current[i * 2] = el)} geometry={P.wing} material={m(f.c)} position={[0.12, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} />

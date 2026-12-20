@@ -48,6 +48,7 @@ const mistTexture = () => {
   return t;
 };
 
+export const tramInfo = { z: -999 }; // posición del tranvía (para la parada: BilbaoLife)
 const LAMPS = 12;
 // Tranvía de Bilbao: tres coches verdes y blancos por una vía de césped en el jardín, entre el
 // paseo y las casas (como el de Abandoibarra)
@@ -172,6 +173,7 @@ export function BilbaoAmbience({ level }: { level: number }) {
     tramZ.current -= 8 * dt;
     if (tramZ.current < pz - 40) tramZ.current = pz + 55 + Math.random() * 35;
     if (tram.current) tram.current.position.set(TRAM_X, 0, tramZ.current);
+    tramInfo.z = tramZ.current;
     // Bruma sobre la ría: avanza despacio de lado y se recicla delante del jugador
     mistState.forEach((m, i) => {
       m.x += m.v * dt;
