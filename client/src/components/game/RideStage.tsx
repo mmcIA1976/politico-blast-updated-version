@@ -371,7 +371,7 @@ const heliTap = { req: 0 as number };
 
 // ---- Avión: escuadrillas, helicópteros enemigos y sus balas ----
 type PlaneEv = Extract<RideEvent, { kind: "pwave" | "eheli" }> & { done: boolean };
-type EPlane = { on: boolean; x: number; z: number; x0: number; vx: number; t: number; pattern: string; ph: number; hp: number; next: number; shots: number; hitT: number; vzs: number; turn: boolean; turnAt: number; hd: number; old: boolean; brk: number; ph2: number };
+type EPlane = { on: boolean; x: number; z: number; x0: number; vx: number; t: number; pattern: string; ph: number; hp: number; next: number; shots: number; hitT: number; vzs: number; turn: boolean; turnAt: number; hd: number; old: boolean; brk: number; ph2: number; rl: number };
 type EHeli = { on: boolean; x: number; z: number; hz: number; t: number; hp: number; next: number; burst: number; hitT: number; leave: boolean };
 type EShot = { on: boolean; x: number; z: number; vx: number; vz: number; life: number };
 const EP_MAX = 14;
@@ -430,7 +430,7 @@ function makeRun(course: RideEvent[], police = false) {
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
     tanks, sams, bridges, planeEvents,
-    ep: Array.from({ length: EP_MAX }, (): EPlane => ({ on: false, x: 0, z: 0, x0: 0, vx: 0, t: 0, pattern: "v", ph: 0, hp: EP_HP, next: 0, shots: 0, hitT: 0, vzs: -10, turn: false, turnAt: 4, hd: Math.PI, old: false, brk: 0, ph2: 0 })),
+    ep: Array.from({ length: EP_MAX }, (): EPlane => ({ on: false, x: 0, z: 0, x0: 0, vx: 0, t: 0, pattern: "v", ph: 0, hp: EP_HP, next: 0, shots: 0, hitT: 0, vzs: -10, turn: false, turnAt: 4, hd: Math.PI, old: false, brk: 0, ph2: 0, rl: -1 })),
     eh: Array.from({ length: EH_MAX }, (): EHeli => ({ on: false, x: 0, z: 0, hz: 10, t: 0, hp: EH_HP, next: 0, burst: 0, hitT: 0, leave: false })),
     es: Array.from({ length: ES_MAX }, (): EShot => ({ on: false, x: 0, z: 0, vx: 0, vz: 0, life: 0 })),
     missiles: Array.from({ length: MAX_MISSILES }, (): Missile => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, rel: 99 })),
@@ -569,7 +569,7 @@ export function RideStage() {
       blast(c.x, 0.9, c.z, 1.6);
     }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, ep: run.ep.filter((e) => e.on).length, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, ep: run.ep.filter((e) => e.on).length, epl: run.ep.filter((e) => e.on).map((e) => [Math.round(e.x), Math.round(e.z - run.cz), e.old ? 1 : 0, Math.round(e.vzs)]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const finish = () => {
     if (finished.current) return;
@@ -922,9 +922,16 @@ export function RideStage() {
               } else z = top + i * 4.5;
               Object.assign(e, { on: true, x, x0: x, z, vx, t: 0, pattern: ev.pattern, ph: i * 0.8, hp: EP_HP, next: 0.6 + Math.random() * 0.8 + i * 0.25, shots: 1, hitT: 0, vzs: ev.old ? -14 : -10, turn: false, turnAt: ev.old ? -999 : -2 + Math.random() * 9, hd: Math.PI, old: !!ev.old, brk: 0 });
               if (ev.old) {
-                e.z += i * 1.6 + Math.random() * 1.2; // entran escalonados
+                // Formación abierta (sin solaparse), entrando desde fuera de la pantalla por arriba
+                const c = Math.max(-8, Math.min(8, ev.x));
+                const off = i - (ev.n - 1) / 2;
+                e.x = e.x0 = c + off * 5;
+                e.z = top + 2 + Math.abs(off) * 3.5;
+                e.vx = 0;
                 e.ph = Math.random() * 6.28;
-                e.brk = (i - (ev.n - 1) / 2) || (Math.random() < 0.5 ? -1 : 1); // hacia dónde se abren
+                e.brk = off; // hacia qué lado rompen (el del centro sigue recto)
+                e.turnAt = 6 + Math.random() * 4; // dónde hacen la acrobacia
+                e.rl = -1;
               }
             }
           }
@@ -943,14 +950,18 @@ export function RideStage() {
           if (e.old) {
             // Escuadrilla clásica: bajan rápido, cada uno se balancea a su ritmo y al llegar
             // a tu altura la formación se abre hacia los lados
-            if (!e.turn && e.z - r.cz < 3) {
+            // Entran en picado en formación; a media pantalla cada uno rompe hacia su lado
+            // dando un tonel completo y sale por abajo / por el lateral
+            if (!e.turn && e.z - r.cz < e.turnAt) {
               e.turn = true;
-              e.vx += Math.sign(e.brk) * (8 + Math.abs(e.brk) * 2);
+              e.rl = 0;
             }
-            e.vzs += ((e.turn ? -9 : -14) - e.vzs) * Math.min(1, dt * 2);
-            const wob = Math.cos(e.t * 2.2 + e.ph) * 2.2;
-            vxs = e.vx + wob;
-            if (e.pattern === "curve") vxs += Math.cos(e.t * 1.6 + e.ph) * 5;
+            if (e.turn) {
+              e.vx += (Math.sign(e.brk) * 11 - e.vx) * Math.min(1, dt * 3);
+              if (e.rl >= 0) e.rl = e.rl + dt / 0.9 >= 1 ? -2 : e.rl + dt / 0.9; // -2: tonel terminado
+            }
+            e.vzs += ((e.turn ? -8 : -13) - e.vzs) * Math.min(1, dt * 2);
+            vxs = e.vx;
             e.x += vxs * dt;
           } else {
           e.vzs += ((e.turn ? 9 : -10) - e.vzs) * Math.min(1, dt * (e.turn ? 1.6 : 4));
@@ -977,7 +988,7 @@ export function RideStage() {
             blast(e.x, PLANE_Y, e.z, 1.2);
             crash("¡CHOQUE EN EL AIRE!");
           }
-          if (e.z < r.cz - 22 || e.z > r.cz + 30 || Math.abs(e.x) > 45) e.on = false;
+          if (e.z < r.cz - 22 || e.z > r.cz + 40 || Math.abs(e.x) > 45) e.on = false;
         }
         for (const h of r.eh) {
           if (!h.on) continue;
@@ -1525,7 +1536,7 @@ export function RideStage() {
         g.visible = e.on;
         if (e.on) {
           g.position.set(e.x, PLANE_Y - 0.4 + (e.hitT > 0 ? 0.2 : 0), e.z);
-          g.rotation.set(0, e.hd, e.old ? -Math.max(-0.7, Math.min(0.7, e.ph2 * 0.07)) : e.turn ? -Math.sign(e.vx) * 0.6 * Math.min(1, Math.abs(e.vzs) < 6 ? 1 : 0.4) : e.pattern === "curve" ? Math.cos(e.t * 2.0 + e.ph) * 0.6 : 0);
+          g.rotation.set(0, e.hd, e.old ? -Math.max(-0.7, Math.min(0.7, e.ph2 * 0.06)) + (e.rl >= 0 ? (Math.sign(e.brk) || 1) * e.rl * Math.PI * 2 : 0) : e.turn ? -Math.sign(e.vx) * 0.6 * Math.min(1, Math.abs(e.vzs) < 6 ? 1 : 0.4) : e.pattern === "curve" ? Math.cos(e.t * 2.0 + e.ph) * 0.6 : 0);
         }
       });
       r.eh.forEach((h, i) => {
