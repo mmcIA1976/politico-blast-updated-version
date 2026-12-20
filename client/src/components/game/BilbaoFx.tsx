@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { cityTheme, monumentZone } from "./cityThemes";
 import { levelStart } from "./rideConfig";
+import { COLGANTE } from "./bilbao2";
 
 // Bilbao con txirimiri: farolas encendidas con halo y su reflejo en el paseo mojado, y bancos
 // de bruma baja que se mueven despacio sobre la ría.
@@ -75,8 +76,51 @@ function TramCar({ z, front }: { z: number; front?: boolean }) {
 }
 const MISTS = 7;
 
+// Barquilla del Puente Colgante: carro arriba, cables y plataforma con su caseta y pasajeros
+function Barquilla() {
+  const cab = TM.white;
+  const H = COLGANTE.H;
+  const plat = 1.5;
+  return (
+    <group>
+      <mesh geometry={tramBox} material={TM.dark} position={[0, H - 0.25, 0]} scale={[1.2, 0.5, 2.2]} />
+      {[-1, 1].map((a) => [-1, 1].map((c) => (
+        <mesh key={`${a}${c}`} geometry={tramBox} material={TM.dark} position={[a * 0.9, (H + plat) / 2, c * 1.2]} scale={[0.05, H - plat - 0.4, 0.05]} />
+      )))}
+      <mesh geometry={tramBox} material={TM.grey} position={[0, plat, 0]} scale={[4.2, 0.25, 5.2]} />
+      <mesh geometry={tramBox} material={ink} position={[0, plat, 0]} scale={[4.3, 0.33, 5.3]} />
+      <mesh geometry={tramBox} material={cab} position={[0, plat + 1.0, -1.2]} scale={[3.2, 1.8, 2.0]} />
+      <mesh geometry={tramBox} material={ink} position={[0, plat + 1.0, -1.2]} scale={[3.28, 1.88, 2.08]} />
+      <mesh geometry={tramBox} material={TM.green} position={[0, plat + 2.0, -1.2]} scale={[3.4, 0.2, 2.2]} />
+      {[-1, 1].map((a) => <mesh key={a} geometry={tramBox} material={TM.glass} position={[a * 1.62, plat + 1.2, -1.2]} scale={[0.04, 0.7, 1.5]} />)}
+      {/* Pasajeros */}
+      {[[-1.2, 1.2, "#c4362f"], [0.3, 1.6, "#2d5c9e"], [1.3, 0.8, "#e8c23a"]].map(([x, z, c], i) => (
+        <group key={i} position={[x as number, plat + 0.15, z as number]}>
+          <mesh geometry={tramBox} material={tm(c as string)} position={[0, 0.55, 0]} scale={[0.4, 0.9, 0.3]} />
+          <mesh geometry={tramBox} material={tm("#e8b48a")} position={[0, 1.15, 0]} scale={[0.28, 0.3, 0.28]} />
+        </group>
+      ))}
+    </group>
+  );
+}
+
 export function BilbaoAmbience({ level }: { level: number }) {
   const theme = cityTheme(level);
+  // Monumentos: la barquilla que cruza el canal y focos cálidos que los iluminan
+  const mons = useMemo(() => {
+    const out: { x: number; z: number; y: number }[] = [];
+    const mz = monumentZone(level);
+    const side = theme?.monument?.side ?? 1;
+    const colg = mz ? { x: side * COLGANTE.x, z: Math.floor(mz.z / SEG) * SEG + SEG / 2 } : null;
+    if (colg) out.push({ x: colg.x - side * 3, z: colg.z, y: 6 });
+    (theme?.landmarks ?? []).forEach((l) => {
+      const mid = Math.floor((levelStart(level) + l.at) / SEG) * SEG + SEG / 2;
+      const x = l.kind === "guggenheim" ? 19 : l.kind === "zubizuri" ? 16 : 15;
+      out.push({ x: l.side * x, z: mid, y: l.kind === "carola" ? 9 : 5 });
+    });
+    return { lights: out, colg };
+  }, [level, theme]);
+  const gond = useRef<THREE.Group>(null);
   // Tramos sin farolas en el lado de la ciudad: la plaza del monumento y los de los edificios singulares
   const skip = useMemo(() => {
     const out = new Set<number>();
@@ -119,6 +163,7 @@ export function BilbaoAmbience({ level }: { level: number }) {
       }
     }
     for (; n < LAMPS; n++) if (lamps.current[n]) lamps.current[n]!.visible = false;
+    if (gond.current && mons.colg) gond.current.position.set(mons.colg.x, 0, mons.colg.z + Math.sin(t * 0.22) * 6.2);
     // Muelle de la otra orilla con las vías, y el tranvía que pasa cada poco en sentido contrario
     if (quay.current) quay.current.position.z = Math.floor(pz / 20) * 20;
     if (Number.isNaN(tramZ.current)) tramZ.current = pz + 90;
@@ -153,6 +198,14 @@ export function BilbaoAmbience({ level }: { level: number }) {
             <planeGeometry args={[1.3, 6]} />
           </mesh>
         </group>
+      ))}
+      {mons.colg && (
+        <group ref={gond}>
+          <Barquilla />
+        </group>
+      )}
+      {mons.lights.map((m, i) => (
+        <pointLight key={i} position={[m.x, m.y, m.z]} color="#ffd9a0" intensity={12} distance={22} decay={1.8} />
       ))}
       <group ref={quay}>
         <mesh geometry={tramBox} material={TM.quay} position={[-54.3, -0.1, 40]} scale={[4.6, 0.4, 200]} />

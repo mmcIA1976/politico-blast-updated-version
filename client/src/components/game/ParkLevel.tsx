@@ -13,7 +13,8 @@ import { alfonsoXII, puenteVizcaya, puertaAlcala, scaled, torresSerranos } from 
 import { TURIA_WALL_H, artesCiencias, banderines, falla, picnic, turiaWall } from "./valencia";
 import { levelStart } from "./rideConfig";
 import { TuriaBridges } from "./TuriaBridges";
-import { guggenheim, gruaCarola, riaQuay, zubizuri } from "./bilbao";
+import { riaQuay } from "./bilbao";
+import { carola2, guggenheim2, puenteColgante, zubizuri2 } from "./bilbao2";
 import { flowerBed, gardenRing, hedge, orangeTree, palmTree, parkTree } from "./plants";
 import { artes2, falla2, serranos2 } from "./valencia2";
 import { alfonsoMonument, angelCaido, farolaFernandina, ironBench, palacioCristal, parterre } from "./retiro";
@@ -207,9 +208,9 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
   if (t.fallas && !ring) banderines(b, 15);
   if (landmark?.kind === "falla") falla2(b, rnd, landmark.side * 19.5, mid, landmark.side);
   if (landmark?.kind === "artes") artes2(b, landmark.side, mid);
-  if (landmark?.kind === "guggenheim") guggenheim(b, rnd, landmark.side, mid);
-  if (landmark?.kind === "zubizuri") zubizuri(b, landmark.side, mid);
-  if (landmark?.kind === "carola") gruaCarola(b, landmark.side, mid);
+  if (landmark?.kind === "guggenheim") guggenheim2(b, rnd, landmark.side, mid);
+  if (landmark?.kind === "zubizuri") zubizuri2(b, landmark.side, mid);
+  if (landmark?.kind === "carola") carola2(b, landmark.side, mid);
   if (landmark?.kind === "cristal") palacioCristal(b, landmark.side, mid);
   if (landmark?.kind === "angel") angelCaido(b, landmark.side, mid);
 
@@ -260,7 +261,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       for (const zz of [A + 2, Bz - 2]) b.box([0.6, 0.45, 2.4], [s * 14.6, 0.25, zz], "#c9c2b0", 0.05);
     }
     if (t.monument?.kind === "serranos") serranos2(scaled(b, mx, mid, 0.5, 0.42, 0.06), mx, mid);
-    else if (t.monument?.kind === "vizcaya") puenteVizcaya(scaled(b, mx, mid, 0.55, 0.52, 0), mx, mid);
+    else if (t.monument?.kind === "vizcaya") puenteColgante(b, s, mid);
   }
   // Suelo con textura: paseo y césped (UV en metros / TILE para que empalme entre tramos)
   const plane = (x0: number, x1: number, z0: number, z1: number, y: number) => {
