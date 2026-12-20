@@ -379,7 +379,7 @@ const EH_MAX = 3;
 const ES_MAX = 40;
 const EP_HP = 2;
 const EH_HP = 8;
-const ESHOT_V = 15; // respecto a la vista
+const ESHOT_V = 22; // respecto a la vista: claramente más rápidas que el avión que las dispara
 
 function makeRun(course: RideEvent[], police = false) {
   const planeEvents: PlaneEv[] = [];
@@ -936,7 +936,7 @@ export function RideStage() {
             e.shots--;
             fireAt(e.x, e.z - 1.5);
           }
-          if (r.roll <= 0 && Math.abs(e.x - r.x) < 2.2 && Math.abs(e.z - r.z) < 2.2) {
+          if (r.roll <= 0 && Math.abs(e.x - r.x) < 1.8 && Math.abs(e.z - r.z) < 1.8) {
             e.on = false;
             blast(e.x, PLANE_Y, e.z, 1.2);
             crash("¡CHOQUE EN EL AIRE!");
@@ -1346,7 +1346,7 @@ export function RideStage() {
           }
         }
         for (const e of r.ep)
-          if (s.on && e.on && Math.abs(s.x - e.x) < 1.9 && Math.abs(s.z - e.z) < 1.8) {
+          if (s.on && e.on && Math.abs(s.x - e.x) < 1.6 && Math.abs(s.z - e.z) < 1.5) {
             s.on = false;
             e.hp--;
             e.hitT = 0.1;
@@ -1510,7 +1510,7 @@ export function RideStage() {
         g.visible = sh.on;
         if (sh.on) {
           g.position.set(sh.x, PLANE_Y, sh.z);
-          g.rotation.y = Math.atan2(sh.vx, sh.vz + r.speed);
+          g.rotation.y = Math.atan2(sh.vx, sh.vz); // en pantalla se mueven con (vx, vz)
         }
       });
     }
@@ -1777,7 +1777,7 @@ export function RideStage() {
         ))}
         {plane &&
           run.ep.map((_, i) => (
-            <group key={`ep${i}`} ref={(el) => (epRefs.current[i] = el)} visible={false} scale={0.95}>
+            <group key={`ep${i}`} ref={(el) => (epRefs.current[i] = el)} visible={false} scale={0.76}>
               <Fighter color="#5b6672" />
             </group>
           ))}
@@ -1790,11 +1790,11 @@ export function RideStage() {
         {plane &&
           run.es.map((_, i) => (
             <group key={`es${i}`} ref={(el) => (esRefs.current[i] = el)} visible={false}>
-              <mesh material={tracerHead}>
-                <sphereGeometry args={[0.2, 8, 6]} />
+              <mesh material={tracerHead} scale={[0.13, 0.13, 0.3]}>
+                <sphereGeometry args={[1, 8, 6]} />
               </mesh>
-              <mesh material={tracerTail} position={[0, 0, -0.6]} rotation={[-Math.PI / 2, 0, 0]}>
-                <coneGeometry args={[0.15, 1.2, 6]} />
+              <mesh material={tracerTail} position={[0, 0, -0.75]} rotation={[-Math.PI / 2, 0, 0]}>
+                <coneGeometry args={[0.11, 1.4, 6]} />
               </mesh>
             </group>
           ))}
@@ -1844,7 +1844,7 @@ export function RideStage() {
         </group>
         <group ref={tilt}>
           {plane ? (
-            <group scale={1.08}>
+            <group scale={0.86}>
               <Fighter ref={prop} />
             </group>
           ) : heli ? (
