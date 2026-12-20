@@ -210,7 +210,7 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
       out.push({ kind: "sam", z: z + 12, x: pick(-14, -5) });
       if (rnd() < 0.5) out.push({ kind: "sam", z: z + 18, x: pick(5, 14) });
     } else if (kind === "heli") out.push({ kind: "eheli", z, x: pick(-8, 8) });
-    else out.push({ kind: "pwave", z, pattern: kind, n: kind === "v" ? 5 : 4, x: pick(-10, 10) });
+    else out.push({ kind: "pwave", z, pattern: kind, n: 3, x: pick(-10, 10) }); // escuadrillas de tres
     z += pick(34, 42);
   }
   return out;
