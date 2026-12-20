@@ -658,7 +658,7 @@ export function RideStage() {
         }
         steer = Math.abs(tx - r.x) < 0.3 ? 0 : Math.sign(tx - r.x);
       }
-      r.vx += (steer * (heli || plane ? 14 : 11) - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
+      r.vx += (steer * (plane ? 18.2 : heli ? 14 : 11) - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
       // Avión: puede llegar a los bordes de la pantalla, sea cual sea su anchura
       const planeLim = Math.max(PLANE_LIMIT, 30 * Math.tan(THREE.MathUtils.degToRad(30)) * (camera as THREE.PerspectiveCamera).aspect - 3);
       const XL = plane ? planeLim : heli ? HELI_LIMIT : BIKE_LIMIT;
@@ -667,7 +667,7 @@ export function RideStage() {
       if (plane) {
         // La vista avanza sola; el avión se mueve por la pantalla, también adelante y atrás
         const fw = (keys.forward || tc.forward ? 1 : 0) - (keys.back || tc.back ? 1 : 0);
-        r.voz += (fw * 12 - r.voz) * Math.min(1, dt * 8);
+        r.voz += (fw * 15.6 - r.voz) * Math.min(1, dt * 8);
         r.oz = Math.max(PLANE_OZ[0], Math.min(PLANE_OZ[1], r.oz + r.voz * dt));
         r.cz += r.speed * dt;
         r.z = r.cz + r.oz;
