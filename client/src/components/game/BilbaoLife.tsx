@@ -132,6 +132,11 @@ export function BilbaoLife() {
     return out;
   }, [theme]);
 
+  // Tramos de la ría con monumento (Zubizuri, grúa): ahí no se ponen pescadores
+  const riaMids = useMemo(
+    () => (theme?.landmarks ?? []).filter((l) => l.side === -1).map((l) => Math.floor((levelStart(level) + l.at) / 30) * 30 + 15),
+    [theme],
+  );
   // ---- Gente ----
   const waiting = useMemo(() => [mk({ kind: "umbrella" }), mk(), mk({ kind: "umbrella" })], []);
   const fishers = useMemo(() => [mk({ jacket: "#2f5a3a", hat: true, umbrella: "#2f3a2a" }), mk({ jacket: "#e8c23a", hat: true, umbrella: "#3a3a48" }), mk({ jacket: "#3a4a6a" })], []);
@@ -172,7 +177,8 @@ export function BilbaoLife() {
     if (waitRef.current) waitRef.current.visible = t - boarded.current > 14;
     // Pescadores repartidos por la barandilla, con algún pez que salta
     [8, 52, 80].forEach((z0, k) => {
-      const z = place(z0);
+      let z = place(z0);
+      for (const m of riaMids) if (Math.abs(z - m) < 10) z = m + (z < m ? -10 : 10);
       fishRefs.current[k]?.position.set(-12.7, 0, z);
       const f = jumpRefs.current[k];
       if (f) {

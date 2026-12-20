@@ -262,7 +262,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const parts = useRef<(THREE.Group | null)[][]>([]);
 
   // Puestos fijos en el césped del lado derecho (el izquierdo tiene el estanque)
-  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "txikiteo", "balloons"] : theme.park?.retiro ? ["icecream", "barquillero", "balloons", "accordion"] : ["icecream", "balloons"];
+  const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "balloons"] : theme.park?.retiro ? ["icecream", "barquillero", "balloons", "accordion"] : ["icecream", "balloons"];
   const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: stallKinds.length > 3 ? 6 + i * 16 : 12 + i * 22 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
   const landmarkMids = useMemo(
     () => (theme.landmarks ?? []).filter((l) => l.side === 1).map((l) => Math.floor((levelStart(level) + l.at) / 30) * 30 + 15),
