@@ -65,7 +65,7 @@ export function puenteColgante(b: Builder, s: number, mid: number) {
 
 // ---------- Museo Guggenheim ----------
 // Volúmenes curvos de titanio con juntas de las placas, muro cortina de cristal, cuerpo de
-// piedra caliza, explanada y una jardinera de flores original delante (no la escultura).
+// piedra caliza y explanada.
 export function guggenheim2(b: Builder, rnd: Rnd, s: number, mid: number) {
   // El museo se aparta 4 m para dejar paso al tranvía, que cruza la explanada
   const X = (x: number) => s * (x >= 20 ? x + 4 : x);
@@ -107,22 +107,6 @@ export function guggenheim2(b: Builder, rnd: Rnd, s: number, mid: number) {
   });
   // Torre de piedra junto al puente (detalle, sin la obra de arte del arco)
   b.box([2.2, 16, 2.2], [X(38), 8, mid - 12], "#cfc4a6", 0.06);
-  // Jardinera de flores original: tres anillos escalonados de flores junto al paseo
-  const fx = s * 15.9;
-  const fz = mid - 5;
-  const flowers = ["#ff4d6d", "#ffd34d", "#ffffff", "#c06ad8", "#ff8a1a", "#7ad0f0"];
-  for (let tier = 0; tier < 3; tier++) {
-    const r = 2.6 - tier * 0.8;
-    const y = 0.4 + tier * 0.7;
-    b.shape(cylY, [fx, y, fz], [r, 0.7, r], "#8f8a80", 0.04);
-    b.shape(cylY, [fx, y + 0.38, fz], [r - 0.12, 0.08, r - 0.12], "#3a6b35", 0);
-    const n = Math.round(r * 9);
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      b.shape(ball, [fx + Math.cos(a) * (r - 0.35), y + 0.5, fz + Math.sin(a) * (r - 0.35)], [0.24, 0.22, 0.24], flowers[Math.floor(rnd() * flowers.length)], 0);
-    }
-  }
-  b.shape(ball, [fx, 2.9, fz], [0.6, 0.6, 0.6], "#3f8a3f", 0.04);
 }
 
 // ---------- Pasarela Zubizuri ----------
