@@ -55,7 +55,7 @@ export type RideEvent =
   | { kind: "punks"; z: number; sides: (-1 | 1)[] }
   | { kind: "jump"; z: number; x: number } // rampa en x; después, el puente roto
   | { kind: "spikes"; z: number; side: -1 | 1; full: boolean } // policía que tira una cadena de pinchos
-  | { kind: "tank"; z: number; x: number } // tanque en la calzada (helicóptero)
+  | { kind: "tank"; z: number; x: number; hp?: number } // tanque en la calzada (helicóptero y avión)
   | { kind: "sam"; z: number; x: number } // batería lanzamisiles (en cualquier punto del ancho)
   | { kind: "bridge"; z: number } // puente por encima: hay que pasar por debajo en vuelo raso
   | { kind: "pwave"; z: number; pattern: "dive" | "behind" | "arc" | "loop" | "stalker" | "scissor" | "bomber"; x: number } // avión enemigo con su maniobra
@@ -250,6 +250,13 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
   // Un 30% menos de aviones (los dos bombarderos se quedan): se quitan 3 de cada 10, repartidos
   let idx = 0;
   const kept = out.filter((e) => !(e.kind === "pwave" && e.pattern !== "bomber" && [1, 4, 7].includes(idx++ % 10)));
+  // Seis tanques parados en la carretera, lejos de los bombarderos
+  const bz = kept.filter((e) => e.kind === "pwave" && e.pattern === "bomber").map((e) => e.z);
+  for (let i = 0; i < 6; i++) {
+    let tz = length * (0.12 + i * 0.15);
+    while (bz.some((b) => Math.abs(b - tz) < 70)) tz += 20;
+    if (tz < length - 30) kept.push({ kind: "tank", z: tz, x: pick(-4, 4), hp: 6 });
+  }
   // Exactamente tres cajas de misiles repartidas por el recorrido
   // (la primera, antes del primer helicóptero, para poder usarla contra él)
   const heli1 = kept.find((e) => e.kind === "eheli")?.z ?? length * 0.25;

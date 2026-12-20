@@ -418,7 +418,7 @@ function makeRun(course: RideEvent[], police = false) {
     else if (e.kind === "jump") jumps.push({ z: e.z, x: e.x });
     else if (e.kind === "spikes")
       spikers.push({ x: e.side * PUNK_X, z: e.z, side: e.side, full: e.full, alive: true, anim: 0, thrown: false, strip: 0, dieT: 0, refs: { current: { root: null, arm: null, flash: null } }, stripRef: { current: null } });
-    else if (e.kind === "tank") tanks.push({ x: e.x, z: e.z, hp: TANK_HP, alive: true, aim: 0, next: -1, dieT: 0, hitT: 0, turret: { current: null }, root: { current: null }, wreck: { current: null } });
+    else if (e.kind === "tank") tanks.push({ x: e.x, z: e.z, hp: e.hp ?? TANK_HP, alive: true, aim: 0, next: -1, dieT: 0, hitT: 0, turret: { current: null }, root: { current: null }, wreck: { current: null } });
     else if (e.kind === "sam") sams.push({ x: e.x, z: e.z, side: e.x < 0 ? -1 : 1, hp: SAM_HP, alive: true, aim: 0, next: -1, fired: 0, dieT: 0, hitT: 0, rack: { current: null }, root: { current: null }, wreck: { current: null } });
     else if (e.kind === "bridge") bridges.push(e.z);
     else if (e.kind === "pwave" || e.kind === "eheli") planeEvents.push({ ...e, done: false });
@@ -457,6 +457,7 @@ function makeRun(course: RideEvent[], police = false) {
     eb: Array.from({ length: EB_MAX }, (): EPlane => newEPlane(true)),
     eh: Array.from({ length: EH_MAX }, (): EHeli => ({ on: false, x: 0, z: 0, hz: 10, t: 0, hp: EH_HP, next: 0, burst: 0, hitT: 0, leave: false })),
     es: Array.from({ length: ES_MAX }, (): EShot => ({ on: false, x: 0, z: 0, vx: 0, vz: 0, life: 0 })),
+    ts: Array.from({ length: 6 }, (): EShot => ({ on: false, x: 0, z: 0, vx: 0, vz: 0, life: 0 })), // obuses de los tanques (avión)
     missiles: Array.from({ length: MAX_MISSILES }, (): Missile => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, rel: 99 })),
     roll: 0, rollDir: 0, rollCd: 0, tapL: -9, tapR: -9, prevL: false, prevR: false,
     chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0, ref: { current: null }, wreck: { current: null } })),
@@ -509,6 +510,7 @@ export function RideStage() {
   const ehRefs = useRef<(THREE.Group | null)[]>([]);
   const ehRotors = useRef<HeliRefs[]>(Array.from({ length: EH_MAX }, () => ({ main: null, tail: null })));
   const esRefs = useRef<(THREE.Group | null)[]>([]);
+  const tsRefs = useRef<(THREE.Group | null)[]>([]);
   // La vista cenital del avión cambia el "arriba" de la cámara: se deja como estaba al salir
   useEffect(() => () => void camera.up.set(0, 1, 0), [camera]);
   // Doble toque ←/→ (o A/D) para el alabeo del helicóptero
@@ -957,6 +959,7 @@ export function RideStage() {
           r.eb.forEach((e) => e.on && look(e.x, e.z));
           r.eh.forEach((h) => h.on && look(h.x, h.z));
           r.sams.forEach((k) => k.alive && look(k.x, k.z));
+          r.tanks.forEach((k) => k.alive && look(k.x, k.z));
           const sp = 30; // respecto a la vista
           let rvx = m.vx, rvz = m.vz - r.speed;
           const cur = Math.atan2(rvx, rvz);
@@ -993,6 +996,14 @@ export function RideStage() {
               h.on = false;
               st.addScore(500);
               blast(h.x, PLANE_Y - 1, h.z, 1.6);
+            }
+          for (const k of r.tanks)
+            if (m.on && k.alive && Math.abs(m.x - k.x) < 2.2 && Math.abs(m.z - k.z) < 2.8) {
+              boom();
+              k.alive = false;
+              k.dieT = 0;
+              st.addScore(400);
+              blast(k.x, 1.0, k.z, 1.7);
             }
           for (const k of r.sams)
             if (m.on && k.alive && Math.abs(m.x - k.x) < 2.2 && Math.abs(m.z - k.z) < 2.8) {
@@ -1252,6 +1263,43 @@ export function RideStage() {
             m.on = false;
             blast(m.x, m.y, m.z, 0.9);
             crash("¡MISIL!");
+          }
+        }
+        // Tanques parados en la carretera: si te pones en la línea de su cañón, avisan con un
+        // fogonazo y disparan un obús recto hacia abajo de la pantalla
+        for (const k of r.tanks) {
+          k.hitT = Math.max(0, k.hitT - dt);
+          if (!k.alive) {
+            k.dieT += dt;
+            continue;
+          }
+          const rel = k.z - r.cz;
+          if (k.aim > 0) {
+            k.aim -= dt;
+            if (k.aim <= 0) {
+              const sh = r.ts.find((q) => !q.on);
+              if (sh) {
+                Object.assign(sh, { on: true, x: k.x, z: k.z - 2.6, vx: 0, vz: -ESHOT_V, life: 4 });
+                sfxEnemyShot();
+                vfx("muzzle", k.x, 2.0, k.z - 2.6, 0, -1, 1.4);
+              }
+              k.next = r.t + 2;
+            }
+          } else if (rel < 15 && rel > -8 && r.z < k.z - 3 && Math.abs(r.x - k.x) < 2.5 && r.t > k.next) k.aim = 0.5;
+        }
+        for (const sh of r.ts) {
+          if (!sh.on) continue;
+          sh.life -= dt;
+          const pz = sh.z;
+          sh.z += (sh.vz + r.speed) * dt;
+          if (sh.life <= 0 || sh.z < r.cz - 22) {
+            sh.on = false;
+            continue;
+          }
+          if (r.roll <= 0 && Math.abs(r.x - sh.x) < 0.9 && r.z <= pz + 0.8 && r.z >= sh.z - 0.8) {
+            sh.on = false;
+            vfx("hitPlayer", r.x, PLANE_Y, r.z, 0, -1);
+            crash("¡TE HA DADO UN OBÚS!");
           }
         }
         for (const sh of r.es) {
@@ -1745,6 +1793,15 @@ export function RideStage() {
           if (ro.tail) ro.tail.rotation.x += dt * 40;
         }
       });
+      r.ts.forEach((sh, i) => {
+        const g = tsRefs.current[i];
+        if (!g) return;
+        g.visible = sh.on;
+        if (sh.on) {
+          g.position.set(sh.x, PLANE_Y - 0.5, sh.z);
+          g.rotation.set(0, Math.PI, 0);
+        }
+      });
       r.es.forEach((sh, i) => {
         const g = esRefs.current[i];
         if (!g) return;
@@ -1764,7 +1821,7 @@ export function RideStage() {
       }
       if (k.wreck.current) k.wreck.current.visible = !k.alive;
       if (k.turret.current && k.alive) {
-        const want = Math.atan2(-(r.x - k.x), -(r.z - k.z));
+        const want = plane ? 0 : Math.atan2(-(r.x - k.x), -(r.z - k.z)); // en avión, cañón fijo hacia abajo
         k.turret.current.rotation.y += (want - k.turret.current.rotation.y) * Math.min(1, dt * 4);
         k.turret.current.position.y = 1.2 + (k.aim > 0 ? Math.sin(t * 60) * 0.03 : 0);
       }
@@ -2040,6 +2097,7 @@ export function RideStage() {
               <Fighter color="#5b6672" />
             </group>
           ))}
+        {plane && run.ts.map((_, i) => <TankShell key={`pts${i}`} ref={(el) => (tsRefs.current[i] = el)} />)}
         {plane &&
           run.pm.map((_, i) => (
             <group key={`pm${i}`} ref={(el) => (pmRefs.current[i] = el)} visible={false} scale={1.3}>
