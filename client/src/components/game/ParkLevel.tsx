@@ -9,7 +9,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { TILE, grassTexture, alberoTexture, gravelTexture, waterTexture } from "./parkTextures";
 import { building } from "./buildings";
 import { MONUMENT_RADIUS, SIDE_MONUMENT_X, lakeZone, monumentZone, type CityTheme } from "./cityThemes";
-import { alfonsoXII, puenteVizcaya, puertaAlcala, scaled, torresSerranos } from "./monuments";
+import { alfonsoXII, puertaAlcala, scaled, torresSerranos } from "./monuments";
 import { TURIA_WALL_H, artesCiencias, banderines, falla, picnic, turiaWall } from "./valencia";
 import { levelStart } from "./rideConfig";
 import { TuriaBridges } from "./TuriaBridges";
@@ -136,11 +136,15 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
         for (let k = 0; k < 4; k++) b.shape(leaf, [ax + Math.cos(k * 1.6) * 1.6, 4.3 + (k % 2) * 0.5, az + Math.sin(k * 1.6) * 1.6], [0.16, 0.22, 0.16], "#f2efe0", 0.03);
       }
     }
+    // Bilbao: el tranvía va por una vía de césped en mitad del jardín (x de 18,3 a 21,7);
+    // el seto, el parterre y los árboles se apartan de ella
+    const tramLane = t.style === "bilbao" && s === 1;
+    const hedgeX = tramLane ? 15.9 : 17.5;
     // Seto bajo de boj recortado, con huecos y bolas de boj podadas entre tramos
     for (let z = 0.5; z < SEG; z += 7) {
       if (inPlaza(s, z + 2.5)) continue;
-      hedge(b, s * 17.5, z + 2.3, 4.6, true, 0.5, 0.55);
-      b.shape(topBall, [s * 17.5, 0.42, z + 5.6], [0.42, 0.4, 0.42], "#2f6e34", 0.035);
+      hedge(b, s * hedgeX, z + 2.3, 4.6, true, 0.5, 0.55);
+      b.shape(topBall, [s * hedgeX, 0.42, z + 5.6], [0.42, 0.4, 0.42], "#2f6e34", 0.035);
     }
     // Retiro: bancos de forja junto al paseo y parterres de boj a la francesa
     if (p.retiro) {
@@ -148,10 +152,10 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
       if (!inPlaza(s, 10)) parterre(b, s * 20.5, 10, p.flowers);
     }
     // Parterre de flores
-    else if (!inPlaza(s, 10)) flowerBed(b, s * 20.5, 10, 3.2, 5, p.flowers);
+    else if (!inPlaza(s, 10) && !tramLane) flowerBed(b, s * 20.5, 10, 3.2, 5, p.flowers);
     // Árboles en el césped
     for (let tz = 2 + rnd() * 3; tz < SEG - 1; tz += 5 + rnd() * 4) {
-      const tx = s * (19.6 + rnd() * 3.2);
+      const tx = s * (tramLane ? 23.2 + rnd() * 0.7 : 19.6 + rnd() * 3.2);
       if (inPlaza(s, tz)) continue;
       // Ni dentro del estanquillo de patos ni encima del parterre
       if (Math.abs(tz - 10) < 3.6) continue;

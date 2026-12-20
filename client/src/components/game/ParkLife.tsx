@@ -291,13 +291,14 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const leaves = useMemo(
     () =>
       Array.from({ length: fallas ? 90 : 50 }, (_, i) => ({
-        x: fallas ? (Math.random() - 0.5) * 34 : (i % 2 ? 1 : -1) * (12 + Math.random() * 4),
+        // (con ría a un lado, solo sobre el césped del otro: nada flotando sobre el agua)
+        x: fallas ? (Math.random() - 0.5) * 34 : theme.park?.ria ? -theme.park.ria * (13.5 + Math.random() * 7) : (i % 2 ? 1 : -1) * (12 + Math.random() * 4),
         y: Math.random() * 5,
         z: Math.random() * 60 - 10,
         s: Math.random() * 6,
         c: fallas ? ["#e8392f", "#ffd34d", "#2d5c9e", "#3cb371", "#ff7ad9", "#ffffff", "#ff8a1a"][i % 7] : ["#e8a23d", "#d9644a", "#ffd34d", "#c8603a"][i % 4],
       })),
-    [fallas],
+    [fallas, theme],
   );
   const leafRefs = useRef<(THREE.Mesh | null)[]>([]);
   const flies = useMemo(() => Array.from({ length: 7 }, (_, i) => ({ x: (i % 2 ? 1 : -1) * (15 + Math.random() * 6), z: i * 8, c: ["#ffd400", "#ff7ad9", "#5fe0ff", "#ffffff"][i % 4], p: i })), []);

@@ -49,11 +49,12 @@ const mistTexture = () => {
 };
 
 const LAMPS = 12;
-// Tranvía de Bilbao por la otra orilla de la ría: tres coches verdes y blancos
-const TRAM_X = -54.2;
+// Tranvía de Bilbao: tres coches verdes y blancos por una vía de césped en el jardín, entre el
+// paseo y las casas (como el de Abandoibarra)
+const TRAM_X = 20;
 const tramBox = new THREE.BoxGeometry(1, 1, 1);
 const tm = (c: string) => new THREE.MeshToonMaterial({ color: c });
-const TM = { green: tm("#2f8a4a"), white: tm("#f2f2ee"), glass: new THREE.MeshBasicMaterial({ color: "#ffe9a8", toneMapped: false }), dark: tm("#2a2d33"), grey: tm("#8c8f94"), rail: tm("#6b6e73"), quay: tm("#9b968a") };
+const TM = { green: tm("#2f8a4a"), white: tm("#f2f2ee"), glass: new THREE.MeshBasicMaterial({ color: "#ffe9a8", toneMapped: false }), dark: tm("#2a2d33"), grey: tm("#8c8f94"), rail: tm("#9a9ea5"), quay: tm("#9b968a"), sleeper: tm("#5d5a55"), pole: tm("#3a3f47"), wire: new THREE.MeshBasicMaterial({ color: "#1c1c20" }) };
 const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 function TramCar({ z, front }: { z: number; front?: boolean }) {
   const L = 8.2;
@@ -74,7 +75,7 @@ function TramCar({ z, front }: { z: number; front?: boolean }) {
     </group>
   );
 }
-const MISTS = 7;
+const MISTS = 12;
 
 // Barquilla del Puente Colgante: carro arriba, cables y plataforma con su caseta y pasajeros
 function Barquilla() {
@@ -135,13 +136,13 @@ export function BilbaoAmbience({ level }: { level: number }) {
   const glowMat = useMemo(() => new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85, toneMapped: false }), [glowTex]);
   const poolMat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42, toneMapped: false }), [poolTex]);
   const streakMat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3, toneMapped: false }), [poolTex]);
-  const mistMat = useMemo(() => new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.45, fog: true }), [mistTex]);
+  const mistMat = useMemo(() => new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.25, fog: true }), [mistTex]);
   const lamps = useRef<(THREE.Group | null)[]>([]);
   const tram = useRef<THREE.Group>(null);
   const quay = useRef<THREE.Group>(null);
   const tramZ = useRef(NaN);
   const mists = useRef<(THREE.Sprite | null)[]>([]);
-  const mistState = useMemo(() => Array.from({ length: MISTS }, (_, i) => ({ x: -26 - Math.random() * 16, z: NaN, dz: i * 12 - 18, v: 0.3 + Math.random() * 0.5, s: 14 + Math.random() * 10 })), []);
+  const mistState = useMemo(() => Array.from({ length: MISTS }, (_, i) => ({ x: -24 - Math.random() * 20, z: NaN, dz: i * 7 - 18, v: 0.25 + Math.random() * 0.4, s: 12 + Math.random() * 8 })), []);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -164,11 +165,12 @@ export function BilbaoAmbience({ level }: { level: number }) {
     }
     for (; n < LAMPS; n++) if (lamps.current[n]) lamps.current[n]!.visible = false;
     if (gond.current && mons.colg) gond.current.position.set(mons.colg.x, 0, mons.colg.z + Math.sin(t * 0.22) * 6.2);
-    // Muelle de la otra orilla con las vías, y el tranvía que pasa cada poco en sentido contrario
-    if (quay.current) quay.current.position.z = Math.floor(pz / 20) * 20;
-    if (Number.isNaN(tramZ.current)) tramZ.current = pz + 90;
-    tramZ.current -= 9 * dt;
-    if (tramZ.current < pz - 60) tramZ.current = pz + 120 + Math.random() * 80;
+    // Vía del tranvía (se mueve con el jugador a saltos de 15 m) y el tranvía, que viene de
+    // frente cada poco por el jardín
+    if (quay.current) quay.current.position.z = Math.floor(pz / 15) * 15;
+    if (Number.isNaN(tramZ.current)) tramZ.current = pz + 45;
+    tramZ.current -= 8 * dt;
+    if (tramZ.current < pz - 40) tramZ.current = pz + 55 + Math.random() * 35;
     if (tram.current) tram.current.position.set(TRAM_X, 0, tramZ.current);
     // Bruma sobre la ría: avanza despacio de lado y se recicla delante del jugador
     mistState.forEach((m, i) => {
@@ -179,9 +181,9 @@ export function BilbaoAmbience({ level }: { level: number }) {
       if (Number.isNaN(m.z)) m.z = pz + m.dz;
       if (m.z < pz - 22) m.z += 84; // se recicla por delante
       const z = m.z;
-      sp.position.set(m.x, 1.6 + Math.sin(t * 0.3 + i) * 0.3, z);
-      sp.scale.set(m.s, m.s * 0.4, 1);
-      sp.material.opacity = 0.36 + Math.sin(t * 0.2 + i * 1.7) * 0.1;
+      sp.position.set(m.x, 0.5 + Math.sin(t * 0.3 + i) * 0.1, z);
+      sp.scale.set(m.s, m.s * 0.14, 1);
+      sp.material.opacity = 0.2 + Math.sin(t * 0.2 + i * 1.7) * 0.06;
     });
   });
 
@@ -208,11 +210,31 @@ export function BilbaoAmbience({ level }: { level: number }) {
         <pointLight key={i} position={[m.x, m.y, m.z]} color="#ffd9a0" intensity={12} distance={22} decay={1.8} />
       ))}
       <group ref={quay}>
-        <mesh geometry={tramBox} material={TM.quay} position={[-54.3, -0.1, 40]} scale={[4.6, 0.4, 200]} />
+        {/* Carriles sobre el césped, traviesas y postes de la catenaria con su cable */}
         {[-0.72, 0.72].map((d) => (
-          <mesh key={d} geometry={tramBox} material={TM.rail} position={[TRAM_X + d, 0.12, 40]} scale={[0.1, 0.06, 200]} />
+          <mesh key={d} geometry={tramBox} material={TM.rail} position={[TRAM_X + d, 0.09, 30]} scale={[0.1, 0.08, 120]} />
         ))}
+        {Array.from({ length: 160 }, (_, i) => (
+          <mesh key={i} geometry={tramBox} material={TM.sleeper} position={[TRAM_X, 0.04, -30 + i * 0.75]} scale={[2.0, 0.05, 0.22]} />
+        ))}
+        {Array.from({ length: 9 }, (_, i) => (
+          <group key={i} position={[TRAM_X + 1.9, 0, -30 + i * 15]}>
+            <mesh geometry={tramBox} material={TM.pole} position={[0, 2.6, 0]} scale={[0.14, 5.2, 0.14]} />
+            <mesh geometry={tramBox} material={TM.pole} position={[-1.0, 5.0, 0]} scale={[2.1, 0.08, 0.08]} />
+          </group>
+        ))}
+        <mesh geometry={tramBox} material={TM.wire} position={[TRAM_X, 4.95, 30]} scale={[0.03, 0.03, 120]} />
       </group>
+      {/* Puente del tranvía sobre el canal, junto al Puente Colgante */}
+      {mons.colg && (
+        <group position={[TRAM_X, 0, mons.colg.z]}>
+          <mesh geometry={tramBox} material={TM.quay} position={[0, 0.02, 0]} scale={[3.4, 0.3, 9.6]} />
+          <mesh geometry={tramBox} material={ink} position={[0, 0.02, 0]} scale={[3.48, 0.38, 9.68]} />
+          {[-1.7, 1.7].map((d) => (
+            <mesh key={d} geometry={tramBox} material={TM.pole} position={[d, 0.55, 0]} scale={[0.08, 0.8, 9.6]} />
+          ))}
+        </group>
+      )}
       <group ref={tram} rotation={[0, Math.PI, 0]}>
         <TramCar z={0} front />
         <TramCar z={-8.6} />

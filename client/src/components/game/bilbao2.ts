@@ -67,7 +67,8 @@ export function puenteColgante(b: Builder, s: number, mid: number) {
 // Volúmenes curvos de titanio con juntas de las placas, muro cortina de cristal, cuerpo de
 // piedra caliza, explanada y una jardinera de flores original delante (no la escultura).
 export function guggenheim2(b: Builder, rnd: Rnd, s: number, mid: number) {
-  const X = (x: number) => s * x;
+  // El museo se aparta 4 m para dejar paso al tranvía, que cruza la explanada
+  const X = (x: number) => s * (x >= 20 ? x + 4 : x);
   // Explanada de piedra hasta el paseo
   b.box([30, 0.12, 30], [X(29), 0.0, mid], "#d6d0c4");
   for (let z = -14; z <= 14; z += 2) b.box([30, 0.01, 0.06], [X(29), 0.065, mid + z], "#bdb6a8");
@@ -107,7 +108,7 @@ export function guggenheim2(b: Builder, rnd: Rnd, s: number, mid: number) {
   // Torre de piedra junto al puente (detalle, sin la obra de arte del arco)
   b.box([2.2, 16, 2.2], [X(38), 8, mid - 12], "#cfc4a6", 0.06);
   // Jardinera de flores original: tres anillos escalonados de flores junto al paseo
-  const fx = X(17.5);
+  const fx = s * 15.9;
   const fz = mid - 5;
   const flowers = ["#ff4d6d", "#ffd34d", "#ffffff", "#c06ad8", "#ff8a1a", "#7ad0f0"];
   for (let tier = 0; tier < 3; tier++) {

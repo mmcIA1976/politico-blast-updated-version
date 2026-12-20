@@ -418,41 +418,6 @@ export function torresSerranos(b: Builder, x: number, z: number) {
   for (let i = 0; i < 4; i++) b.box([1.1, 0.12, 0.06], [x + 6.55, 17.85 + i * 0.22, z], "#d4101f", 0);
 }
 
-// ---------- Puente de Vizcaya (Bilbao): puente transbordador sobre la ría ----------
-// Va a lo largo del eje z, con una torre en cada orilla.
-export function puenteVizcaya(b: Builder, x: number, z: number) {
-  const iron = "#8b2c2c";
-  const ironDark = "#5a1d1d";
-  const H = 19;
-  for (const tz of [z - 10, z + 10]) {
-    // Torre de celosía: cuatro patas que se estrechan y travesaños
-    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-      for (let y = 0; y < H; y += 1) {
-        const w = 1.8 - (y / H) * 1.1;
-        b.box([0.3, 1.02, 0.3], [x + dx * w, y + 0.5, tz + dz * w], iron, 0.03);
-      }
-    }
-    for (let y = 1.5; y < H; y += 3) {
-      const w = 1.8 - (y / H) * 1.1;
-      b.box([w * 2, 0.2, 0.2], [x, y, tz - w], ironDark, 0);
-      b.box([w * 2, 0.2, 0.2], [x, y, tz + w], ironDark, 0);
-      b.box([0.2, 0.2, w * 2], [x - w, y, tz], ironDark, 0);
-      b.box([0.2, 0.2, w * 2], [x + w, y, tz], ironDark, 0);
-    }
-    b.box([2, 1, 2], [x, H + 0.5, tz], iron, 0.06);
-    b.box([1.2, 0.6, 1.2], [x, 0.3, tz], "#8c8c99", 0.05);
-  }
-  // Viga superior de celosía
-  b.box([1.6, 0.3, 22], [x, H + 1.3, z], iron, 0.05);
-  b.box([1.6, 0.3, 22], [x, H - 0.2, z], iron, 0.05);
-  for (let k = -10; k <= 10; k += 1.2) b.box([1.6, 1.5, 0.15], [x, H + 0.55, z + k], ironDark, 0);
-  // Barquilla colgada sobre la ría
-  for (const o of [-0.9, 0.9]) b.box([0.05, H - 4.2, 0.05], [x + o, (H + 3.6) / 2 + 0.6, z], "#222222", 0);
-  b.box([3.4, 0.25, 3.4], [x, 3.1, z], "#ffffff", 0.05);
-  b.box([3, 1.4, 3], [x, 2.2, z], "#2d5c9e", 0.06);
-  b.box([3.2, 0.5, 3.2], [x, 1.3, z], "#f2f2f2", 0.05);
-}
-
 // ---------- Monumento a Alfonso XII en el estanque del Retiro ----------
 // La columnata en semicírculo se abre hacia el estanque (+x local); "x, z" es el centro.
 export function alfonsoXII(b: Builder, x: number, z: number, side: number) {
