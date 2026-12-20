@@ -1048,13 +1048,6 @@ export function RideStage() {
             }
           }
         }
-        // Dispara desde (x, z) con un ángulo extra respecto a la dirección hacia el jugador
-        const fireSpread = (x: number, z: number, off: number) => {
-          const sh = r.es.find((q) => !q.on);
-          if (!sh) return;
-          const a = Math.atan2(r.x - x, r.z - z) + off;
-          Object.assign(sh, { on: true, x, z, vx: Math.sin(a) * ESHOT_V * 0.8, vz: Math.cos(a) * ESHOT_V * 0.8, life: 4 });
-        };
         for (const e of [...r.ep, ...r.eb]) {
           if (!e.on) continue;
           e.t += dt;
@@ -1064,6 +1057,19 @@ export function RideStage() {
           const steer = (want: number, rate: number) => {
             const d = wrapA(want - e.hd);
             e.hd = wrapA(e.hd + Math.max(-rate * dt, Math.min(rate * dt, d)));
+          };
+          // Un avión solo dispara hacia donde apunta el morro: si el jugador no está en un cono
+          // por delante, no dispara (devuelve false para reintentar enseguida)
+          const fireNose = (spread = 0) => {
+            const want = Math.atan2(px - e.sx, py - e.sy);
+            const d = wrapA(want - e.hd);
+            if (Math.abs(d) > 0.6) return false;
+            const a = e.hd + Math.max(-0.22, Math.min(0.22, d)) + spread;
+            const sh = r.es.find((q) => !q.on);
+            if (!sh) return true;
+            const nx = e.sx + Math.sin(e.hd) * (e.big ? 3 : 1.4), ny = e.sy + Math.cos(e.hd) * (e.big ? 3 : 1.4);
+            Object.assign(sh, { on: true, x: nx, z: r.cz + ny, vx: Math.sin(a) * ESHOT_V, vz: Math.cos(a) * ESHOT_V, life: 4 });
+            return true;
           };
           let posMode = false;
           const inView = e.sy < 15 && e.sy > -10 && e.sy > py + 2;
@@ -1092,9 +1098,9 @@ export function RideStage() {
                 }
               } else {
                 if (e.sy > py + 4) steer(Math.atan2(px - e.sx, py - e.sy), 0.6); // tras pasarte sigue recto
-                if (e.shots > 0 && e.t > e.next && inView) {
+                if (e.shots > 0 && e.t > e.next && inView && fireNose()) {
+                  sfxEnemyShot();
                   e.shots--;
-                  fireAt(e.sx, r.cz + e.sy - 1.2);
                   e.next = e.t + (e.shots === 3 ? 1.2 : 0.22); // dos ráfagas de tres
                 }
               }
@@ -1127,8 +1133,8 @@ export function RideStage() {
                 const vx = (e.sx - ox) / Math.max(dt, 1e-3);
                 e.hd = Math.PI - Math.max(-0.5, Math.min(0.5, vx * 0.05));
                 e.bank += (Math.max(-0.8, Math.min(0.8, -vx * 0.08)) - e.bank) * Math.min(1, dt * 6);
-                if (e.t > e.next && inView) {
-                  fireAt(e.sx, r.cz + e.sy - 1.2, false);
+                if (e.t > e.next && inView && fireNose()) {
+                  sfxEnemyShot();
                   e.aux++;
                   e.next = e.t + (e.aux % 3 === 0 ? 1.4 : 0.2);
                 }
@@ -1147,8 +1153,9 @@ export function RideStage() {
               break;
             case "bomber": // bombardero grande y lento que dispara en abanico
               e.hd = Math.PI + Math.sin(e.t * 0.5) * 0.15;
-              if (e.t > e.next && inView) {
-                for (const o of [-0.35, 0, 0.35]) fireSpread(e.sx, r.cz + e.sy - 2.5, o);
+              if (e.t > e.next && inView && fireNose(0)) {
+                fireNose(-0.3);
+                fireNose(0.3);
                 sfxEnemyShot();
                 e.next = e.t + 1.8;
               }
@@ -1161,9 +1168,9 @@ export function RideStage() {
             e.bank += (Math.max(-0.9, Math.min(0.9, -turn * 0.35)) - e.bank) * Math.min(1, dt * 6);
           }
           // Disparo sencillo de los que lo tienen programado (no "behind", que dispara por su cuenta)
-          if (e.kind !== "behind" && e.kind !== "stalker" && e.kind !== "bomber" && e.shots > 0 && e.t > e.next && inView) {
+          if (e.kind !== "behind" && e.kind !== "stalker" && e.kind !== "bomber" && e.shots > 0 && e.t > e.next && inView && fireNose()) {
+            sfxEnemyShot();
             e.shots--;
-            fireAt(e.sx, r.cz + e.sy - 1.2);
             e.next = e.t + 1.2;
           }
           e.x = e.sx;
