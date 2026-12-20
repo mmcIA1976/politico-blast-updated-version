@@ -82,12 +82,12 @@ function Ex({ geo, color, mat, at = [0, 0, 0], k = 1.035 }: { geo: THREE.BufferG
   );
 }
 
-export const Helicopter = forwardRef<HeliRefs>(function Helicopter(_, ref) {
+export const Helicopter = forwardRef<HeliRefs, { color?: string; shade?: string }>(function Helicopter({ color, shade: shadeIn }, ref) {
   const set = (k: keyof HeliRefs) => (el: THREE.Group | null) => {
     if (ref && typeof ref !== "function" && ref.current) ref.current[k] = el;
   };
-  const body = "#55613a"; // verde oliva
-  const shade = "#434d2d";
+  const body = color ?? "#55613a"; // verde oliva
+  const shade = shadeIn ?? "#434d2d";
   const dark = "#25291f";
   const metal = "#3a3d40";
   return (

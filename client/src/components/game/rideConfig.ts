@@ -57,7 +57,9 @@ export type RideEvent =
   | { kind: "spikes"; z: number; side: -1 | 1; full: boolean } // policía que tira una cadena de pinchos
   | { kind: "tank"; z: number; x: number } // tanque en la calzada (helicóptero)
   | { kind: "sam"; z: number; x: number } // batería lanzamisiles (en cualquier punto del ancho)
-  | { kind: "bridge"; z: number }; // puente por encima: hay que pasar por debajo en vuelo raso
+  | { kind: "bridge"; z: number } // puente por encima: hay que pasar por debajo en vuelo raso
+  | { kind: "pwave"; z: number; pattern: "v" | "line" | "curve"; n: number; x: number } // escuadrilla de aviones
+  | { kind: "eheli"; z: number; x: number }; // helicóptero enemigo
 
 // Recorrido del helicóptero: sin barricadas ni ríos; tanques, baterías y puentes
 // Helicóptero: puede moverse por todo el ancho; antes de cada puente unas montañas
@@ -191,3 +193,25 @@ export function buildCourse(seed: number, spikes = false, wide = false, length =
 // agentes (dos por coche). El centro queda libre para pasar.
 export const POLICE_AFTER_GAP = 13; // metros después de la orilla de llegada
 export const COP_SHOT_SPEED = 15;
+
+// Recorrido del avión: escuadrillas que entran por arriba, helicópteros que se quedan a
+// disparar y baterías antiaéreas en tierra (z: punto de la carretera donde aparecen)
+export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
+  let r = seed * 9301 + 49297;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const pick = (a: number, b: number) => a + rnd() * (b - a);
+  const out: RideEvent[] = [];
+  const plan = ["v", "sam", "line", "heli", "curve", "sam", "v", "line", "heli", "sam", "curve", "v", "heli", "line", "sam", "curve", "v", "heli"] as const;
+  let z = 50;
+  let k = 0;
+  while (z < length - 50) {
+    const kind = plan[k++ % plan.length];
+    if (kind === "sam") {
+      out.push({ kind: "sam", z: z + 12, x: pick(-14, -5) });
+      if (rnd() < 0.5) out.push({ kind: "sam", z: z + 18, x: pick(5, 14) });
+    } else if (kind === "heli") out.push({ kind: "eheli", z, x: pick(-8, 8) });
+    else out.push({ kind: "pwave", z, pattern: kind, n: kind === "v" ? 5 : 4, x: pick(-10, 10) });
+    z += pick(34, 42);
+  }
+  return out;
+}
