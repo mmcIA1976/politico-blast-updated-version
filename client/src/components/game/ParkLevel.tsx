@@ -377,7 +377,7 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
       {ria && (
         <mesh position={[theme.park!.ria! * 33, -0.35, levelStart(level) + 170]} rotation={[-Math.PI / 2, 0, 0]}>
           <planeGeometry args={[38, 420]} />
-          <meshBasicMaterial map={ria} toneMapped={false} color="#9cb8a8" />
+          <meshBasicMaterial map={ria} toneMapped={false} color="#8a9e9e" />
         </mesh>
       )}
       {segments.map((g, i) => (

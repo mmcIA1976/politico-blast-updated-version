@@ -34,7 +34,8 @@ import { Traffic } from "./Traffic";
 import { CityToldos } from "./CityToldos";
 import { GamepadControls } from "./GamepadControls";
 import { SpeedTransition } from "./SpeedTransition";
-import { MadridPostFX, SantiagoPostFX, SevillaPostFX, ValenciaPostFX, WetStreet } from "./SantiagoFx";
+import { BilbaoPostFX, MadridPostFX, SantiagoPostFX, SevillaPostFX, ValenciaPostFX, WetStreet } from "./SantiagoFx";
+import { BilbaoAmbience } from "./BilbaoFx";
 import { RideStage } from "./RideStage";
 import { RideHUD } from "./RideHUD";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -129,6 +130,8 @@ export function Game() {
                 <BoothIndicator />
                 <Blockade />
                 {santiago && <WetStreet quality={isMobile ? "low" : "high"} />}
+                {level === 6 && !riding && <WetStreet paseo quality={isMobile ? "low" : "high"} />}
+                {level === 6 && !riding && <BilbaoAmbience level={6} />}
                 <Traffic />
                 <SideTraffic />
                 <BarrenoLayer />
@@ -144,6 +147,7 @@ export function Game() {
           {level === 2 && !riding && !isMobile && <MadridPostFX />}
           {level === 4 && !riding && !isMobile && <ValenciaPostFX />}
           {level === 5 && !riding && !isMobile && <SevillaPostFX />}
+          {level === 6 && !riding && !isMobile && <BilbaoPostFX />}
         </Canvas>
         
         <HUD />

@@ -44,6 +44,18 @@ export function ValenciaPostFX() {
   );
 }
 
+// Bilbao con txirimiri: gris frío, algo desaturado, brillo suave en las farolas y viñeta
+export function BilbaoPostFX() {
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={0.9} luminanceThreshold={0.62} luminanceSmoothing={0.3} radius={0.75} />
+      <HueSaturation saturation={-0.18} hue={-0.01} />
+      <BrightnessContrast brightness={-0.03} contrast={0.12} />
+      <Vignette darkness={0.5} offset={0.26} eskil={false} />
+    </EffectComposer>
+  );
+}
+
 // Sevilla de noche: brillo fuerte en farolillos y ventanas, tono azulado y viñeta marcada
 export function SevillaPostFX() {
   return (
@@ -75,8 +87,16 @@ const PUDDLES: Puddle[] = (() => {
   }
   return out;
 })();
+// Paseo de la ría (Bilbao): charcos en el propio paseo, que es peatonal (x de -11 a 11)
+const PUDDLES_PASEO: Puddle[] = (() => {
+  let s = 777;
+  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const out: Puddle[] = [];
+  for (let i = 0; i < 9; i++) out.push({ x: -10.5 + rnd() * 21, z: 3 + (i + rnd() * 0.8) * ((TILE_L - 6) / 9), rx: 0.8 + rnd() * 1.1, rz: 1.0 + rnd() * 1.6, rot: rnd() * 3 });
+  return out;
+})();
 
-function puddleMask(halo = false) {
+function puddleMask(halo = false, list: Puddle[] = PUDDLES) {
   const W = 320;
   const H = 480;
   const c = document.createElement("canvas");
@@ -90,7 +110,7 @@ function puddleMask(halo = false) {
   const pz = (z: number) => (z / TILE_L) * H;
   let s = 77;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (const p of PUDDLES) {
+  for (const p of list) {
     // Forma irregular: varias elipses solapadas con borde suave
     for (let k = 0; k < 3; k++) {
       const ox = (rnd() - 0.5) * p.rx * 0.5;
@@ -123,7 +143,7 @@ function puddleMask(halo = false) {
 
 // Color de los charcos en clave de cómic: reflejo del cielo gris azulado, borde algo más
 // oscuro y un par de brillos blancos en cada uno
-function puddleColors() {
+function puddleColors(list: Puddle[] = PUDDLES) {
   const W = 320;
   const H = 480;
   const c = document.createElement("canvas");
@@ -136,7 +156,7 @@ function puddleColors() {
   const pz = (z: number) => (z / TILE_L) * H;
   let s = 91;
   const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  for (const p of PUDDLES) {
+  for (const p of list) {
     const cx = px(p.x);
     const cz = pz(p.z);
     const rx = (p.rx * W) / TILE_W;
@@ -178,11 +198,12 @@ function puddleColors() {
 const RIPPLES = 18;
 const rippleGeo = new THREE.RingGeometry(0.82, 1, 24).rotateX(-Math.PI / 2);
 
-export function WetStreet({ quality = "high" }: { quality?: "high" | "low" }) {
-  const mask = useMemo(() => puddleMask(), []);
-  const colors = useMemo(() => puddleColors(), []);
+export function WetStreet({ quality = "high", paseo = false }: { quality?: "high" | "low"; paseo?: boolean }) {
+  const list = paseo ? PUDDLES_PASEO : PUDDLES;
+  const mask = useMemo(() => puddleMask(false, list), [list]);
+  const colors = useMemo(() => puddleColors(list), [list]);
   // Cerco de asfalto mojado, más oscuro, alrededor de cada charco
-  const halo = useMemo(() => puddleMask(true), []);
+  const halo = useMemo(() => puddleMask(true, list), [list]);
   const halo2 = useRef<THREE.Mesh>(null);
   const plane = useRef<THREE.Mesh>(null);
   const ripples = useRef<THREE.InstancedMesh>(null);
@@ -203,7 +224,7 @@ export function WetStreet({ quality = "high" }: { quality?: "high" | "low" }) {
     rip.forEach((r, i) => {
       r.age += dt;
       if (r.age > r.life) {
-        const p = PUDDLES[Math.floor(Math.random() * PUDDLES.length)];
+        const p = list[Math.floor(Math.random() * list.length)];
         const tile = base + (Math.random() < 0.6 ? 0 : TILE_L);
         r.x = p.x + (Math.random() - 0.5) * p.rx * 0.9;
         r.z = tile + p.z + (Math.random() - 0.5) * p.rz * 0.9;
