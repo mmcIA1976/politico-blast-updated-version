@@ -15,7 +15,7 @@ import { TILE, asphaltTexture, grassTexture, waterTexture } from "./parkTextures
 import { Soldier, rideFx } from "./Soldier";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
-import { Fighter } from "./PlaneParts";
+import { Bomber, Fighter } from "./PlaneParts";
 import { BRIDGE_UNDER, Mountains, TankShell, Helicopter, MissileMesh, Overpass, SamLauncher, Tank, type HeliRefs } from "./HeliParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
@@ -371,15 +371,27 @@ const heliTap = { req: 0 as number };
 
 // ---- Avión: escuadrillas, helicópteros enemigos y sus balas ----
 type PlaneEv = Extract<RideEvent, { kind: "pwave" | "eheli" }> & { done: boolean };
-type EPlane = { on: boolean; x: number; z: number; x0: number; vx: number; t: number; pattern: string; ph: number; hp: number; next: number; shots: number; hitT: number; vzs: number; turn: boolean; turnAt: number; hd: number; old: boolean; brk: number; ph2: number; rl: number };
+// Cada avión enemigo vuela con un rumbo y una velocidad en la pantalla (sx, sy: posición en la
+// vista) y su maniobra decide hacia dónde gira: así las trayectorias son curvas naturales
+type EKind = "dive" | "behind" | "arc" | "loop" | "stalker" | "scissor" | "bomber";
+type EPlane = { on: boolean; kind: EKind; x: number; z: number; sx: number; sy: number; hd: number; spd: number; t: number; ph: number; hp: number; hitT: number; side: number; acc: number; next: number; shots: number; bank: number; aux: number; big: boolean };
 type EHeli = { on: boolean; x: number; z: number; hz: number; t: number; hp: number; next: number; burst: number; hitT: number; leave: boolean };
 type EShot = { on: boolean; x: number; z: number; vx: number; vz: number; life: number };
-const EP_MAX = 14;
+const EP_MAX = 12;
+const EB_MAX = 2;
 const EH_MAX = 3;
 const ES_MAX = 40;
 const EP_HP = 2;
+const EB_HP = 16;
 const EH_HP = 8;
 const ESHOT_V = 22; // respecto a la vista: claramente más rápidas que el avión que las dispara
+
+const newEPlane = (big: boolean): EPlane => ({ on: false, kind: "dive", x: 0, z: 0, sx: 0, sy: 0, hd: Math.PI, spd: 10, t: 0, ph: 0, hp: EP_HP, hitT: 0, side: 1, acc: 0, next: 0, shots: 0, bank: 0, aux: 0, big });
+const wrapA = (a: number) => {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+};
 
 function makeRun(course: RideEvent[], police = false) {
   const planeEvents: PlaneEv[] = [];
@@ -430,7 +442,8 @@ function makeRun(course: RideEvent[], police = false) {
     lastShot: 0,
     punks, barrels, walls, jumps, cops, cars, spikers, jumpHeld: false,
     tanks, sams, bridges, planeEvents,
-    ep: Array.from({ length: EP_MAX }, (): EPlane => ({ on: false, x: 0, z: 0, x0: 0, vx: 0, t: 0, pattern: "v", ph: 0, hp: EP_HP, next: 0, shots: 0, hitT: 0, vzs: -10, turn: false, turnAt: 4, hd: Math.PI, old: false, brk: 0, ph2: 0, rl: -1 })),
+    ep: Array.from({ length: EP_MAX }, (): EPlane => newEPlane(false)),
+    eb: Array.from({ length: EB_MAX }, (): EPlane => newEPlane(true)),
     eh: Array.from({ length: EH_MAX }, (): EHeli => ({ on: false, x: 0, z: 0, hz: 10, t: 0, hp: EH_HP, next: 0, burst: 0, hitT: 0, leave: false })),
     es: Array.from({ length: ES_MAX }, (): EShot => ({ on: false, x: 0, z: 0, vx: 0, vz: 0, life: 0 })),
     missiles: Array.from({ length: MAX_MISSILES }, (): Missile => ({ on: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, rel: 99 })),
@@ -481,6 +494,7 @@ export function RideStage() {
   const rotors = useRef<HeliRefs>({ main: null, tail: null });
   const prop = useRef<THREE.Group>(null);
   const epRefs = useRef<(THREE.Group | null)[]>([]);
+  const ebRefs = useRef<(THREE.Group | null)[]>([]);
   const ehRefs = useRef<(THREE.Group | null)[]>([]);
   const ehRotors = useRef<HeliRefs[]>(Array.from({ length: EH_MAX }, () => ({ main: null, tail: null })));
   const esRefs = useRef<(THREE.Group | null)[]>([]);
@@ -569,7 +583,7 @@ export function RideStage() {
       blast(c.x, 0.9, c.z, 1.6);
     }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, ep: run.ep.filter((e) => e.on).length, epl: run.ep.filter((e) => e.on).map((e) => [Math.round(e.x), Math.round(e.z - run.cz), e.old ? 1 : 0, Math.round(e.vzs)]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, ep: run.ep.filter((e) => e.on).length, epl: [...run.ep, ...run.eb].filter((e) => e.on).map((e) => [e.kind, Math.round(e.sx), Math.round(e.sy), e.ph]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const finish = () => {
     if (finished.current) return;
@@ -614,8 +628,8 @@ export function RideStage() {
       }
       r.jumpHeld = up;
       const brake = (keys.back || tc.back) && !plane ? -5 : 0;
-      const target = (plane ? RIDE_SPEED * 0.72 : RIDE_SPEED) + boost + brake; // el avión avanza más despacio
-      r.speed += (Math.min(target, (plane ? RIDE_SPEED * 0.72 : RIDE_SPEED) * Math.min(1, 0.25 + r.t * 0.8)) - r.speed) * Math.min(1, dt * 3);
+      const target = (plane ? RIDE_SPEED * 0.648 : RIDE_SPEED) + boost + brake; // el avión avanza más despacio
+      r.speed += (Math.min(target, (plane ? RIDE_SPEED * 0.648 : RIDE_SPEED) * Math.min(1, 0.25 + r.t * 0.8)) - r.speed) * Math.min(1, dt * 3);
       let steer = (keys.left || tc.left ? 1 : 0) - (keys.right || tc.right ? 1 : 0);
       if ((window as unknown as { __rideAuto?: boolean }).__rideAuto) {
         // Piloto automático para las pruebas: va hacia la rampa o el hueco siguiente
@@ -784,6 +798,7 @@ export function RideStage() {
         if (!plane) r.sams.forEach((k) => k.alive && consider(k.x, k.z)); // en avión, las baterías hay que apuntarlas a mano
         r.missiles.forEach((m) => m.on && consider(m.x, m.z));
         r.ep.forEach((e) => e.on && consider(e.x, e.z));
+        r.eb.forEach((e) => e.on && consider(e.x, e.z));
         r.eh.forEach((h) => h.on && consider(h.x, h.z));
         r.barrels.forEach((b) => b.alive && consider(b.x, b.z));
         const s = r.shots.find((q) => !q.on);
@@ -904,91 +919,157 @@ export function RideStage() {
             const h = r.eh.find((q) => !q.on);
             if (h) Object.assign(h, { on: true, x: ev.x, z: top + 4, hz: 9 + Math.random() * 4, t: 0, hp: EH_HP, next: 1.2, burst: 0, hitT: 0, leave: false });
           } else {
-            for (let i = 0; i < ev.n; i++) {
-              const e = r.ep.find((q) => !q.on);
+            const k = ev.pattern;
+            const pool = k === "bomber" ? r.eb : r.ep;
+            const n = k === "scissor" ? 2 : 1;
+            const sd0 = Math.random() < 0.5 ? -1 : 1;
+            for (let i = 0; i < n; i++) {
+              const e = pool.find((q) => !q.on);
               if (!e) break;
-              let x = ev.x;
-              let z = top;
-              let vx = 0;
-              if (ev.pattern === "v") {
-                x = ev.x + (i - (ev.n - 1) / 2) * 2.6;
-                z = top + Math.abs(i - (ev.n - 1) / 2) * 2.4;
-              } else if (ev.pattern === "line") {
-                // En fila, cruzando en diagonal desde un lado
-                const sd = ev.x > 0 ? 1 : -1;
-                x = sd * (18 + i * 3);
-                z = top + i * 3;
-                vx = -sd * 7;
-              } else z = top + i * 4.5;
-              Object.assign(e, { on: true, x, x0: x, z, vx, t: 0, pattern: ev.pattern, ph: i * 0.8, hp: EP_HP, next: 0.6 + Math.random() * 0.8 + i * 0.25, shots: 1, hitT: 0, vzs: ev.old ? -14 : -10, turn: false, turnAt: ev.old ? -999 : -2 + Math.random() * 9, hd: Math.PI, old: !!ev.old, brk: 0 });
-              if (ev.old) {
-                // Formación abierta (sin solaparse), entrando desde fuera de la pantalla por arriba
-                const c = Math.max(-8, Math.min(8, ev.x));
-                const off = i - (ev.n - 1) / 2;
-                e.x = e.x0 = c + off * 5;
-                e.z = top + 2 + Math.abs(off) * 3.5;
-                e.vx = 0;
-                e.ph = Math.random() * 6.28;
-                e.brk = off; // hacia qué lado rompen (el del centro sigue recto)
-                e.turnAt = 6 + Math.random() * 4; // dónde hacen la acrobacia
-                e.rl = -1;
-              }
+              const side = k === "scissor" ? (i === 0 ? sd0 : -sd0) : sd0;
+              Object.assign(e, { on: true, kind: k, t: 0, ph: 0, hp: k === "bomber" ? EB_HP : EP_HP, hitT: 0, side, acc: 0, next: 0, shots: 0, bank: 0, aux: 0 });
+              const clampX = (v: number) => Math.max(-16, Math.min(16, v));
+              if (k === "dive") Object.assign(e, { sx: clampX(r.x + (Math.random() - 0.5) * 8), sy: 19, hd: Math.PI, spd: 9, shots: 1, next: 0.7 });
+              else if (k === "behind") Object.assign(e, { sx: clampX(r.x + side * (5 + Math.random() * 6)), sy: -17, hd: 0, spd: 17 });
+              else if (k === "arc") Object.assign(e, { sx: side * 28, sy: 6 + Math.random() * 7, hd: -side * Math.PI / 2, spd: 13, shots: 2, next: 1.0 });
+              else if (k === "loop") Object.assign(e, { sx: clampX(r.x + (Math.random() - 0.5) * 16), sy: 19, hd: Math.PI, spd: 12, shots: 2, next: 0.6, aux: 6 + Math.random() * 4 });
+              else if (k === "stalker") Object.assign(e, { sx: clampX((Math.random() - 0.5) * 24), sy: 19, hd: Math.PI, spd: 13 });
+              else if (k === "scissor") {
+                const sx = side * 22, sy = 19 + (i ? 2.5 : 0);
+                Object.assign(e, { sx, sy, hd: Math.atan2(r.x - sx, r.oz + 7 - sy), spd: 15, shots: 1, next: 0.6 + i * 0.3 });
+              } else Object.assign(e, { sx: (Math.random() - 0.5) * 16, sy: 23, hd: Math.PI, spd: 4.5, next: 1.5 });
+              e.x = e.sx;
+              e.z = r.cz + e.sy;
             }
           }
         }
-        for (const e of r.ep) {
+        // Dispara desde (x, z) con un ángulo extra respecto a la dirección hacia el jugador
+        const fireSpread = (x: number, z: number, off: number) => {
+          const sh = r.es.find((q) => !q.on);
+          if (!sh) return;
+          const a = Math.atan2(r.x - x, r.z - z) + off;
+          Object.assign(sh, { on: true, x, z, vx: Math.sin(a) * ESHOT_V * 0.8, vz: Math.cos(a) * ESHOT_V * 0.8, life: 4 });
+        };
+        for (const e of [...r.ep, ...r.eb]) {
           if (!e.on) continue;
           e.t += dt;
           e.hitT = Math.max(0, e.hitT - dt);
-          // Bajan en picado por la pantalla, viran y vuelven a subir hacia un lado (como en los
-          // clásicos de aviones); los de la ese van serpenteando mientras bajan
-          if (!e.turn && e.z - r.cz < e.turnAt) {
-            e.turn = true;
-            e.vx = (e.x > r.x ? 1 : -1) * (7 + Math.random() * 4);
+          const hd0 = e.hd;
+          const px = r.x, py = r.oz; // el jugador en la vista
+          const steer = (want: number, rate: number) => {
+            const d = wrapA(want - e.hd);
+            e.hd = wrapA(e.hd + Math.max(-rate * dt, Math.min(rate * dt, d)));
+          };
+          let posMode = false;
+          const inView = e.sy < 15 && e.sy > -10 && e.sy > py + 2;
+          switch (e.kind) {
+            case "dive": // picado directo hacia ti, acelerando; se aparta en el último momento
+              if (e.ph === 0) {
+                steer(Math.atan2(px - e.sx, py - e.sy), 1.0);
+                e.spd = Math.min(20, e.spd + 7 * dt);
+                if (Math.hypot(px - e.sx, py - e.sy) < 7 || e.sy < py + 3.5) {
+                  e.ph = 1;
+                  e.side = Math.sign(e.sx - px) || e.side;
+                }
+              } else steer(e.side * Math.PI * 0.6, 3.6);
+              break;
+            case "behind": // te adelanta desde abajo, da media vuelta arriba y baja disparando
+              if (e.ph === 0) {
+                if (e.sy > 10) e.ph = 1;
+              } else if (e.ph === 1) {
+                e.hd = wrapA(e.hd + e.side * 3.0 * dt);
+                e.acc += 3.0 * dt;
+                e.spd += (11 - e.spd) * Math.min(1, dt * 2);
+                if (e.acc >= Math.PI) {
+                  e.ph = 2;
+                  e.shots = 6;
+                  e.next = e.t + 0.15;
+                }
+              } else {
+                if (e.sy > py + 4) steer(Math.atan2(px - e.sx, py - e.sy), 0.6); // tras pasarte sigue recto
+                if (e.shots > 0 && e.t > e.next && inView) {
+                  e.shots--;
+                  fireAt(e.sx, r.cz + e.sy - 1.2);
+                  e.next = e.t + (e.shots === 3 ? 1.2 : 0.22); // dos ráfagas de tres
+                }
+              }
+              break;
+            case "arc": // entra por un lado y cruza en una curva amplia hacia abajo
+              e.hd = wrapA(e.hd - e.side * 0.45 * dt);
+              break;
+            case "loop": // entra por arriba y da un rizo completo en mitad de la pantalla
+              if (e.ph === 0 && e.sy < e.aux) e.ph = 1;
+              else if (e.ph === 1) {
+                e.hd = wrapA(e.hd + e.side * 2.6 * dt);
+                e.acc += 2.6 * dt;
+                if (e.acc >= Math.PI * 2) {
+                  e.ph = 2;
+                  e.hd = Math.PI;
+                }
+              }
+              break;
+            case "stalker": // se coloca encima de ti, te sigue disparando ráfagas y se va
+              if (e.ph === 0 && e.sy < 11) {
+                e.ph = 1;
+                e.acc = e.t; // cuándo empezó a acosarte
+                e.next = e.t + 0.6;
+              }
+              if (e.ph === 1) {
+                posMode = true;
+                const ox = e.sx;
+                e.sx += (Math.max(-18, Math.min(18, px)) - e.sx) * Math.min(1, dt * 1.3);
+                e.sy += (10 + Math.sin(e.t * 1.3) - e.sy) * Math.min(1, dt * 2);
+                const vx = (e.sx - ox) / Math.max(dt, 1e-3);
+                e.hd = Math.PI - Math.max(-0.5, Math.min(0.5, vx * 0.05));
+                e.bank += (Math.max(-0.8, Math.min(0.8, -vx * 0.08)) - e.bank) * Math.min(1, dt * 6);
+                if (e.t > e.next && inView) {
+                  fireAt(e.sx, r.cz + e.sy - 1.2, false);
+                  e.aux++;
+                  e.next = e.t + (e.aux % 3 === 0 ? 1.4 : 0.2);
+                }
+                if (e.aux >= 9 || e.t - e.acc > 6) {
+                  e.ph = 2;
+                  e.spd = 12;
+                  e.side = e.sx > 0 ? 1 : -1;
+                }
+              } else if (e.ph === 2) {
+                steer(e.side * Math.PI * 0.15, 2.2);
+                e.spd = Math.min(18, e.spd + 6 * dt);
+              }
+              break;
+            case "scissor": // dos aviones desde las esquinas que se cruzan en X delante de ti
+              e.hd = wrapA(e.hd + e.side * 0.12 * dt);
+              break;
+            case "bomber": // bombardero grande y lento que dispara en abanico
+              e.hd = Math.PI + Math.sin(e.t * 0.5) * 0.15;
+              if (e.t > e.next && inView) {
+                for (const o of [-0.35, 0, 0.35]) fireSpread(e.sx, r.cz + e.sy - 2.5, o);
+                sfxEnemyShot();
+                e.next = e.t + 1.8;
+              }
+              break;
           }
-          let vxs = e.vx;
-          if (e.old) {
-            // Escuadrilla clásica: bajan rápido, cada uno se balancea a su ritmo y al llegar
-            // a tu altura la formación se abre hacia los lados
-            // Entran en picado en formación; a media pantalla cada uno rompe hacia su lado
-            // dando un tonel completo y sale por abajo / por el lateral
-            if (!e.turn && e.z - r.cz < e.turnAt) {
-              e.turn = true;
-              e.rl = 0;
-            }
-            if (e.turn) {
-              e.vx += (Math.sign(e.brk) * 11 - e.vx) * Math.min(1, dt * 3);
-              if (e.rl >= 0) e.rl = e.rl + dt / 0.9 >= 1 ? -2 : e.rl + dt / 0.9; // -2: tonel terminado
-            }
-            e.vzs += ((e.turn ? -8 : -13) - e.vzs) * Math.min(1, dt * 2);
-            vxs = e.vx;
-            e.x += vxs * dt;
-          } else {
-          e.vzs += ((e.turn ? 9 : -10) - e.vzs) * Math.min(1, dt * (e.turn ? 1.6 : 4));
-          if (e.pattern === "curve" && !e.turn) {
-            const nx = e.x0 + Math.sin(e.t * 2.0 + e.ph) * 12;
-            vxs = (nx - e.x) / Math.max(dt, 1e-3);
-            e.x = nx;
-          } else e.x += e.vx * dt;
+          if (!posMode) {
+            e.sx += Math.sin(e.hd) * e.spd * dt;
+            e.sy += Math.cos(e.hd) * e.spd * dt;
+            const turn = wrapA(e.hd - hd0) / Math.max(dt, 1e-3);
+            e.bank += (Math.max(-0.9, Math.min(0.9, -turn * 0.35)) - e.bank) * Math.min(1, dt * 6);
           }
-          e.z += (r.speed + e.vzs) * dt;
-          e.ph2 = vxs;
-          // Rumbo en pantalla (para girar el modelo)
-          const want = Math.atan2(vxs, e.vzs);
-          let d = want - e.hd;
-          while (d > Math.PI) d -= Math.PI * 2;
-          while (d < -Math.PI) d += Math.PI * 2;
-          e.hd += d * Math.min(1, dt * 5);
-          if (e.shots > 0 && e.t > e.next && e.z - r.z > 5) {
+          // Disparo sencillo de los que lo tienen programado (no "behind", que dispara por su cuenta)
+          if (e.kind !== "behind" && e.kind !== "stalker" && e.kind !== "bomber" && e.shots > 0 && e.t > e.next && inView) {
             e.shots--;
-            fireAt(e.x, e.z - 1.5);
+            fireAt(e.sx, r.cz + e.sy - 1.2);
+            e.next = e.t + 1.2;
           }
-          if (r.roll <= 0 && Math.abs(e.x - r.x) < 1.8 && Math.abs(e.z - r.z) < 1.8) {
-            e.on = false;
-            blast(e.x, PLANE_Y, e.z, 1.2);
+          e.x = e.sx;
+          e.z = r.cz + e.sy;
+          const cr = e.big ? 3.0 : 1.45;
+          if (r.roll <= 0 && Math.abs(e.x - r.x) < cr && Math.abs(e.z - r.z) < cr) {
+            if (!e.big) e.on = false;
+            blast(r.x, PLANE_Y, r.z, 1.2);
             crash("¡CHOQUE EN EL AIRE!");
           }
-          if (e.z < r.cz - 22 || e.z > r.cz + 40 || Math.abs(e.x) > 45) e.on = false;
+          if (e.t > 1.2 && (e.sy < -20 || e.sy > 28 || Math.abs(e.sx) > 34)) e.on = false;
         }
         for (const h of r.eh) {
           if (!h.on) continue;
@@ -1392,8 +1473,8 @@ export function RideStage() {
             vfx("hitEnemy", c.x, 1.2, c.z);
           }
         }
-        for (const e of r.ep)
-          if (s.on && e.on && Math.abs(s.x - e.x) < 1.6 && Math.abs(s.z - e.z) < 1.5) {
+        for (const e of [...r.ep, ...r.eb])
+          if (s.on && e.on && Math.abs(s.x - e.x) < (e.big ? 3.4 : 1.35) && Math.abs(s.z - e.z) < (e.big ? 2.4 : 1.25)) {
             s.on = false;
             e.hp--;
             e.hitT = 0.1;
@@ -1401,8 +1482,8 @@ export function RideStage() {
             playHit();
             if (e.hp <= 0) {
               e.on = false;
-              st.addScore(150);
-              blast(e.x, PLANE_Y - 1, e.z, 1.1);
+              st.addScore(e.big ? 1000 : 150);
+              blast(e.x, PLANE_Y - 1, e.z, e.big ? 2 : 1.1);
             }
           }
         for (const h of r.eh)
@@ -1530,15 +1611,16 @@ export function RideStage() {
     if (rotors.current.main) rotors.current.main.rotation.y += dt * 28;
     if (prop.current) prop.current.rotation.z += dt * 45;
     if (plane) {
-      r.ep.forEach((e, i) => {
-        const g = epRefs.current[i];
+      const placeE = (e: EPlane, g: THREE.Group | null | undefined) => {
         if (!g) return;
         g.visible = e.on;
         if (e.on) {
           g.position.set(e.x, PLANE_Y - 0.4 + (e.hitT > 0 ? 0.2 : 0), e.z);
-          g.rotation.set(0, e.hd, e.old ? -Math.max(-0.7, Math.min(0.7, e.ph2 * 0.06)) + (e.rl >= 0 ? (Math.sign(e.brk) || 1) * e.rl * Math.PI * 2 : 0) : e.turn ? -Math.sign(e.vx) * 0.6 * Math.min(1, Math.abs(e.vzs) < 6 ? 1 : 0.4) : e.pattern === "curve" ? Math.cos(e.t * 2.0 + e.ph) * 0.6 : 0);
+          g.rotation.set(0, e.hd, e.bank);
         }
-      });
+      };
+      r.ep.forEach((e, i) => placeE(e, epRefs.current[i]));
+      r.eb.forEach((e, i) => placeE(e, ebRefs.current[i]));
       r.eh.forEach((h, i) => {
         const g = ehRefs.current[i];
         if (!g) return;
@@ -1824,8 +1906,14 @@ export function RideStage() {
         ))}
         {plane &&
           run.ep.map((_, i) => (
-            <group key={`ep${i}`} ref={(el) => (epRefs.current[i] = el)} visible={false} scale={0.76}>
+            <group key={`ep${i}`} ref={(el) => (epRefs.current[i] = el)} visible={false} scale={0.61}>
               <Fighter color="#5b6672" />
+            </group>
+          ))}
+        {plane &&
+          run.eb.map((_, i) => (
+            <group key={`eb${i}`} ref={(el) => (ebRefs.current[i] = el)} visible={false} scale={0.8}>
+              <Bomber />
             </group>
           ))}
         {plane &&
@@ -1891,7 +1979,7 @@ export function RideStage() {
         </group>
         <group ref={tilt}>
           {plane ? (
-            <group scale={0.86}>
+            <group scale={0.69}>
               <Fighter ref={prop} />
             </group>
           ) : heli ? (

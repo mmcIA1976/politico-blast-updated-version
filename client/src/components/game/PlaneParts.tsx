@@ -149,3 +149,44 @@ export const Fighter = forwardRef<THREE.Group, { color?: string }>(function Figh
     </group>
   );
 });
+
+// Bombardero enemigo de cuatro motores: grande, lento y gris, con morro acristalado y doble deriva
+const bFuse = fuselage.clone().scale(1.35, 1.25, 1.75);
+const bWingR = wingGeo(5.6, 2.1, 1.0, 0.16);
+const bWingL = bWingR.clone().scale(-1, 1, 1);
+const bTailR = wingGeo(1.7, 1.0, 0.6, 0.08);
+const bTailL = bTailR.clone().scale(-1, 1, 1);
+export function Bomber({ color = "#59616b" }: { color?: string }) {
+  const dark = "#3e444b";
+  return (
+    <group>
+      <E geo={bFuse} color={color} k={1.04} />
+      <W geo={bWingR} color={color} at={[0.45, -0.1, 0.4]} />
+      <W geo={bWingL} color={color} at={[-0.45, -0.1, 0.4]} />
+      <W geo={bTailR} color={color} at={[0.2, 0.1, -3.6]} />
+      <W geo={bTailL} color={color} at={[-0.2, 0.1, -3.6]} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          {/* Doble deriva en las puntas del estabilizador */}
+          <W geo={fin} color={color} at={[s * 1.75, 0.15, -3.35]} />
+          {/* Dos motores por ala con su hélice */}
+          {[1.6, 3.3].map((x) => (
+            <group key={x} position={[s * x, -0.05, 1.0]}>
+              <P geo={G.cylZ} color={dark} at={[0, 0, 0]} scale={[0.32, 0.32, 1.5]} line={0.03} />
+              <P geo={G.cone} color="#2a2a2a" at={[0, 0, 0.9]} scale={[0.18, 0.18, 0.3]} line={0.02} />
+              <mesh position={[0, 0, 1.0]} material={propDisc}>
+                <circleGeometry args={[0.75, 22]} />
+              </mesh>
+            </group>
+          ))}
+          {/* Franja oscura en el ala */}
+          <P geo={G.box} color={dark} at={[s * 3.2, 0.02, -0.25]} scale={[2.6, 0.03, 0.25]} line={0} />
+        </group>
+      ))}
+      {/* Morro acristalado y torreta dorsal */}
+      <mesh geometry={G.ball} material={canopy} position={[0, 0.1, 3.0]} scale={[0.45, 0.42, 0.6]} />
+      <mesh geometry={G.ball} material={canopy} position={[0, 0.55, 1.2]} scale={[0.3, 0.25, 0.4]} />
+      <P geo={G.box} color={dark} at={[0, 0.56, -0.6]} scale={[0.4, 0.03, 2.4]} line={0} />
+    </group>
+  );
+}

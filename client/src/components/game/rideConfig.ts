@@ -58,7 +58,7 @@ export type RideEvent =
   | { kind: "tank"; z: number; x: number } // tanque en la calzada (helicóptero)
   | { kind: "sam"; z: number; x: number } // batería lanzamisiles (en cualquier punto del ancho)
   | { kind: "bridge"; z: number } // puente por encima: hay que pasar por debajo en vuelo raso
-  | { kind: "pwave"; z: number; pattern: "v" | "line" | "curve"; n: number; x: number; old?: boolean } // escuadrilla de aviones (old: cruza sin virar)
+  | { kind: "pwave"; z: number; pattern: "dive" | "behind" | "arc" | "loop" | "stalker" | "scissor" | "bomber"; x: number } // avión enemigo con su maniobra
   | { kind: "eheli"; z: number; x: number }; // helicóptero enemigo
 
 // Recorrido del helicóptero: sin barricadas ni ríos; tanques, baterías y puentes
@@ -201,24 +201,39 @@ export function buildPlaneCourse(seed: number, length: number): RideEvent[] {
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
   const pick = (a: number, b: number) => a + rnd() * (b - a);
   const out: RideEvent[] = [];
-  const plan = ["v", "sam", "line", "heli", "curve", "sam", "v", "line", "heli", "sam", "curve", "v", "heli", "line", "sam", "curve", "v", "heli"] as const;
-  let z = 50;
-  let k = 0;
-  while (z < length - 50) {
-    const kind = plan[k++ % plan.length];
-    if (kind === "sam") {
-      out.push({ kind: "sam", z: z + 12, x: pick(-14, -5) });
-      if (rnd() < 0.5) out.push({ kind: "sam", z: z + 18, x: pick(5, 14) });
-    } else if (kind === "heli") out.push({ kind: "eheli", z, x: pick(-8, 8) });
-    else out.push({ kind: "pwave", z, pattern: kind, n: 3, x: pick(-10, 10) }); // escuadrillas de tres
-    const gap = pick(34, 42);
-    // Tras baterías y helicópteros (zonas con poco enemigo), una escuadrilla "clásica"
-    // que cruza la pantalla de arriba abajo sin virar, como las de antes
-    if (kind === "sam" || kind === "heli") {
-      const pat = (["v", "line", "curve"] as const)[Math.floor(rnd() * 3)];
-      out.push({ kind: "pwave", z: z + gap * 0.5, pattern: pat, n: pat === "v" ? 5 : 4, x: pick(-10, 10), old: true });
+  // Maniobras mezcladas al azar (sin repetir la anterior); de vez en cuando dos a la vez
+  const kinds = ["dive", "behind", "arc", "loop", "stalker", "scissor", "bomber"] as const;
+  type K = (typeof kinds)[number];
+  let bag: K[] = [];
+  let last: K | null = null;
+  const next = (): K => {
+    if (!bag.length) {
+      bag = [...kinds];
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        [bag[i], bag[j]] = [bag[j], bag[i]];
+      }
+      if (bag[bag.length - 1] === last) bag.unshift(bag.pop()!);
     }
-    z += gap;
+    return (last = bag.pop()!);
+  };
+  let z = 45;
+  let n = 0;
+  while (z < length - 45) {
+    const k = next();
+    out.push({ kind: "pwave", z, pattern: k, x: 0 });
+    if (k !== "bomber" && k !== "stalker" && rnd() < 0.3) {
+      const k2 = (["dive", "arc", "loop", "behind"] as const).filter((q) => q !== k)[Math.floor(rnd() * 3)];
+      out.push({ kind: "pwave", z: z + pick(4, 8), pattern: k2, x: 0 });
+    }
+    n++;
+    if (n % 3 === 0) {
+      if ((n / 3) % 2 === 1) {
+        out.push({ kind: "sam", z: z + 10, x: pick(-14, -5) });
+        if (rnd() < 0.6) out.push({ kind: "sam", z: z + 16, x: pick(5, 14) });
+      } else out.push({ kind: "eheli", z: z + 8, x: pick(-8, 8) });
+    }
+    z += pick(20, 27);
   }
   return out.sort((p, q) => p.z - q.z);
 }
