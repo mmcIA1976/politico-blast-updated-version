@@ -127,6 +127,8 @@ export function SoundManager() {
     if (riding && (rideFrom === 4 || rideFrom === 5) && bounceMusic.current) {
       bounceMusic.current.pause();
       bounceMusic.current.currentTime = 0;
+      // En el helicóptero los obuses y explosiones de los tanques la tapan más: algo más alta
+      (bounceMusic.current as FadeEl).__base = rideFrom === 4 ? 0.38 : 0.3;
     }
   }, [riding, rideFrom]);
 
@@ -144,7 +146,7 @@ export function SoundManager() {
     if (!backgroundMusic || !backgroundMusic2) return;
     
     const isBossLevel = level === 7 || level === 14;
-    const bounce = bounceMusic.current;
+    const bounce = bounceMusic.current as FadeEl | null;
     const useBounce = riding && (rideFrom === 4 || rideFrom === 5);
     const ride = useBounce ? bounce : rideMusic.current;
     const other = useBounce ? rideMusic.current : bounce;
@@ -157,6 +159,8 @@ export function SoundManager() {
       if (bossMusic) bossMusic.pause();
       rideMusic.current?.pause();
       if (bounce && bounce.paused) {
+        if (bounce.__fade) clearInterval(bounce.__fade);
+        bounce.volume = 0.3; // al volver a la portada tras una partida no queda a cero
         const go = () => bounce.play().catch(() => {});
         bounce.play().catch(() => {
           const once = () => {
