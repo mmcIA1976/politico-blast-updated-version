@@ -1,4 +1,5 @@
 import { forwardRef, useMemo, useRef } from "react";
+export { BarricadeRun } from "./Barricade";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -38,101 +39,6 @@ function P({ geo, color, at, scale = [1, 1, 1], rot, line = 0.05 }: { geo: THREE
       {line > 0 && <mesh geometry={geo} material={ink} scale={scale.map((v) => v + line) as [number, number, number]} />}
     </group>
   );
-}
-
-// ---------- Barricada: vallas a rayas, neumáticos y conos ----------
-const stripeMat = (() => {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 48;
-  const g = c.getContext("2d")!;
-  g.fillStyle = "#ffffff";
-  g.fillRect(0, 0, 256, 48);
-  g.fillStyle = "#e8251f";
-  for (let x = -48; x < 300; x += 48) {
-    g.beginPath();
-    g.moveTo(x, 48);
-    g.lineTo(x + 24, 48);
-    g.lineTo(x + 48, 0);
-    g.lineTo(x + 24, 0);
-    g.fill();
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp });
-})();
-
-function Sawhorse({ x, w }: { x: number; w: number }) {
-  return (
-    <group position={[x, 0, 0]}>
-      {[-1, 1].map((s) => (
-        <group key={s} position={[s * (w / 2 - 0.15), 0, 0]}>
-          <P geo={RG.box} color="#e9e2d0" at={[0, 0.5, -0.2]} scale={[0.1, 1.05, 0.1]} rot={[0.35, 0, 0]} />
-          <P geo={RG.box} color="#e9e2d0" at={[0, 0.5, 0.2]} scale={[0.1, 1.05, 0.1]} rot={[-0.35, 0, 0]} />
-        </group>
-      ))}
-      <group position={[0, 0.95, 0]}>
-        <mesh geometry={RG.box} material={stripeMat} scale={[w, 0.34, 0.1]} castShadow />
-        <mesh geometry={RG.box} material={ink} scale={[w + 0.06, 0.4, 0.16]} />
-      </group>
-      <group position={[0, 0.45, 0]}>
-        <mesh geometry={RG.box} material={stripeMat} scale={[w - 0.3, 0.24, 0.08]} />
-        <mesh geometry={RG.box} material={ink} scale={[w - 0.24, 0.3, 0.13]} />
-      </group>
-    </group>
-  );
-}
-
-function Tires({ x, n = 3 }: { x: number; n?: number }) {
-  return (
-    <group position={[x, 0, 0]}>
-      {Array.from({ length: n }, (_, i) => (
-        <group key={i} position={[0, 0.15 + i * 0.29, 0]} rotation={[0, 0, (i % 2) * 0.12]}>
-          <mesh geometry={RG.tire} material={tm("#2a272e")} castShadow />
-          <mesh geometry={RG.tire} material={ink} scale={1.12} />
-        </group>
-      ))}
-    </group>
-  );
-}
-
-function Cone({ x, z = 0 }: { x: number; z?: number }) {
-  return (
-    <group position={[x, 0, z]}>
-      <P geo={RG.box} color="#2a272e" at={[0, 0.04, 0]} scale={[0.6, 0.08, 0.6]} />
-      <P geo={RG.cone} color="#ff6a1a" at={[0, 0.45, 0]} scale={[0.25, 0.8, 0.25]} />
-      <mesh geometry={RG.cyl} material={tm("#ffffff")} position={[0, 0.5, 0]} scale={[0.16, 0.12, 0.16]} />
-    </group>
-  );
-}
-
-// Tramo de barricada entre x0 y x1 (todo en el mismo z)
-export function BarricadeRun({ x0, x1, seed = 1 }: { x0: number; x1: number; seed?: number }) {
-  const parts = useMemo(() => {
-    const out: JSX.Element[] = [];
-    let x = x0 + 0.4;
-    let i = seed;
-    while (x < x1 - 0.4) {
-      const room = x1 - 0.4 - x;
-      if (i % 3 === 2 && room > 0.8) {
-        out.push(<Tires key={x} x={x + 0.4} n={2 + (i % 2)} />);
-        x += 0.9;
-      } else {
-        const w = Math.min(2.4, room);
-        if (w < 0.8) {
-          out.push(<Cone key={x} x={x + w / 2} />);
-          break;
-        }
-        out.push(<Sawhorse key={x} x={x + w / 2} w={w} />);
-        x += w + 0.05;
-      }
-      i++;
-    }
-    out.push(<Cone key="c0" x={x0 + 0.3} z={-0.8} />);
-    out.push(<Cone key="c1" x={x1 - 0.3} z={-0.8} />);
-    return out;
-  }, [x0, x1, seed]);
-  return <>{parts}</>;
 }
 
 // ---------- Bidones ----------

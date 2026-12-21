@@ -2126,9 +2126,9 @@ export function RideStage() {
           if (e.kind === "barricade") {
             const w = run.walls.find((q) => q.z === e.z)!;
             return (
-              <group key={i} position={[0, 0, e.z]} scale={[1, 1.35, 1.35]}>
+              <group key={i} position={[0, 0, e.z]}>
                 {w.segs.map(([x0, x1], k) => (
-                  <BarricadeRun key={k} x0={x0} x1={x1} seed={i + k} />
+                  <BarricadeRun key={k} x0={x0} x1={x1} seed={i * 3 + k + from} />
                 ))}
               </group>
             );
