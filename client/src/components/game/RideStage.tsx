@@ -20,7 +20,7 @@ import { BRIDGE_UNDER, Mountains, TankShell, Helicopter, MissileMesh, Overpass, 
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
-import { speedFx } from "./SpeedTransition";
+import { curtain, speedFx } from "./SpeedTransition";
 import {
   rideLength, heliCorridor, HELI_LIMIT, PLANE_LIMIT, PLANE_OZ, PLANE_Y, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
   buildCourse, buildHeliCourse, buildPlaneCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
@@ -607,6 +607,7 @@ export function RideStage() {
     if (finished.current) return;
     finished.current = true;
     rideInfo.phase = "done";
+    curtain.value = curtain.target = 1; // telón echado mientras se monta el nivel
     const st = useArcadeGame.getState();
     const z = LEVEL_LENGTH * from + 2;
     st.clearBattlefield();
@@ -2032,8 +2033,15 @@ export function RideStage() {
       else o.place(s.x, heli ? 1.9 + (r.y + 0.9 - 1.9) * Math.min(1, Math.hypot(s.x - s.ox, s.z - s.oz) / Math.max(1, Math.hypot(s.x - s.ox, s.z - s.oz) + Math.hypot(s.x - r.x, s.z - r.z))) : 1.15, s.z, s.dx, s.dz, SHOT_V, Math.hypot(s.x - s.ox, s.z - s.oz), Math.hypot(s.x - r.x, s.z - r.z), t);
     });
 
-    // Llegada desde la transición: se quita el desenfoque y el ángulo vuelve a su sitio
-    if (speedFx.blur > 0 || speedFx.lines > 0 || (camera as THREE.PerspectiveCamera).fov !== 60) {
+    // Final de la transición: en el último segundo vuelven las líneas de velocidad, un poco de
+    // desenfoque y el telón de luz, que tapa el cambio al nivel
+    if (rideInfo.phase === "go" && rideInfo.remain < 1.1) {
+      const k = 1 - Math.max(0, rideInfo.remain) / 1.1;
+      speedFx.lines = Math.max(speedFx.lines, k);
+      speedFx.blur = Math.max(speedFx.blur, k * 6);
+      if (rideInfo.remain < 0.45) curtain.target = 1;
+    } else if (speedFx.blur > 0 || speedFx.lines > 0 || (camera as THREE.PerspectiveCamera).fov !== 60) {
+      // Llegada desde la transición: se quita el desenfoque y el ángulo vuelve a su sitio
       speedFx.blur = Math.max(0, speedFx.blur - dt * 22);
       speedFx.lines = Math.max(0, speedFx.lines - dt * 1.6);
       const cam = camera as THREE.PerspectiveCamera;

@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
+import { curtain, speedFx } from "./SpeedTransition";
 import { useFrame, useThree } from "@react-three/fiber";
 import type * as THREE from "three";
 import { NO_REFLECT } from "./noReflect";
@@ -23,6 +24,43 @@ export function LayerSetup() {
       const l = o as THREE.DirectionalLight;
       if (l.isDirectionalLight && l.shadow) l.shadow.camera.layers.enable(NO_REFLECT);
     });
+  });
+  return null;
+}
+
+// Al volver al nivel tras una transición: se compilan los materiales nuevos con el telón
+// echado y, cuando ya hay un par de fotogramas dibujados, se retira el telón
+export function LevelReveal() {
+  const { gl, scene, camera } = useThree();
+  const frames = useRef(-1);
+  useEffect(() => {
+    if (curtain.target === 0 && curtain.value === 0) return;
+    let alive = true;
+    const g = gl as unknown as { compileAsync?: (s: THREE.Object3D, c: THREE.Camera) => Promise<unknown> };
+    const go = () => {
+      if (alive && frames.current < 0 && curtain.target > 0) frames.current = 0;
+    };
+    if (g.compileAsync) g.compileAsync(scene, camera).then(go, go);
+    else go();
+    const safety = window.setTimeout(go, 2500); // por si la compilación no avisa
+    return () => {
+      alive = false;
+      clearTimeout(safety);
+    };
+  }, [gl, scene, camera]);
+  useFrame(() => {
+    if (frames.current < 0) return;
+    if (++frames.current === 3) {
+      curtain.target = 0;
+      speedFx.blur = 0;
+      speedFx.lines = 0;
+      const cam = camera as THREE.PerspectiveCamera;
+      if (cam.fov !== 60) {
+        cam.fov = 60;
+        cam.updateProjectionMatrix();
+      }
+      frames.current = -1;
+    }
   });
   return null;
 }

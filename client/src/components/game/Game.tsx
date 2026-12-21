@@ -1,7 +1,7 @@
 import { SideTraffic } from "./SideTraffic";
 import { MariscoLayer } from "./Mariscada";
 import { PunkBikerLayer } from "./PunkBikers";
-import { DebugHooks, LayerSetup } from "./DebugHooks";
+import { DebugHooks, LayerSetup, LevelReveal } from "./DebugHooks";
 import { BarrenoLayer } from "./Petarderos";
 import { VfxManager } from "./Vfx";
 import { DodgeHint } from "./DodgeHint";
@@ -119,6 +119,7 @@ export function Game() {
               <RideStage />
             ) : (
               <>
+                <LevelReveal />
                 <ScrollingBackground />
                 <StreetProps />
                 <CityLife />
