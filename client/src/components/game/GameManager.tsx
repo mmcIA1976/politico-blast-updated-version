@@ -147,9 +147,9 @@ const DEBRIS_SHARDS_PER_ENEMY = 2; // Reducido de 4 a 2 para mejor rendimiento
 // Max enemies per level (not boss levels)
 // Ciudades casi cuatro veces más largas que al principio: enemigos en proporción
 const BASE_MAX_ENEMIES: Record<number, number> = {
-  1: 47, // niveles del pulpo (1-3): un 20 % más de enemigos
-  2: 72,
-  3: 83,
+  1: 50, // los niveles 1 a 6 se quedan en 50 (getMaxEnemiesForLevel)
+  2: 60,
+  3: 69,
   4: 78,
   5: 87,
   6: 99,
@@ -164,8 +164,8 @@ const BASE_MAX_ENEMIES: Record<number, number> = {
 const getMaxEnemiesForLevel = (level: number): number => {
   const base = BASE_MAX_ENEMIES[level] ?? 0;
   if (!base) return 0;
-  // Nivel 1: respetar el total exacto solicitado
-  if (level === 1) return base;
+  // Niveles 1 a 6 (pulpos y cangrejos): 50 enemigos en total cada uno
+  if (level >= 1 && level <= 6) return 50;
   const reduced = Math.max(1, Math.floor(base * 0.8));
   return reduced;
 };
@@ -785,8 +785,7 @@ export function GameManager() {
     }
 
     // Límite de 4 enemigos en pantalla - spawn más frecuente para mejor distribución
-    // Nivel 1 ligeramente más rápido; en los del pulpo (1-3) salen un 20 % más a menudo
-    const spawnInterval = (level === 1 ? 1.6 : 2.0) * (level <= 3 ? 0.83 : 1);
+    const spawnInterval = level === 1 ? 1.6 : 2.0; // Nivel 1 ligeramente más rápido
     const levelLength = levelLengthOf(level);
     const levelStart = getLevelRangeStart(level);
     const levelProgress = Math.max(0, newScrollPosition - levelStart);
@@ -794,9 +793,9 @@ export function GameManager() {
     const segmentIndex = Math.min(3, Math.floor(levelProgress / segmentSize));
 
     // Nivel 1 (el triple de largo): total 39 enemigos repartidos 10 / 10 / 10 / 9
-    const level1SegmentCaps = [12, 24, 36, 47];
+    const level1SegmentCaps = [13, 25, 38, 50];
     const level1SegmentMaxSimultaneous = [2, 3, 2, 3];
-    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 47;
+    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 50;
     const level1MaxOnScreen = level1SegmentMaxSimultaneous[segmentIndex] ?? 3;
     
     // En niveles con booth (3, 6, 9, 12...), limitar enemigos al principio
