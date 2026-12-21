@@ -1,6 +1,7 @@
 import { SideTraffic } from "./SideTraffic";
 import { MariscoLayer } from "./Mariscada";
 import { PunkBikerLayer } from "./PunkBikers";
+import { GorilaLayer } from "./GorilaLayer";
 import { DebugHooks, LayerSetup, LevelReveal } from "./DebugHooks";
 import { BarrenoLayer } from "./Petarderos";
 import { VfxManager } from "./Vfx";
@@ -141,6 +142,7 @@ export function Game() {
                 <BarrenoLayer />
           <MariscoLayer />
           <PunkBikerLayer />
+          <GorilaLayer />
                 <CityToldos />
                 <PowerUps />
                 <GameManager />

@@ -18,3 +18,6 @@ export const muzzleOffset = new THREE.Vector3(0.3, 0.6, 0.6);
 // Voltereta lateral para esquivar: mientras dura, las balas y los coches no hacen daño.
 // request: -1/1 la pide el mando (LB/RB); el doble toque lo detecta el propio jugador.
 export const playerDodge = { active: false, t: 0, dir: 0, request: 0, cooldown: 0 };
+
+// Resbalón (cáscara de plátano del gorila): durante t segundos el jugador no controla y patina
+export const playerSlip = { t: 0, dir: 1 };

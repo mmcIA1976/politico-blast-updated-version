@@ -7,7 +7,7 @@ import { cityTheme } from "./cityThemes";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3, type ActivePowerUp } from "@/lib/stores/useArcadeGame";
-import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge } from "@/lib/stores/playerPositionRef";
+import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerSlip } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 
 // Voltereta lateral (esquivar)
@@ -327,6 +327,13 @@ export function Player() {
       rollRef.current.position.y = ROLL_PIVOT + (dg.active ? Math.sin(p * Math.PI) * 0.55 : 0);
     }
 
+    // Resbalón en una cáscara de plátano: patina de lado sin control y da vueltas
+    if (playerSlip.t > 0) {
+      playerSlip.t -= dt;
+      dx = playerSlip.dir * 0.9;
+      dz = 0.25;
+      if (rollRef.current) rollRef.current.rotation.y = playerSlip.t > 0 ? (0.7 - playerSlip.t) * 14 : 0;
+    }
     const hasMovement = dx !== 0 || dz !== 0;
     
     if (hasMovement) {
