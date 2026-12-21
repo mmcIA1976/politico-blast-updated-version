@@ -348,7 +348,7 @@ export function sfxExplosion(big = 1) {
 }
 
 // ---------- Sirena de las patrullas (transición en coche) ----------
-export const SIREN_KIND: SirenKind = "wail";
+export const SIREN_KIND: SirenKind = "yelp";
 let sirenBuf: AudioBuffer | null = null;
 export type SirenVoice = { set: (vol: number, pan: number, rate: number) => void; stop: (dying?: boolean) => void };
 export function startSiren(): SirenVoice | null {
