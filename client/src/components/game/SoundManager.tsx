@@ -91,6 +91,22 @@ export function SoundManager() {
     setBackgroundMusic2(withBase(bgMusic2));
   }, [setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2]);
   
+  // "GO!" con eco en el hueco entre canciones: al empezar la transición y al volver al nivel
+  const goSfx = useRef<HTMLAudioElement | null>(null);
+  if (!goSfx.current && typeof Audio !== "undefined") {
+    goSfx.current = new Audio("/sounds/go.mp3");
+    goSfx.current.volume = 0.55;
+  }
+  const prevRiding = useRef(riding);
+  useEffect(() => {
+    if (prevRiding.current === riding) return;
+    prevRiding.current = riding;
+    const go = goSfx.current;
+    if (!go || isMuted || phase !== "playing") return;
+    go.currentTime = 0;
+    go.play().catch(() => {});
+  }, [riding, isMuted, phase]);
+
   // Unos 3 s antes de acabar la transición su canción empieza a bajar (en 2,5 s), para que al
   // llegar al nivel ya casi no se oiga; si te estrellas justo al final, vuelve a subir
   const early = useRef(false);
