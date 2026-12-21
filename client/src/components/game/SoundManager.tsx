@@ -6,6 +6,14 @@ export function SoundManager() {
   const { setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2, isMuted, backgroundMusic, backgroundMusic2, currentPhase, setCurrentPhase, bossMusic, stopBossMusic } = useAudio();
   const { phase, level } = useArcadeGame();
   const riding = useArcadeGame((s) => !!s.ride);
+  const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);
+  // "Spring-Loaded Bounce": portada del juego y transiciones del helicóptero (4) y del avión (5)
+  const bounceMusic = useRef<HTMLAudioElement | null>(null);
+  if (!bounceMusic.current && typeof Audio !== "undefined") {
+    bounceMusic.current = new Audio("/sounds/spring_loaded_bounce.mp3");
+    bounceMusic.current.volume = 0.2; // como la otra canción de las transiciones
+    bounceMusic.current.loop = true;
+  }
   // Música de las transiciones: "Salida de Emergencia" (mismo volumen percibido que el tema de los niveles)
   const rideMusic = useRef<HTMLAudioElement | null>(null);
   if (!rideMusic.current && typeof Audio !== "undefined") {
@@ -57,19 +65,46 @@ export function SoundManager() {
     if (!backgroundMusic || !backgroundMusic2) return;
     
     const isBossLevel = level === 7 || level === 14;
-    const ride = rideMusic.current;
+    const bounce = bounceMusic.current;
+    const useBounce = riding && (rideFrom === 4 || rideFrom === 5);
+    const ride = useBounce ? bounce : rideMusic.current;
+    const other = useBounce ? rideMusic.current : bounce;
+    
+    // Portada: suena "Spring-Loaded Bounce" (el navegador no deja sonar nada hasta el primer
+    // clic o tecla, así que se reintenta en ese momento)
+    if (phase === "menu" && !isMuted) {
+      backgroundMusic.pause();
+      backgroundMusic2.pause();
+      if (bossMusic) bossMusic.pause();
+      rideMusic.current?.pause();
+      if (bounce && bounce.paused) {
+        const go = () => bounce.play().catch(() => {});
+        bounce.play().catch(() => {
+          const once = () => {
+            go();
+            window.removeEventListener("pointerdown", once);
+            window.removeEventListener("keydown", once);
+          };
+          window.addEventListener("pointerdown", once);
+          window.addEventListener("keydown", once);
+        });
+      }
+      return;
+    }
     
     // En una transición suena su canción y se calla la del nivel
     if (riding && phase === "playing" && !isMuted) {
       backgroundMusic.pause();
       backgroundMusic2.pause();
       if (bossMusic) bossMusic.pause();
+      if (other && !other.paused) other.pause();
       if (ride && ride.paused) {
         ride.play().catch((error) => console.log("Ride music play prevented:", error));
       }
       return;
     }
-    if (ride && !ride.paused) ride.pause();
+    if (rideMusic.current && !rideMusic.current.paused) rideMusic.current.pause();
+    if (bounce && !bounce.paused) bounce.pause();
     
     if (phase === "playing" && !isMuted) {
       if (isBossLevel) {
@@ -101,7 +136,7 @@ export function SoundManager() {
         bossMusic.pause();
       }
     }
-  }, [phase, isMuted, backgroundMusic, backgroundMusic2, currentPhase, level, bossMusic, riding]);
+  }, [phase, isMuted, backgroundMusic, backgroundMusic2, currentPhase, level, bossMusic, riding, rideFrom]);
   
   return null;
 }
