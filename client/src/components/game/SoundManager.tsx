@@ -13,7 +13,10 @@ function fadeTo(el: FadeEl, to: number, after?: () => void, ms = FADE_MS) {
   const t0 = performance.now();
   el.__fade = window.setInterval(() => {
     const k = Math.min(1, (performance.now() - t0) / ms);
-    el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+    // Al subir, sube rápido al principio; al bajar, aguanta y cae al final: así el hueco en
+    // silencio entre canciones es mínimo
+    const e = to > from ? Math.sqrt(k) : k * k;
+    el.volume = Math.max(0, Math.min(1, from + (to - from) * e));
     if (k >= 1) {
       clearInterval(el.__fade);
       el.__fade = undefined;
@@ -28,7 +31,7 @@ function fadeIn(el: FadeEl | null | undefined) {
     el.volume = 0;
     el.play().catch((error) => console.log("Music play prevented:", error));
   }
-  fadeTo(el, base);
+  fadeTo(el, base, undefined, 700); // entrada corta, justo después del GO
 }
 function fadeOut(el: FadeEl | null | undefined) {
   if (!el || el.paused) return;
@@ -118,10 +121,10 @@ export function SoundManager() {
     const id = window.setInterval(() => {
       const el = (rideFrom === 4 || rideFrom === 5 ? bounceMusic.current : rideMusic.current) as FadeEl | null;
       if (!el) return;
-      const ending = rideInfo.phase === "go" && rideInfo.remain < 4.5;
+      const ending = rideInfo.phase === "go" && rideInfo.remain < 2.6;
       if (ending && !early.current) {
         early.current = true;
-        fadeTo(el, 0, undefined, 3500);
+        fadeTo(el, 0, undefined, 2500); // acaba justo al llegar a la ciudad
       } else if (!ending && early.current && rideInfo.phase !== "done") {
         early.current = false;
         fadeIn(el);
@@ -134,8 +137,8 @@ export function SoundManager() {
   // nivel ya va bajando, para que al empezar la transición esté apagada
   useEffect(() => {
     if (!launching) return;
-    if (backgroundMusic) fadeTo(backgroundMusic as FadeEl, 0, () => backgroundMusic.pause(), 2200);
-    if (backgroundMusic2) fadeTo(backgroundMusic2 as FadeEl, 0, () => backgroundMusic2.pause(), 2200);
+    if (backgroundMusic) fadeTo(backgroundMusic as FadeEl, 0, () => backgroundMusic.pause(), 2500);
+    if (backgroundMusic2) fadeTo(backgroundMusic2 as FadeEl, 0, () => backgroundMusic2.pause(), 2500);
   }, [launching, backgroundMusic, backgroundMusic2]);
 
   // Las del helicóptero y el avión empiezan siempre desde el principio de la canción
