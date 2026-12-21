@@ -1,5 +1,6 @@
 import { sfxGrenade } from "@/lib/retroSfx";
 import { Fire } from "./FireFx";
+import { RoadDetail } from "./RoadDetail";
 import { sfxPlayerShot } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -67,6 +68,8 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
   const inGap = (z: number, pad = 0) => gaps.some(([a, b]) => z > a - pad && z < b + pad);
   const RIDE_LENGTH = rideLength(from);
   const total = RIDE_LENGTH + 140;
+  const vehicle = RIDES[from]?.vehicle;
+  const road3d = vehicle !== "heli" && vehicle !== "avion"; // desde el aire, solo las marcas del suelo
 
   const grass = useMemo(() => {
     const t = grassTexture("#79b350", "#6aa346").clone();
@@ -148,7 +151,7 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
     let n = 0;
     while (n < N) {
       const side = rnd() < 0.5 ? -1 : 1;
-      const x = side * (13 + Math.pow(rnd(), 1.6) * 45);
+      const x = side * ((road3d ? 16.5 : 13) + Math.pow(rnd(), 1.6) * 45);
       const z = -40 + rnd() * (RIDE_LENGTH + 100);
       if (inGap(z, 3)) continue;
       const s = 1.1 + rnd() * 0.9;
@@ -203,6 +206,7 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
         </group>
       ))}
       <primitive object={dashes} />
+      <RoadDetail course={course} length={RIDE_LENGTH} seed={from * 3 + 1} verge={road3d} />
       <primitive object={posts} />
       <primitive object={trees.trunk} />
       <primitive object={trees.crown} />

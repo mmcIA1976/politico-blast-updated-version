@@ -35,7 +35,8 @@ export function DebugControls() {
         setScrollPosition(scroll);
         setPlayerPosition({ x: 0, y: 0.5, z: playerZ });
         setLevel(level);
-        st.setRide({ from: level });
+        // Un instante después, para que la transición anterior se desmonte del todo
+        setTimeout(() => st.setRide({ from: level }), st.ride ? 120 : 0);
         return;
       }
       if (e.code === "KeyT") {

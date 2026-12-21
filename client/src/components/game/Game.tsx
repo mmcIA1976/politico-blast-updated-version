@@ -79,6 +79,7 @@ const isMobileDevice = () => {
 export function Game() {
   const isMobile = useMemo(() => isMobileDevice(), []);
   const riding = useArcadeGame((s) => !!s.ride);
+  const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);
   const level = useArcadeGame((s) => s.level);
   const santiago = level === 1 && !riding;
   
@@ -117,7 +118,7 @@ export function Game() {
           
           <Suspense fallback={null}>
             {riding ? (
-              <RideStage />
+              <RideStage key={rideFrom} />
             ) : (
               <>
                 <LevelReveal />
