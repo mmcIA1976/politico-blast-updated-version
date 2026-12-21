@@ -2,6 +2,7 @@
 // archivos): ondas cuadradas y de sierra con barridos de tono, ruido "de 8 bits" a baja
 // resolución y ecos cortos. Cada disparo varía un poco el tono para que no canse.
 import { useAudio } from "@/lib/stores/useAudio";
+import { sirenWave, type SirenKind } from "@/lib/sirenWave";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
@@ -344,4 +345,45 @@ export function sfxExplosion(big = 1) {
   noise(c, crunch!, 0.9 * big, 0.55, 2400, 70);
   sweep(c, "square", 140, 30, 0.5 * big, 0.22);
   sweep(c, "triangle", 90, 25, 0.7 * big, 0.3);
+}
+
+// ---------- Sirena de las patrullas (transición en coche) ----------
+export const SIREN_KIND: SirenKind = "wail";
+let sirenBuf: AudioBuffer | null = null;
+export type SirenVoice = { set: (vol: number, pan: number, rate: number) => void; stop: (dying?: boolean) => void };
+export function startSiren(): SirenVoice | null {
+  const c = audio();
+  if (!c) return null;
+  if (!sirenBuf) {
+    const w = sirenWave(SIREN_KIND, c.sampleRate);
+    sirenBuf = c.createBuffer(1, w.length, c.sampleRate);
+    sirenBuf.getChannelData(0).set(w);
+  }
+  const src = c.createBufferSource();
+  src.buffer = sirenBuf;
+  src.loop = true;
+  const g = c.createGain();
+  g.gain.value = 0;
+  const p = c.createStereoPanner();
+  src.connect(g).connect(p).connect(sfxOut!);
+  src.start();
+  let done = false;
+  return {
+    set: (vol, pan, rate) => {
+      if (done) return;
+      const t = c.currentTime;
+      g.gain.setTargetAtTime(useAudio.getState().isMuted ? 0 : vol, t, 0.08);
+      p.pan.setTargetAtTime(Math.max(-1, Math.min(1, pan)), t, 0.08);
+      src.playbackRate.setTargetAtTime(rate, t, 0.15);
+    },
+    // dying: la patrulla ha reventado y la sirena se desinfla
+    stop: (dying = false) => {
+      if (done) return;
+      done = true;
+      const t = c.currentTime;
+      g.gain.setTargetAtTime(0, t + (dying ? 0.25 : 0), dying ? 0.2 : 0.1);
+      if (dying) src.playbackRate.setTargetAtTime(0.35, t, 0.3);
+      src.stop(t + (dying ? 1.4 : 0.6));
+    },
+  };
 }

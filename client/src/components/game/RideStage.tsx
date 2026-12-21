@@ -26,7 +26,7 @@ import {
   buildCourse, buildHeliCourse, buildPlaneCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
 } from "./rideConfig";
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
-import { sfxEnemyShot } from "@/lib/retroSfx";
+import { sfxEnemyShot, startSiren, type SirenVoice } from "@/lib/retroSfx";
 import { EnemyOrb, type OrbHandle } from "./Bullets";
 
 // Estado compartido con el marcador de la minifase (lo lee RideHUD)
@@ -339,6 +339,9 @@ type Chaser = {
 const MAX_CHASERS = 4;
 const CHASE_HP = 5;
 const CHASE_EVERY = 6.5;
+// La sirena se oye 1 s antes de que la patrulla asome por abajo de la pantalla. Desde que sale
+// (14 m por detrás) hasta que se ve pasan ~0,4 s, así que suena 0,6 s antes de que salga.
+const SIREN_LEAD = 0.6;
 const CHASE_AIM = 0.45;
 const CAR_HALF_W = 0.95; // medio ancho del coche del jugador (choques)
 
@@ -463,6 +466,9 @@ function makeRun(course: RideEvent[], police = false) {
     chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0, ref: { current: null }, wreck: { current: null } })),
     nextChase: 3.5,
     chasePending: true,
+    sirenT: -1, // cuenta atrás de la patrulla anunciada (-1: ninguna)
+    sirenNext: null as SirenVoice | null, // sirena de la patrulla anunciada
+    sirens: [] as (SirenVoice | null)[], // sirena de cada patrulla en marcha
     copShots: Array.from({ length: MAX_COP_SHOTS }, (): CopShot => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, life: 0, rel: 99, ox: 0, oz: 0 })),
     molos: Array.from({ length: MAX_MOLOTOVS }, (): Molo => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0, T: 1 })),
     puddles: Array.from({ length: MAX_PUDDLES }, (): Puddle => ({ on: false, x: 0, z: 0, life: 0 })),
@@ -568,6 +574,14 @@ export function RideStage() {
     sfxGrenade(true);
   };
 
+  const stopSirens = () => {
+    run.sirenNext?.stop();
+    run.sirenNext = null;
+    run.sirens.forEach((s) => s?.stop());
+    run.sirens.length = 0;
+  };
+  useEffect(() => stopSirens, [run]); // al reintentar o salir de la transición
+
   const crash = (msg: string, burn = false) => {
     if (rideInfo.phase === "crash") return;
     if ((window as unknown as { __rideGod?: boolean }).__rideGod) return; // solo para pruebas
@@ -575,6 +589,7 @@ export function RideStage() {
     rideInfo.crash = msg;
     run.crashT = 0;
     run.burning = burn;
+    stopSirens();
     blast(run.x, run.y + 0.6, run.z, 1.2);
     playPlayerDamage();
   };
@@ -607,6 +622,7 @@ export function RideStage() {
     if (finished.current) return;
     finished.current = true;
     rideInfo.phase = "done";
+    stopSirens();
     curtain.value = curtain.target = 1; // telón echado mientras se monta el nivel
     const st = useArcadeGame.getState();
     const z = LEVEL_LENGTH * from + 2;
@@ -621,7 +637,11 @@ export function RideStage() {
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
     const st = useArcadeGame.getState();
-    if (st.phase !== "playing") return;
+    if (st.phase !== "playing") {
+      run.sirenNext?.set(0, 0, 1); // en pausa no suenan
+      run.sirens.forEach((s) => s?.set(0, 0, 1));
+      return;
+    }
     const keys = getKeys();
     const tc = st.touchControls;
     const r = run;
@@ -1470,20 +1490,49 @@ export function RideStage() {
       if (chase) {
         // Las patrullas salen al pasar tú una barricada o una rampa (y una al empezar): hasta la
         // siguiente hay al menos 70 m libres y en ~58 m ya te han adelantado
-        for (const w of r.walls) if (prevZ < w.z && r.z >= w.z) r.chasePending = true;
-        for (const q of r.jumps) if (prevZ < q.z + GAP_END && r.z >= q.z + GAP_END) r.chasePending = true;
-        if (r.chasePending && r.t > 2 && r.z < RIDE_LENGTH - 70 && rideInfo.phase === "go") {
-          const nextObs = Math.min(...r.walls.filter((w) => w.z > r.z).map((w) => w.z - r.z), ...r.jumps.filter((q) => q.z > r.z).map((q) => q.z - r.z), 1e9);
+        // Se decide SIREN_LEAD segundos antes, mirando dónde estarás entonces: primero suena la
+        // sirena y al acabar la cuenta sale la patrulla (una vez anunciada, sale siempre)
+        const lead = r.speed * SIREN_LEAD;
+        const zs = r.z + lead;
+        const prevZs = prevZ + lead;
+        for (const w of r.walls) if (prevZs < w.z && zs >= w.z) r.chasePending = true;
+        for (const q of r.jumps) if (prevZs < q.z + GAP_END && zs >= q.z + GAP_END) r.chasePending = true;
+        if (r.sirenT < 0 && r.chasePending && r.t > 2 - SIREN_LEAD && zs < RIDE_LENGTH - 70 && rideInfo.phase === "go") {
+          const nextObs = Math.min(...r.walls.filter((w) => w.z > zs).map((w) => w.z - zs), ...r.jumps.filter((q) => q.z > zs).map((q) => q.z - zs), 1e9);
           const alive = r.chasers.filter((c) => c.on && c.phase !== "dead").length;
-          const slot = r.chasers.find((c) => !c.on);
           if (nextObs < 60) r.chasePending = false; // ya no da tiempo: espera a la siguiente
-          else if (slot && alive < 2) {
-            const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
-            Object.assign(slot, { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
+          else if (alive < 2 && r.chasers.some((c) => !c.on)) {
             r.chasePending = false;
+            r.sirenT = SIREN_LEAD;
+            r.sirenNext = startSiren();
+          }
+        }
+        if (r.sirenT >= 0 && rideInfo.phase === "go") {
+          r.sirenT -= dt;
+          r.sirenNext?.set(0.16 + 0.14 * (1 - Math.max(0, r.sirenT) / SIREN_LEAD), 0, 1.04);
+          const k = r.sirenT < 0 ? r.chasers.findIndex((c) => !c.on) : -1;
+          if (k >= 0) {
+            const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
+            Object.assign(r.chasers[k], { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
+            r.sirens[k]?.stop();
+            r.sirens[k] = r.sirenNext;
+            r.sirenNext = null;
             r.spawnLog.push(Math.round(r.z));
           }
         }
+        // Sirenas: más fuertes cuando pasan a tu lado, por el altavoz de su lado; delante bajan
+        // para no tapar la música, y si revientas la patrulla se desinflan
+        r.chasers.forEach((c, k) => {
+          const s = r.sirens[k];
+          if (!s) return;
+          if (!c.on || c.phase === "dead" || rideInfo.remain < 1) {
+            s.stop(c.on && c.phase === "dead");
+            r.sirens[k] = null;
+            return;
+          }
+          const d = Math.hypot(c.x - r.x, c.z - r.z);
+          s.set(0.14 + 0.36 / (1 + (d / 7) ** 2), (c.x - r.x) / 14, c.z < r.z ? 1.04 : 0.98);
+        });
         for (const c of r.chasers) {
           if (!c.on) continue;
           c.hitT = Math.max(0, c.hitT - dt);
