@@ -1423,7 +1423,7 @@ export function GameManager() {
           throwBarreno(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 1.2, playerPosition.z + 1.2 + Math.random() * 1.5);
           return { ...enemy, shootTimer: 2.6 + Math.random() * 1.6, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
         }
-        const isAheadOfPlayer = newZ > playerPosition.z - 3 && (enemy.type !== "politician" || newZ - playerPosition.z < 30);
+        const isAheadOfPlayer = newZ > playerPosition.z - 3 && (enemy.type !== "politician" || newZ - playerPosition.z < 46) // disparan en cuanto asoman por arriba;
         
         if (newShootTimer <= 0 && isAheadOfPlayer) {
           if (enemyBulletCount + enemyBulletsToAdd.length < maxEnemyBullets) {
