@@ -147,9 +147,9 @@ const DEBRIS_SHARDS_PER_ENEMY = 2; // Reducido de 4 a 2 para mejor rendimiento
 // Max enemies per level (not boss levels)
 // Ciudades casi cuatro veces más largas que al principio: enemigos en proporción
 const BASE_MAX_ENEMIES: Record<number, number> = {
-  1: 39,
-  2: 60,
-  3: 69,
+  1: 47, // niveles del pulpo (1-3): un 20 % más de enemigos
+  2: 72,
+  3: 83,
   4: 78,
   5: 87,
   6: 99,
@@ -785,7 +785,8 @@ export function GameManager() {
     }
 
     // Límite de 4 enemigos en pantalla - spawn más frecuente para mejor distribución
-    const spawnInterval = level === 1 ? 1.6 : 2.0; // Nivel 1 ligeramente más rápido
+    // Nivel 1 ligeramente más rápido; en los del pulpo (1-3) salen un 20 % más a menudo
+    const spawnInterval = (level === 1 ? 1.6 : 2.0) * (level <= 3 ? 0.83 : 1);
     const levelLength = levelLengthOf(level);
     const levelStart = getLevelRangeStart(level);
     const levelProgress = Math.max(0, newScrollPosition - levelStart);
@@ -793,9 +794,9 @@ export function GameManager() {
     const segmentIndex = Math.min(3, Math.floor(levelProgress / segmentSize));
 
     // Nivel 1 (el triple de largo): total 39 enemigos repartidos 10 / 10 / 10 / 9
-    const level1SegmentCaps = [10, 20, 30, 39];
+    const level1SegmentCaps = [12, 24, 36, 47];
     const level1SegmentMaxSimultaneous = [2, 3, 2, 3];
-    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 39;
+    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 47;
     const level1MaxOnScreen = level1SegmentMaxSimultaneous[segmentIndex] ?? 3;
     
     // En niveles con booth (3, 6, 9, 12...), limitar enemigos al principio
@@ -840,7 +841,8 @@ export function GameManager() {
             health: isSpecial ? enemyHealth + 1 : enemyHealth,
             maxHealth: isSpecial ? enemyHealth + 1 : enemyHealth,
             type: "politician",
-            shootTimer: (currentTime % 3) + 1,
+            // El pulpo (niveles 1-3) dispara enseguida al asomar; el resto como siempre
+            shootTimer: level <= 3 ? 0.5 + Math.random() * 0.6 : (currentTime % 3) + 1,
             movePattern: patterns[patternIndex],
             spawnTime: currentTime,
             initialX: xPos,
@@ -1450,7 +1452,8 @@ export function GameManager() {
           
           return {
             ...enemy,
-            shootTimer: isBossType ? 1.2 : enemy.type === "gorilla" ? 1.5 + Math.random() : 2 + Math.random() * 2,
+            // El pulpo dispara el doble de rápido (de 2-4 s a 1,1-1,9 s): le da para dos o tres disparos
+            shootTimer: isBossType ? 1.2 : enemy.type === "gorilla" ? 1.5 + Math.random() : enemy.type === "politician" && level <= 3 ? 1.1 + Math.random() * 0.8 : 2 + Math.random() * 2,
             position: { x: newX, y: enemy.position.y, z: newZ },
             lastShotTime: currentTime,
           };
