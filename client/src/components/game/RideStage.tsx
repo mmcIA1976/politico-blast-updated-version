@@ -1,6 +1,7 @@
-import { sfxGrenade } from "@/lib/retroSfx";
+import { sfxGrenade, sfxSplash } from "@/lib/retroSfx";
 import { Fire } from "./FireFx";
 import { RoadDetail } from "./RoadDetail";
+import { River, Splash, WATER_Y, splash } from "./River";
 import { sfxPlayerShot } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -105,6 +106,22 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
     return out;
   }, [gaps]);
 
+  // La hierba también se corta en los ríos, para que el agua quede de verdad más abajo
+  const grassPieces = useMemo(() => {
+    const z0 = RIDE_LENGTH / 2 - total / 2, z1 = RIDE_LENGTH / 2 + total / 2;
+    const cuts = [z0, ...gaps.flat(), z1];
+    const out: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < cuts.length; i += 2) {
+      const [a, b] = [cuts[i], cuts[i + 1]];
+      const g = new THREE.PlaneGeometry(240, b - a).rotateX(-Math.PI / 2).translate(0, -0.02, (a + b) / 2);
+      const p = g.attributes.position, uv = g.attributes.uv as THREE.BufferAttribute;
+      for (let k = 0; k < p.count; k++) uv.setY(k, (z1 - p.getZ(k)) / total);
+      out.push(g);
+    }
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [course]);
+
   const dashes = useMemo(() => {
     const mesh = new THREE.InstancedMesh(RG.box, tm("#f4f1e6"), 400);
     const mtx = new THREE.Matrix4();
@@ -183,9 +200,9 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
 
   return (
     <group>
-      <mesh material={grass} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, RIDE_LENGTH / 2]} receiveShadow>
-        <planeGeometry args={[240, total]} />
-      </mesh>
+      {grassPieces.map((g, i) => (
+        <mesh key={`g${i}`} geometry={g} material={grass} receiveShadow />
+      ))}
       {hills.map((h, i) => (
         <mesh key={i} geometry={RG.ball} material={tm(h.c)} position={[h.x, -h.s * 0.55, h.z]} scale={[h.s * 1.4, h.s, h.s]} />
       ))}
@@ -215,37 +232,11 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
       {/* Ríos con el puente roto */}
       {jumps.map((j, i) => {
         const a = j.z + GAP_START;
-        const b = j.z + GAP_END;
-        const rnd = seeded(i * 13 + from);
         return (
           <group key={i}>
-            <mesh material={water} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.03, (a + b) / 2]}>
-              <planeGeometry args={[240, b - a]} />
-            </mesh>
-            {/* Orillas */}
-            {[a, b].map((z, k) => (
-              <mesh key={k} geometry={RG.box} material={tm("#9a7a52")} position={[0, 0.02, z + (k ? 0.35 : -0.35)]} scale={[240, 0.1, 0.9]} />
-            ))}
-            {/* Bordes rotos del asfalto */}
-            {[a, b].map((z, k) =>
-              Array.from({ length: 9 }, (_, n) => {
-                const x = -ROAD_HALF + 0.8 + n * ((ROAD_HALF * 2 - 1.6) / 8);
-                const s = 0.5 + rnd() * 0.6;
-                return (
-                  <group key={`${k}-${n}`} position={[x, 0.08, z + (k ? 0.25 : -0.25) + (rnd() - 0.5) * 0.4]} rotation={[rnd() * 0.6, rnd() * 3, rnd() * 0.6]}>
-                    <mesh geometry={RG.box} material={tm("#5d5e70")} scale={[s, 0.22, s * 0.8]} />
-                    <mesh geometry={RG.box} material={ink} scale={[s + 0.06, 0.28, s * 0.8 + 0.06]} />
-                  </group>
-                );
-              }),
-            )}
-            {/* Pilares del puente que quedaron en pie */}
-            {[-4.5, 4.5].map((x) => (
-              <group key={x} position={[x, 0, (a + b) / 2]}>
-                <mesh geometry={RG.box} material={tm("#b8b2a4")} position={[0, -0.1, 0]} scale={[1.2, 1.2, 1.2]} />
-                <mesh geometry={RG.box} material={ink} position={[0, -0.1, 0]} scale={[1.28, 1.28, 1.28]} />
-              </group>
-            ))}
+            <group position={[0, 0, a]}>
+              <River x={j.x} seed={i * 13 + from} water={water} />
+            </group>
             {/* Flecha pintada que lleva a la rampa */}
             <mesh geometry={ARROW} material={tm("#ffc928")} position={[j.x, 0.03, j.z - 9]} rotation={[-Math.PI / 2, 0, 0]} />
             <mesh geometry={ARROW} material={tm("#ffc928")} position={[j.x, 0.03, j.z - 5]} rotation={[-Math.PI / 2, 0, 0]} />
@@ -468,6 +459,7 @@ function makeRun(course: RideEvent[], police = false) {
     roll: 0, rollDir: 0, rollCd: 0, tapL: -9, tapR: -9, prevL: false, prevR: false,
     chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0, ref: { current: null }, wreck: { current: null } })),
     nextChase: 3.5,
+    wet: false, // ha caído al agua
     chasePending: true,
     sirenT: -1, // cuenta atrás de la patrulla anunciada (-1: ninguna)
     sirenNext: null as SirenVoice | null, // sirena de la patrulla anunciada
@@ -585,7 +577,7 @@ export function RideStage() {
   };
   useEffect(() => stopSirens, [run]); // al reintentar o salir de la transición
 
-  const crash = (msg: string, burn = false) => {
+  const crash = (msg: string, burn = false, wet = false) => {
     if (rideInfo.phase === "crash") return;
     if ((window as unknown as { __rideGod?: boolean }).__rideGod) return; // solo para pruebas
     rideInfo.phase = "crash";
@@ -593,7 +585,12 @@ export function RideStage() {
     run.crashT = 0;
     run.burning = burn;
     stopSirens();
-    blast(run.x, run.y + 0.6, run.z, 1.2);
+    run.wet = wet;
+    if (wet) {
+      // Al río: salpicadura en vez de explosión
+      Object.assign(splash, { t: 0, x: run.x, z: run.z + 1.2 });
+      sfxSplash();
+    } else blast(run.x, run.y + 0.6, run.z, 1.2);
     playPlayerDamage();
   };
 
@@ -654,7 +651,13 @@ export function RideStage() {
       r.crashT += dt;
       r.speed *= Math.pow(0.02, dt);
       r.z += r.speed * dt;
-      r.spin += dt * 9;
+      if (r.wet) {
+        // Se hunde hasta quedarse flotando, sin atravesar la otra orilla
+        const j = r.jumps.find((q) => r.z > q.z && r.z < q.z + GAP_END + 6);
+        if (j) r.z = Math.min(r.z, j.z + GAP_END - 3);
+        r.y = Math.max(WATER_Y - 0.45 + Math.sin(r.crashT * 7) * 0.08, r.y - dt * 5);
+        r.spin += dt * 1.6;
+      } else r.spin += dt * 9;
       if (r.crashT > (r.burning ? 2.6 : 1.9)) setAttempt((a) => a + 1);
     } else if (rideInfo.phase !== "done") {
       if (rideInfo.phase === "intro" && performance.now() - rideInfo.startedAt > 1200) rideInfo.phase = "go";
@@ -776,7 +779,7 @@ export function RideStage() {
 
       // Choques (en el aire se pasa por encima de todo)
       if (!r.air) {
-        for (const j of r.jumps) if (r.z > j.z + GAP_START && r.z < j.z + GAP_END) crash("¡AL AGUA!");
+        for (const j of r.jumps) if (r.z > j.z + GAP_START && r.z < j.z + GAP_END) crash("¡AL AGUA!", false, true);
         const pw = carRide ? CAR_HALF_W : 0;
         for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 + pw * 0.8 && Math.abs(r.x - b.x) < 0.95 + pw) crash("¡CATACRAC!");
         for (const w of r.walls)
@@ -2352,6 +2355,7 @@ export function RideStage() {
         </group>
       ))}
       <Blasts blasts={run.blasts} />
+      <Splash />
     </group>
   );
 }

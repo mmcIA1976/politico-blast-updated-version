@@ -387,3 +387,13 @@ export function startSiren(): SirenVoice | null {
     },
   };
 }
+
+// Caída al río: golpe sordo contra el agua y salpicadura que cae
+export function sfxSplash() {
+  const c = audio();
+  if (!c) return;
+  thump(c, 130, 42, 0.28, 0.7);
+  noise(c, white!, 0.28, 0.6, 5200, 700);
+  noise(c, crunch!, 0.75, 0.3, 2600, 380, 0.08);
+  for (let i = 0; i < 6; i++) sweep(c, "sine", 520 + Math.random() * 500, 980 + Math.random() * 600, 0.05, 0.1, 0.3 + i * 0.08 + Math.random() * 0.04);
+}

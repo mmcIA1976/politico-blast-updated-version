@@ -1,5 +1,6 @@
 import { forwardRef, useMemo, useRef } from "react";
 export { BarricadeRun } from "./Barricade";
+export { Ramp } from "./River";
 export { Punk, posePunk, type PunkRefs } from "./Punk";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -210,35 +211,6 @@ export function FireBarrel({ variant = 0 }: { variant?: number }) {
           <mesh geometry={RG.tire} material={ink} scale={1.1} />
         </group>
       )}
-    </group>
-  );
-}
-
-// ---------- Rampa de madera pintada ----------
-export function rampGeometry(w: number, l: number, h: number) {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0);
-  s.lineTo(l, 0);
-  s.lineTo(l, h);
-  s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false }).rotateY(-Math.PI / 2).translate(w / 2, 0, 0);
-}
-
-export function Ramp({ w, l, h }: { w: number; l: number; h: number }) {
-  const geo = useMemo(() => rampGeometry(w, l, h), [w, l, h]);
-  const slope = Math.atan2(h, l);
-  const len = Math.hypot(l, h);
-  return (
-    <group>
-      <mesh geometry={geo} material={tm("#ffc928")} castShadow receiveShadow />
-      <mesh geometry={geo} material={ink} scale={[1.03, 1.06, 1.03]} position={[0, -0.02, -0.04]} />
-      {/* Franjas negras en la cara inclinada */}
-      {[-0.32, 0, 0.32].map((k, i) => (
-        <mesh key={i} geometry={RG.box} material={tm("#1e1b22")} position={[k * w, h / 2 + 0.02, l / 2]} rotation={[-slope, 0, 0.6]} scale={[0.32, 0.02, len * 0.8]} />
-      ))}
-      {/* Patas */}
-      <P geo={RG.box} color="#8a5a32" at={[-w / 2 + 0.15, h / 2, l - 0.1]} scale={[0.16, h, 0.16]} />
-      <P geo={RG.box} color="#8a5a32" at={[w / 2 - 0.15, h / 2, l - 0.1]} scale={[0.16, h, 0.16]} />
     </group>
   );
 }
