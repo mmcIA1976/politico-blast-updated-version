@@ -835,8 +835,9 @@ export function GameManager() {
         enemiesToSpawn.push(
           spawnEnemyFromSeed({
             id: `e${bulletCounter}`,
-            // Nacen por encima del borde de arriba de la pantalla y entran andando
-            position: { x: xPos, y: 0.5, z: newScrollPosition + 50 },
+            // El 70 % nace por encima del borde de arriba de la pantalla y entra andando; el
+            // 30 % aparece de golpe a media pantalla, como antes, para variar la sensación
+            position: { x: xPos, y: 0.5, z: newScrollPosition + (Math.random() < 0.3 ? 15 : 50) },
             health: isSpecial ? enemyHealth + 1 : enemyHealth,
             maxHealth: isSpecial ? enemyHealth + 1 : enemyHealth,
             type: "politician",
