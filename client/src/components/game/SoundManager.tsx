@@ -44,6 +44,7 @@ export function SoundManager() {
   const { phase, level } = useArcadeGame();
   const riding = useArcadeGame((s) => !!s.ride);
   const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);
+  const launching = useArcadeGame((s) => !!s.launching);
   // "Spring-Loaded Bounce": portada del juego y transiciones del helicóptero (4) y del avión (5)
   const bounceMusic = useRef<HTMLAudioElement | null>(null);
   if (!bounceMusic.current && typeof Audio !== "undefined") {
@@ -101,10 +102,10 @@ export function SoundManager() {
     const id = window.setInterval(() => {
       const el = (rideFrom === 4 || rideFrom === 5 ? bounceMusic.current : rideMusic.current) as FadeEl | null;
       if (!el) return;
-      const ending = rideInfo.phase === "go" && rideInfo.remain < 3;
+      const ending = rideInfo.phase === "go" && rideInfo.remain < 4.5;
       if (ending && !early.current) {
         early.current = true;
-        fadeTo(el, 0, undefined, 2500);
+        fadeTo(el, 0, undefined, 3500);
       } else if (!ending && early.current && rideInfo.phase !== "done") {
         early.current = false;
         fadeIn(el);
@@ -112,6 +113,14 @@ export function SoundManager() {
     }, 100);
     return () => clearInterval(id);
   }, [riding, rideFrom]);
+
+  // Al subirte al vehículo (arranque, rampa y efecto de velocidad, unos 2,5 s) la música del
+  // nivel ya va bajando, para que al empezar la transición esté apagada
+  useEffect(() => {
+    if (!launching) return;
+    if (backgroundMusic) fadeTo(backgroundMusic as FadeEl, 0, () => backgroundMusic.pause(), 2200);
+    if (backgroundMusic2) fadeTo(backgroundMusic2 as FadeEl, 0, () => backgroundMusic2.pause(), 2200);
+  }, [launching, backgroundMusic, backgroundMusic2]);
 
   // Las del helicóptero y el avión empiezan siempre desde el principio de la canción
   useEffect(() => {
