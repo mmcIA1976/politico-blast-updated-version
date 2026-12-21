@@ -1,6 +1,7 @@
 import { SideTraffic } from "./SideTraffic";
 import { MariscoLayer } from "./Mariscada";
 import { PunkBikerLayer } from "./PunkBikers";
+import { DebugHooks, LayerSetup } from "./DebugHooks";
 import { BarrenoLayer } from "./Petarderos";
 import { VfxManager } from "./Vfx";
 import { DodgeHint } from "./DodgeHint";
@@ -106,6 +107,8 @@ export function Game() {
           frameloop="always"
         >
           <LevelSky />
+          <DebugHooks />
+          <LayerSetup />
           {!isMobile && <PerfOverlay />}
           
           <Lights />

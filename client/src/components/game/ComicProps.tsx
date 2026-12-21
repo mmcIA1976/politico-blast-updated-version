@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { useNoReflect } from "./noReflect";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Ink, toonRamp } from "./comic";
@@ -411,8 +412,10 @@ function Sitter({ seed, face }: { seed: number; face: 1 | -1 }) {
 // Una terraza: dos mesas seguidas junto a la fachada, con sus sillas y algún cliente
 export function ComicTerrace({ position, seed = 0 }: { position: Pos; seed?: number }) {
   const chair = seed % 2 ? "#2f6a4a" : "#c8955a";
+  const holder = useRef<THREE.Group>(null);
+  useNoReflect(holder);
   return (
-    <group position={position}>
+    <group position={position} ref={holder}>
       {[-1.15, 1.15].map((dz, t) => (
         <group key={dz} position={[0, 0, dz]}>
           <TP geo={TER.foot} color="#3a3a48" at={[0, 0.02, 0]} />

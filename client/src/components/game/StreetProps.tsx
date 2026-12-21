@@ -1,7 +1,9 @@
 import { BCN_PARKED, KenneyCar, KENNEY_CARS, SVQ_PARKED } from './KenneyCar';
 import { inSideStreet } from './CityLevel1';
 import { BIKE_GAP, blockadeZ, hasRide } from "./rideConfig";
-import React, { useMemo, useEffect } from "react";
+import React, { useMemo, useEffect, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
 import * as THREE from "three";
 import { ComicLamp, ComicBench, ComicCar, ComicPlanter, ComicFountain, ComicParkBench, ComicTerrace } from "./ComicProps";
@@ -641,6 +643,17 @@ export function StreetProps() {
     setObstacles(obstacles);
   }, [props, setObstacles, level]);
   
+  // Solo se montan los objetos cercanos al jugador (de 30 m por detrás a 110 m por delante):
+  // antes estaban todos los del recorrido a la vez, cientos de mallas que no se veían. La
+  // ventana avanza a saltos de 20 m. Los obstáculos (choques) siguen siendo todos.
+  const [bucket, setBucket] = useState(() => Math.floor(playerWorldPosition.z / 20));
+  useFrame(() => {
+    const b = Math.floor(playerWorldPosition.z / 20);
+    if (b !== bucket) setBucket(b);
+  });
+  const zMin = bucket * 20 - 30;
+  const zMax = bucket * 20 + 130;
+
   if (level < 1 || level > 14) return null;
   const isCity = !!cityTheme(level);
   const isPark = !!cityTheme(level)?.park;
@@ -648,6 +661,7 @@ export function StreetProps() {
   return (
     <group>
       {props.map((prop, index) => {
+        if (prop.position[2] < zMin || prop.position[2] > zMax) return null;
         if (isCity && prop.type === 'lamp') {
           return <ComicLamp key={`lamp-${index}`} position={prop.position} variant={cityTheme(level)?.style === "eixample" ? "modernista" : undefined} night={!!cityTheme(level)?.night} />;
         } else if (isCity && prop.type === 'terrace') {

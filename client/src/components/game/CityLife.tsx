@@ -2,6 +2,7 @@ import type React from "react";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { useNoReflect } from "./noReflect";
 import { FeriaLife } from "./FeriaLife";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
@@ -126,7 +127,10 @@ export function PersonFigure({ p, rig, extra }: { p: Person; rig: Rig; extra?: P
       </group>
     </group>
   );
+  const holder = useRef<THREE.Group>(null);
+  useNoReflect(holder);
   return (
+    <group ref={holder}>
     <group ref={set("root")}>
       <group ref={set("hips")} position={[0, 0.93, 0]}>
         {leg(-1)}
@@ -162,6 +166,7 @@ export function PersonFigure({ p, rig, extra }: { p: Person; rig: Rig; extra?: P
           </group>
         </group>
       </group>
+    </group>
     </group>
   );
 }

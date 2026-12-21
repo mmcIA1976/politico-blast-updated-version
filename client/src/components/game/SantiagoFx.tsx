@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { MeshReflectorMaterial } from "@react-three/drei";
+import { LiteReflectorMaterial } from "./LiteReflector";
 import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
@@ -249,7 +249,7 @@ export function WetStreet({ quality = "high", paseo = false }: { quality?: "high
       <mesh ref={plane} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.014, 0]} renderOrder={2}>
         <planeGeometry args={[TILE_W, TILE_L * 3]} />
         {quality === "high" ? (
-          <MeshReflectorMaterial
+          <LiteReflectorMaterial
             map={colors}
             alphaMap={mask}
             transparent

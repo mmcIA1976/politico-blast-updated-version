@@ -260,7 +260,7 @@ export function Player() {
   useFrame((state, delta) => {
     if (phase !== "playing" || !meshRef.current || isLevelTransitioning || launching) return;
     
-    const dt = Math.min(delta, 0.05);
+    const dt = Math.min(delta, 0.1); // hasta 10 fps el personaje no se frena aunque haya tirones
     
     const keys = getKeys();
     const { touchControls } = useArcadeGame.getState();
