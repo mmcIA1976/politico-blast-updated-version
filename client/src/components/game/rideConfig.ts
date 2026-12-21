@@ -19,7 +19,7 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number }> = {
   1: { vehicle: "moto", seed: 11, police: true },
   2: { vehicle: "patin", seed: 23, spikes: true },
-  3: { vehicle: "coche", seed: 37, chase: true, lengthMul: 1.3 },
+  3: { vehicle: "coche", seed: 37, chase: true, lengthMul: 1.69 },
   4: { vehicle: "heli", seed: 41, lengthMul: 1.3 },
   5: { vehicle: "avion", seed: 59, lengthMul: 1.56 }, // un 20 % más larga que la del helicóptero
   6: { vehicle: "moto", seed: 67 },
@@ -134,7 +134,8 @@ export const GAP_END = 13.5;
 // spread: separa más los obstáculos (la transición en coche es más larga y con más hueco
 // entre puentes y barricadas para la persecución)
 // free: metros libres mínimos entre una barricada o rampa y la siguiente, para que una
-// patrulla tenga sitio de adelantarte (transición en coche)
+// patrulla tenga sitio de adelantarte (transición en coche). Ese hueco se llena con bidones y
+// punkis, y el reparto se repite hasta completar el recorrido.
 export function buildCourse(seed: number, spikes = false, wide = false, length = RIDE_LENGTH, spread = 1, free = 0): RideEvent[] {
   let r = seed * 9301 + 49297;
   const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
@@ -149,9 +150,19 @@ export function buildCourse(seed: number, spikes = false, wide = false, length =
   let sp = 0;
   const end = length - 45;
   let lastBlock = -1e9; // fin de la última barricada o rampa
-  for (const k0 of plan) {
+  let filler = 0;
+  for (let i = 0; free || i < plan.length; ) {
     if (z > end) break;
-    if (free && (k0 === "barricade" || k0 === "jump")) z = Math.max(z, lastBlock + free);
+    let k0 = plan[i % plan.length];
+    // Antes de un río hacen falta 30 m más: la patrulla tiene que ir ya por delante para saltarlo
+    const room = lastBlock + free + (k0 === "jump" ? 30 : 0);
+    if (free && (k0 === "barricade" || k0 === "jump") && z < room) {
+      if (room - z > 16) k0 = filler++ % 2 ? "punks" : "barrels"; // aún falta: relleno
+      else {
+        z = room;
+        i++;
+      }
+    } else i++;
     if (z > end) break;
     // Con policías de pinchos: uno de cada dos grupos de punkis y de bidones pasan a ser policías
     let kind: RideEvent["kind"] = k0;

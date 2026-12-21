@@ -342,6 +342,9 @@ const CHASE_EVERY = 6.5;
 // La sirena se oye 1 s antes de que la patrulla asome por abajo de la pantalla. Desde que sale
 // (14 m por detrás) hasta que se ve pasan ~0,4 s, así que suena 0,6 s antes de que salga.
 const SIREN_LEAD = 0.6;
+const CHASE_BACK = 14; // sale esta distancia por detrás de ti, ya fuera de la pantalla
+const CHASE_CLEAR = CHASE_BACK + 4; // lo que hay que dejar atrás el obstáculo para que no nazca con él delante
+const CHASE_FREE = 95; // metros libres entre obstáculos: sitio para salir, adelantarte y colocarse
 const CHASE_AIM = 0.45;
 const CAR_HALF_W = 0.95; // medio ancho del coche del jugador (choques)
 
@@ -490,7 +493,7 @@ export function RideStage() {
   // Los obuses de los tanques van un 20 % más rápido que las balas de la policía
   const SHOT_V = heli ? COP_SHOT_SPEED * 1.2 : COP_SHOT_SPEED;
   const course = useMemo(
-    () => (RIDES[from]?.vehicle === "avion" ? buildPlaneCourse(RIDES[from]!.seed, rideLength(from)) : RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche", rideLength(from), 1, RIDES[from]?.chase ? 70 : 0)),
+    () => (RIDES[from]?.vehicle === "avion" ? buildPlaneCourse(RIDES[from]!.seed, rideLength(from)) : RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche", rideLength(from), 1, RIDES[from]?.chase ? CHASE_FREE : 0)),
     [from],
   );
   const scooter = RIDES[from]?.vehicle === "patin";
@@ -616,7 +619,7 @@ export function RideStage() {
       blast(c.x, 0.9, c.z, 1.6);
     }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, ep: run.ep.filter((e) => e.on).length, ammo: rideAmmo.missiles, pm: run.pm.filter((m) => m.on).length, epl: [...run.ep, ...run.eb].filter((e) => e.on).map((e) => [e.kind, Math.round(e.sx), Math.round(e.sy), e.ph]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, cl: run.chasers.map((c) => [c.on, c.phase, Math.round(c.x), Math.round(c.z)]), ep: run.ep.filter((e) => e.on).length, ammo: rideAmmo.missiles, pm: run.pm.filter((m) => m.on).length, epl: [...run.ep, ...run.eb].filter((e) => e.on).map((e) => [e.kind, Math.round(e.sx), Math.round(e.sy), e.ph]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const finish = () => {
     if (finished.current) return;
@@ -1488,15 +1491,15 @@ export function RideStage() {
 
       // Patrullas de persecución (transición en coche)
       if (chase) {
-        // Las patrullas salen al pasar tú una barricada o una rampa (y una al empezar): hasta la
-        // siguiente hay al menos 70 m libres y en ~58 m ya te han adelantado
+        // Las patrullas salen cuando ya has dejado atrás una barricada o un río (y una al empezar),
+        // para que nazcan pasado el obstáculo y no se estrellen contra él nada más salir
         // Se decide SIREN_LEAD segundos antes, mirando dónde estarás entonces: primero suena la
         // sirena y al acabar la cuenta sale la patrulla (una vez anunciada, sale siempre)
         const lead = r.speed * SIREN_LEAD;
         const zs = r.z + lead;
         const prevZs = prevZ + lead;
-        for (const w of r.walls) if (prevZs < w.z && zs >= w.z) r.chasePending = true;
-        for (const q of r.jumps) if (prevZs < q.z + GAP_END && zs >= q.z + GAP_END) r.chasePending = true;
+        for (const w of r.walls) if (prevZs < w.z + CHASE_CLEAR && zs >= w.z + CHASE_CLEAR) r.chasePending = true;
+        for (const q of r.jumps) if (prevZs < q.z + GAP_END + CHASE_CLEAR && zs >= q.z + GAP_END + CHASE_CLEAR) r.chasePending = true;
         if (r.sirenT < 0 && r.chasePending && r.t > 2 - SIREN_LEAD && zs < RIDE_LENGTH - 70 && rideInfo.phase === "go") {
           const nextObs = Math.min(...r.walls.filter((w) => w.z > zs).map((w) => w.z - zs), ...r.jumps.filter((q) => q.z > zs).map((q) => q.z - zs), 1e9);
           const alive = r.chasers.filter((c) => c.on && c.phase !== "dead").length;
@@ -1513,7 +1516,7 @@ export function RideStage() {
           const k = r.sirenT < 0 ? r.chasers.findIndex((c) => !c.on) : -1;
           if (k >= 0) {
             const lane = r.x > 0 ? -3.5 - Math.random() * 2.5 : 3.5 + Math.random() * 2.5; // adelanta por el otro lado
-            Object.assign(r.chasers[k], { on: true, x: lane, z: r.z - 14, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
+            Object.assign(r.chasers[k], { on: true, x: lane, z: r.z - CHASE_BACK, vx: 0, hp: CHASE_HP, phase: "overtake", speed: r.speed + 9, next: 0, aim: 0, dieT: 0, lane, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0 });
             r.sirens[k]?.stop();
             r.sirens[k] = r.sirenNext;
             r.sirenNext = null;
@@ -1634,7 +1637,8 @@ export function RideStage() {
             // Deja libre el hueco del jugador: va por el que más lejos le quede de él
             if (gaps.length) c.lane = gaps.reduce((a, b) => (Math.abs(b - r.x) > Math.abs(a - r.x) ? b : a));
           }
-          c.vx += (c.lane - c.x) * dt * (wall ? 5 : 2);
+          c.vx += (c.lane - c.x) * dt * (wall ? 5 : j && c.plan === "jump" ? 9 : 2); // hacia la rampa gira con más decisión
+          if (j && c.plan === "jump") c.vx *= Math.pow(0.05, dt);
           c.vx *= Math.pow(0.2, dt);
           c.x += c.vx * dt;
           // Si al llegar a la barricada no ha podido meterse por el hueco, se estrella contra ella
