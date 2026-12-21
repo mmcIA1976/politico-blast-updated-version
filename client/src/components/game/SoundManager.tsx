@@ -2,6 +2,42 @@ import React, { useEffect, useRef } from "react";
 import { useAudio } from "@/lib/stores/useAudio";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
+// Fundidos de la música: al entrar y salir de las transiciones una canción baja mientras la
+// otra sube, en vez de cortar en seco
+type FadeEl = HTMLAudioElement & { __fade?: number; __base?: number };
+const FADE_MS = 1500;
+function fadeTo(el: FadeEl, to: number, after?: () => void) {
+  if (el.__fade) clearInterval(el.__fade);
+  const from = el.volume;
+  const t0 = performance.now();
+  el.__fade = window.setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / FADE_MS);
+    el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+    if (k >= 1) {
+      clearInterval(el.__fade);
+      el.__fade = undefined;
+      after?.();
+    }
+  }, 30);
+}
+function fadeIn(el: FadeEl | null | undefined) {
+  if (!el) return;
+  const base = el.__base ?? el.volume;
+  if (el.paused) {
+    el.volume = 0;
+    el.play().catch((error) => console.log("Music play prevented:", error));
+  }
+  fadeTo(el, base);
+}
+function fadeOut(el: FadeEl | null | undefined) {
+  if (!el || el.paused) return;
+  fadeTo(el, 0, () => el.pause());
+}
+const withBase = <T extends HTMLAudioElement>(el: T): T => {
+  (el as FadeEl).__base = el.volume;
+  return el;
+};
+
 export function SoundManager() {
   const { setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2, isMuted, backgroundMusic, backgroundMusic2, currentPhase, setCurrentPhase, bossMusic, stopBossMusic } = useAudio();
   const { phase, level } = useArcadeGame();
@@ -13,6 +49,7 @@ export function SoundManager() {
     bounceMusic.current = new Audio("/sounds/spring_loaded_bounce.mp3");
     bounceMusic.current.volume = 0.2; // como la otra canción de las transiciones
     bounceMusic.current.loop = true;
+    withBase(bounceMusic.current);
   }
   // Música de las transiciones: "Salida de Emergencia" (mismo volumen percibido que el tema de los niveles)
   const rideMusic = useRef<HTMLAudioElement | null>(null);
@@ -20,6 +57,7 @@ export function SoundManager() {
     rideMusic.current = new Audio("/sounds/salida_de_emergencia.mp3");
     rideMusic.current.volume = 0.2; // algo más alta que en los niveles, para que se oiga entre la acción
     rideMusic.current.loop = true;
+    withBase(rideMusic.current);
   }
   const audioContextRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
@@ -42,13 +80,13 @@ export function SoundManager() {
     const bgMusic = new Audio("/sounds/arcade_squelch.mp3");
     bgMusic.volume = 0.154; // el volumen con el que el autor estaba contento
     bgMusic.loop = true;
-    setBackgroundMusic(bgMusic);
+    setBackgroundMusic(withBase(bgMusic));
     
     const bgMusic2 = new Audio("/sounds/background.mp3");
     bgMusic2.volume = 0.275;
     bgMusic2.loop = true;
     bgMusic2.playbackRate = 1.3;
-    setBackgroundMusic2(bgMusic2);
+    setBackgroundMusic2(withBase(bgMusic2));
   }, [setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2]);
   
   // La canción de las transiciones no vuelve a empezar: cada transición sigue donde se quedó
@@ -92,19 +130,18 @@ export function SoundManager() {
       return;
     }
     
-    // En una transición suena su canción y se calla la del nivel
+    // En una transición suena su canción y se apaga la del nivel, con fundido cruzado
     if (riding && phase === "playing" && !isMuted) {
-      backgroundMusic.pause();
-      backgroundMusic2.pause();
+      fadeOut(backgroundMusic);
+      fadeOut(backgroundMusic2);
       if (bossMusic) bossMusic.pause();
-      if (other && !other.paused) other.pause();
-      if (ride && ride.paused) {
-        ride.play().catch((error) => console.log("Ride music play prevented:", error));
-      }
+      fadeOut(other);
+      fadeIn(ride);
       return;
     }
-    if (rideMusic.current && !rideMusic.current.paused) rideMusic.current.pause();
-    if (bounce && !bounce.paused) bounce.pause();
+    // Fuera de las transiciones, sus canciones se apagan poco a poco
+    fadeOut(rideMusic.current);
+    fadeOut(bounce);
     
     if (phase === "playing" && !isMuted) {
       if (isBossLevel) {
@@ -118,15 +155,11 @@ export function SoundManager() {
         if (currentPhase === 1) {
           backgroundMusic2.pause();
           backgroundMusic2.currentTime = 0;
-          backgroundMusic.play().catch(error => {
-            console.log("Background music play prevented:", error);
-          });
+          fadeIn(backgroundMusic);
         } else {
           backgroundMusic.pause();
           backgroundMusic.currentTime = 0;
-          backgroundMusic2.play().catch(error => {
-            console.log("Background music 2 play prevented:", error);
-          });
+          fadeIn(backgroundMusic2);
         }
       }
     } else {
