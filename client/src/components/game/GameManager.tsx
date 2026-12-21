@@ -835,7 +835,8 @@ export function GameManager() {
         enemiesToSpawn.push(
           spawnEnemyFromSeed({
             id: `e${bulletCounter}`,
-            position: { x: xPos, y: 0.5, z: newScrollPosition + 15 },
+            // Nacen por encima del borde de arriba de la pantalla y entran andando
+            position: { x: xPos, y: 0.5, z: newScrollPosition + 50 },
             health: isSpecial ? enemyHealth + 1 : enemyHealth,
             maxHealth: isSpecial ? enemyHealth + 1 : enemyHealth,
             type: "politician",
@@ -1368,8 +1369,10 @@ export function GameManager() {
               
               newX = Math.max(-18, Math.min(18, newX));
             } else {
+              // Antes ponía la z absoluta (12 - …): el enemigo saltaba al principio del recorrido
+              // y desaparecía. Ahora gira en círculos mientras avanza hacia el jugador
               newX = enemy.initialX + Math.cos(age * 1.5) * 4;
-              newZ = 12 - age * 1.5 + Math.sin(age * 1.5) * 4;
+              newZ += (Math.cos(age * 1.5) * 4 * 1.5 - 1.5) * delta;
             }
             break;
           case "formation":
@@ -1380,6 +1383,9 @@ export function GameManager() {
             newZ -= delta * 2.5;
         }
         
+        // Políticos que aún están lejos (recién salidos por arriba): bajan más deprisa hasta
+        // entrar en juego, en vez de aparecer de golpe en mitad de la pantalla
+        if (enemy.type === "politician" && newZ - playerPosition.z > 24) newZ -= delta * 5;
         const isBossType = isBossEnemyType(enemy.type);
         if (newZ < playerPosition.z - 8 && !isBossType) {
           enemiesToRemove.push(enemy.id);
@@ -1417,7 +1423,7 @@ export function GameManager() {
           throwBarreno(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 1.2, playerPosition.z + 1.2 + Math.random() * 1.5);
           return { ...enemy, shootTimer: 2.6 + Math.random() * 1.6, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
         }
-        const isAheadOfPlayer = newZ > playerPosition.z - 3;
+        const isAheadOfPlayer = newZ > playerPosition.z - 3 && (enemy.type !== "politician" || newZ - playerPosition.z < 30);
         
         if (newShootTimer <= 0 && isAheadOfPlayer) {
           if (enemyBulletCount + enemyBulletsToAdd.length < maxEnemyBullets) {
