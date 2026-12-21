@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { toonRamp } from "./comic";
 import { G as LG, SKINS } from "./CityLife";
+import { Fire, FireGlow, FirePool } from "./FireFx";
 
 // Piezas de la minifase en moto: barricadas, bidones con fuego, rampas, punkis,
 // cócteles molotov, charcos de fuego y el puente roto sobre el río.
@@ -134,48 +135,174 @@ export function BarricadeRun({ x0, x1, seed = 1 }: { x0: number; x1: number; see
   return <>{parts}</>;
 }
 
-// ---------- Llamas (conos que bailan) ----------
-export function Flames({ scale = 1, count = 3, spread = 0.18 }: { scale?: number; count?: number; spread?: number }) {
-  const refs = useRef<(THREE.Mesh | null)[]>([]);
-  const seed = useMemo(() => Math.random() * 10, []);
-  useFrame((s) => {
-    const t = s.clock.elapsedTime * 9 + seed;
-    refs.current.forEach((f, i) => {
-      if (!f) return;
-      const k = 1 + Math.sin(t + i * 2.1) * 0.22 + Math.sin(t * 1.7 + i) * 0.12;
-      f.scale.y = (0.95 - (i % 3) * 0.22) * k * scale;
-    });
-  });
-  const items = [];
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2;
-    const layer = i % 3;
-    const r = layer === 0 ? 0.3 : layer === 1 ? 0.22 : 0.13;
-    items.push(
-      <mesh
-        key={i}
-        ref={(el) => (refs.current[i] = el)}
-        geometry={RG.flame}
-        material={flameMats[layer]}
-        position={[Math.cos(a) * spread * scale * (layer ? 0.5 : 1), 0, Math.sin(a) * spread * scale * (layer ? 0.5 : 1)]}
-        scale={[r * scale, scale, r * scale]}
-      />,
-    );
+// ---------- Bidones ----------
+// Pintura vieja, óxido, abolladuras y pintadas, dibujado en un lienzo que envuelve el bidón
+type BarrelLook = { base: string; dark: string; art: "tag" | "hazard" | "stripe" | "plain" };
+const BARREL_LOOKS: BarrelLook[] = [
+  { base: "#b5532c", dark: "#6e2a16", art: "tag" },
+  { base: "#2f6f9f", dark: "#1a3f5e", art: "stripe" },
+  { base: "#e0a31c", dark: "#8f5c10", art: "hazard" },
+  { base: "#4d7a4a", dark: "#2a4a2c", art: "plain" },
+];
+const barrelMats = new Map<number, THREE.Material>();
+function barrelMat(k: number) {
+  const hit = barrelMats.get(k);
+  if (hit) return hit;
+  const { base, dark, art } = BARREL_LOOKS[k];
+  let r = k * 977 + 13;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const W = 512, H = 256;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d")!;
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+  // Mancha irregular (se repite al otro lado para que no se note la costura)
+  const blot = (x: number, y: number, s: number, col: string) => {
+    g.fillStyle = col;
+    for (const ox of [-W, 0, W]) {
+      g.beginPath();
+      for (let a = 0; a < 9; a++) {
+        const q = (a / 9) * Math.PI * 2;
+        const d = s * (0.6 + ((a * 7 + Math.floor(x)) % 5) * 0.12);
+        g.lineTo(x + ox + Math.cos(q) * d, y + Math.sin(q) * d * 0.8);
+      }
+      g.fill();
+    }
+  };
+  if (art === "stripe") {
+    g.fillStyle = "#e9e4d6";
+    g.fillRect(0, 98, W, 60);
   }
-  return <group>{items}</group>;
+  if (art === "hazard")
+    for (let x = -60; x < W + 60; x += 64) {
+      g.fillStyle = "#1c181d";
+      g.beginPath();
+      g.moveTo(x, 158);
+      g.lineTo(x + 32, 158);
+      g.lineTo(x + 64, 98);
+      g.lineTo(x + 32, 98);
+      g.fill();
+    }
+  // Óxido: manchas y chorretones que caen de los aros
+  for (let i = 0; i < 16; i++) blot(rnd() * W, rnd() < 0.5 ? 235 - rnd() * 30 : rnd() * H, 10 + rnd() * 20, "#7a3518");
+  for (let i = 0; i < 9; i++) blot(rnd() * W, rnd() * H, 5 + rnd() * 9, "#4a2012");
+  for (let i = 0; i < 18; i++) {
+    g.fillStyle = "rgba(90,38,18,0.75)";
+    g.fillRect(rnd() * W, rnd() < 0.5 ? 86 : 166, 3 + rnd() * 5, 14 + rnd() * 46);
+  }
+  // Pintada de espray, una por cada cara
+  if (art === "tag" || art === "plain") {
+    g.font = "900 74px Impact, 'Arial Black', sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineJoin = "round";
+    [128, 384].forEach((x, i) => {
+      g.save();
+      g.translate(x, 128);
+      g.rotate(-0.1 + i * 0.18);
+      g.lineWidth = 12;
+      g.strokeStyle = "#17121a";
+      g.fillStyle = art === "tag" ? "#f4f1e6" : "#ff4fa3";
+      const txt = art === "tag" ? ["¡NO!", "¡YA!"][i] : ["PUNK", "¡NO!"][i];
+      g.strokeText(txt, 0, 0);
+      g.fillText(txt, 0, 0);
+      g.restore();
+    });
+  }
+  // Aros, tizne de arriba y agujeros por los que asoman las brasas
+  g.fillStyle = dark;
+  for (const y of [78, 160]) g.fillRect(0, y, W, 9);
+  const soot = g.createLinearGradient(0, 0, 0, 80);
+  soot.addColorStop(0, "rgba(18,10,10,0.95)");
+  soot.addColorStop(1, "rgba(18,10,10,0)");
+  g.fillStyle = soot;
+  g.fillRect(0, 0, W, 80);
+  for (let x = 20; x < W; x += 64) {
+    g.fillStyle = "#1a0d0b";
+    g.fillRect(x, 200, 26, 20);
+    g.fillStyle = "#ff8a1e";
+    g.fillRect(x + 5, 204, 16, 12);
+    g.fillStyle = "#ffe08a";
+    g.fillRect(x + 9, 208, 8, 5);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  t.wrapS = THREE.RepeatWrapping;
+  const m = new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp });
+  barrelMats.set(k, m);
+  return m;
+}
+// Perfil con dos aros marcados y reborde arriba y abajo; las abolladuras hunden la chapa
+const barrelGeo = (dents: [number, number, number][]) => {
+  const pts = [[0.44, 0], [0.47, 0.03], [0.45, 0.08], [0.45, 0.34], [0.485, 0.38], [0.45, 0.42], [0.45, 0.7], [0.485, 0.74], [0.45, 0.78], [0.45, 1.06], [0.48, 1.1], [0.47, 1.14], [0.4, 1.13]].map(([x, y]) => new THREE.Vector2(x, y));
+  const g = new THREE.LatheGeometry(pts, 18);
+  const p = g.attributes.position as THREE.BufferAttribute;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    uv.setY(i, y / 1.14);
+    const a = Math.atan2(z, x);
+    let k = 1;
+    for (const [da, dy, amt] of dents) {
+      const d = Math.abs(Math.atan2(Math.sin(a - da), Math.cos(a - da)));
+      k -= amt * Math.max(0, 1 - d / 0.75) * Math.max(0, 1 - Math.abs(y - dy) / 0.4);
+    }
+    p.setXYZ(i, x * k, y, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+};
+const BARREL_GEO = [barrelGeo([[-1.2, 0.75, 0.3], [2.2, 0.3, 0.2]]), barrelGeo([[-2.1, 0.45, 0.34], [0.6, 0.85, 0.24]])];
+const embers = new THREE.MeshBasicMaterial({ color: "#ff7a1a", toneMapped: false });
+
+function BarrelBody({ look, dent, turn = 0 }: { look: number; dent: number; turn?: number }) {
+  return (
+    <group rotation={[0, turn, 0]}>
+      <mesh geometry={BARREL_GEO[dent]} material={barrelMat(look)} castShadow />
+      <mesh geometry={BARREL_GEO[dent]} material={ink} position={[0, -0.02, 0]} scale={[1.09, 1.03, 1.09]} />
+      <mesh geometry={RG.disc} material={embers} position={[0, 1.0, 0]} scale={0.43} />
+    </group>
+  );
 }
 
-// ---------- Bidón con fuego ----------
-export function FireBarrel() {
-  return (
-    <group>
-      <P geo={RG.cyl} color="#9c4a2c" at={[0, 0.55, 0]} scale={[0.45, 1.1, 0.45]} />
-      <mesh geometry={RG.cyl} material={tm("#6e2f1d")} position={[0, 0.3, 0]} scale={[0.47, 0.08, 0.47]} />
-      <mesh geometry={RG.cyl} material={tm("#6e2f1d")} position={[0, 0.8, 0]} scale={[0.47, 0.08, 0.47]} />
-      <mesh geometry={RG.cyl} material={tm("#2a1d1a")} position={[0, 1.1, 0]} scale={[0.4, 0.02, 0.4]} />
-      <group position={[0, 1.08, 0]}>
-        <Flames scale={1.25} count={6} />
+// ---------- Bidón con fuego (cuatro estampas distintas, todas del mismo tamaño para chocar) ----------
+export function FireBarrel({ variant = 0 }: { variant?: number }) {
+  const k = variant % 4;
+  if (k === 2)
+    // Volcado, con el combustible ardiendo en el suelo
+    return (
+      <group scale={1.12}>
+        <FireGlow r={2.3} />
+        <group position={[0.35, 0, 0.1]}>
+          <FirePool r={0.95} />
+          <Fire at={[0.12, 0.04, 0]} w={0.95} h={1.0} smoke />
+          <Fire at={[0.5, 0.04, -0.25]} w={0.6} h={0.6} />
+        </group>
+        <group position={[0.3, 0.47, 0.05]} rotation={[0, 0.35, Math.PI / 2]}>
+          <BarrelBody look={2} dent={1} turn={1.9} />
+        </group>
       </group>
+    );
+  return (
+    <group scale={1.12}>
+      <FireGlow r={2.2} />
+      <group rotation={k === 1 ? [0.05, 0, -0.07] : undefined}>
+        <BarrelBody look={k} dent={k === 1 ? 1 : 0} turn={Math.PI / 2 + ((variant * 0.37) % 0.5) - 0.25} />
+        {/* Tablones ardiendo que asoman */}
+        <P geo={RG.box} color="#6b4226" at={[0.16, 1.2, 0.08]} scale={[0.12, 0.75, 0.07]} rot={[0.15, 0.4, -0.42]} line={0.045} />
+        <P geo={RG.box} color="#4a2c1a" at={[-0.17, 1.18, -0.04]} scale={[0.1, 0.65, 0.07]} rot={[-0.2, 0.2, 0.36]} line={0.045} />
+        <Fire at={[0, 0.98, 0]} w={1.15} h={1.35} smoke />
+      </group>
+      {k === 3 && (
+        // Neumático apoyado
+        <group position={[-0.62, 0.36, -0.2]} rotation={[Math.PI / 2 - 0.25, 0, 0.9]}>
+          <mesh geometry={RG.tire} material={tm("#35313b")} castShadow />
+          <mesh geometry={RG.tire} material={ink} scale={1.1} />
+        </group>
+      )}
     </group>
   );
 }
@@ -266,7 +393,7 @@ export function Molotov() {
       <P geo={RG.cyl} color="#3f9a5a" at={[0, 0.22, 0]} scale={[0.045, 0.16, 0.045]} line={0.03} />
       <mesh geometry={RG.box} material={tm("#efe6d0")} position={[0, 0.33, 0]} scale={[0.07, 0.1, 0.07]} />
       <group position={[0, 0.36, 0]}>
-        <Flames scale={0.32} count={3} spread={0.05} />
+        <Fire at={[0, -0.04, 0]} w={0.36} h={0.5} />
       </group>
     </group>
   );
@@ -284,22 +411,16 @@ export function TargetMark() {
 }
 
 // Charco de fuego que deja el cóctel al romperse
+const PUDDLE_FIRES: [number, number, number, boolean][] = [
+  [0, 0.45, 1.5, true], [0.85, 0.15, 1.0, false], [-0.8, 0.2, 1.1, false], [0.35, -0.6, 1.0, false], [-0.5, -0.65, 0.85, false],
+];
 export function FirePuddle() {
-  const spots: [number, number, number][] = [
-    [0, 0, 1.25], [0.8, 0.3, 0.8], [-0.7, 0.5, 0.9], [0.4, -0.8, 0.75], [-0.6, -0.6, 0.8], [0.9, -0.3, 0.6], [-0.2, 0.9, 0.7],
-  ];
   return (
     <group>
-      <mesh geometry={RG.disc} position={[0, 0.03, 0]} scale={1.6}>
-        <meshBasicMaterial color="#3a1a12" transparent opacity={0.75} depthWrite={false} />
-      </mesh>
-      <mesh geometry={RG.disc} position={[0, 0.04, 0]} scale={1.35}>
-        <meshBasicMaterial color="#ff5a1f" transparent opacity={0.55} toneMapped={false} depthWrite={false} />
-      </mesh>
-      {spots.map(([x, z, s], i) => (
-        <group key={i} position={[x, 0.04, z]}>
-          <Flames scale={s} count={3} spread={0.1} />
-        </group>
+      <FireGlow r={3} />
+      <FirePool r={1.75} />
+      {PUDDLE_FIRES.map(([x, z, s, smoke], i) => (
+        <Fire key={i} at={[x, 0.04, z]} w={s} h={s} smoke={smoke} />
       ))}
     </group>
   );

@@ -1,4 +1,5 @@
 import { sfxGrenade } from "@/lib/retroSfx";
+import { Fire } from "./FireFx";
 import { sfxPlayerShot } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -357,13 +358,8 @@ const tracerHead = new THREE.MeshBasicMaterial({ color: "#fff0a0", toneMapped: f
 const tracerTail = new THREE.MeshBasicMaterial({ color: "#ff8a2a", transparent: true, opacity: 0.8, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
 
 // Llamas del vehículo cuando te alcanza un cóctel molotov
-const flameGeo = new THREE.ConeGeometry(0.32, 1.3, 8).translate(0, 0.65, 0);
-const flameCore = new THREE.MeshBasicMaterial({ color: "#fff2a8", transparent: true, opacity: 0.95, toneMapped: false, depthWrite: false });
-const flameMid = new THREE.MeshBasicMaterial({ color: "#ffb02e", transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
-const flameOut = new THREE.MeshBasicMaterial({ color: "#ff4a1a", transparent: true, opacity: 0.75, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
-const FLAMES: [number, number, number][] = [
-  [0, 0.9, 0], [0.25, 0.6, 0.4], [-0.25, 0.6, -0.4], [0.3, 1.3, -0.1], [-0.3, 1.2, 0.2], [0, 1.6, 0.1],
-  [0.4, 0.4, -0.5], [-0.4, 0.4, 0.5], [0.1, 0.3, 0.9], [-0.1, 0.3, -0.9], [0.15, 2.0, 0], [-0.2, 1.8, -0.2],
+const FLAMES: [number, number, number, number, boolean][] = [
+  [0, 0.7, 0, 1.3, true], [0.4, 0.3, 0.6, 0.9, false], [-0.4, 0.4, 0.4, 0.95, false], [0.35, 0.3, -0.7, 0.9, false], [-0.35, 0.2, -0.8, 0.85, false],
 ];
 const TANK_HP = 4;
 const SAM_HP = 3;
@@ -2154,7 +2150,7 @@ export function RideStage() {
         })}
         {run.barrels.map((b, i) => (
           <group key={`b${i}`} ref={(el) => (b.ref.current = el)} position={[b.x, 0, b.z]}>
-            <FireBarrel />
+            <FireBarrel variant={i} />
           </group>
         ))}
         {run.cars.map((c, i) => (
@@ -2278,8 +2274,10 @@ export function RideStage() {
       {/* Moto con el soldado */}
       <group ref={bike}>
         <group ref={flames} visible={false} scale={1.5}>
-          {FLAMES.map((f, k) => (
-            <mesh key={k} geometry={flameGeo} material={k % 3 === 0 ? flameCore : k % 3 === 1 ? flameMid : flameOut} position={f} />
+          {FLAMES.map(([x, y, z, w, smoke], k) => (
+            <group key={k} position={[x, y, z]}>
+              <Fire w={w} h={w * 1.15} smoke={smoke} />
+            </group>
           ))}
         </group>
         <group ref={tilt}>
