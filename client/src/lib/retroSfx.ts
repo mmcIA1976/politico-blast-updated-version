@@ -222,7 +222,7 @@ if (typeof window !== "undefined") {
 }
 
 // direct: salta el compresor (pasa sólo por el volumen general); raw: va tal cual, sin el volumen general
-type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; reverb?: number; maxDur?: number; at?: number; direct?: boolean; raw?: boolean; rideBoom?: boolean };
+type PlayOpts = { vol: number; rate?: number; jitter?: number; lowpass?: number; highpass?: number; reverb?: number; maxDur?: number; at?: number; direct?: boolean; raw?: boolean; rideBoom?: boolean };
 // Reproduce una de las muestras (al azar) con tono, filtro y reverberación
 function sample(names: string[], o: PlayOpts) {
   const c = audio();
@@ -238,6 +238,15 @@ function sample(names: string[], o: PlayOpts) {
   const g = c.createGain();
   g.gain.value = o.vol;
   let node: AudioNode = src;
+  if (o.highpass) {
+    // Quita graves (para que no se pise con los bajos de la música)
+    const f = c.createBiquadFilter();
+    f.type = "highpass";
+    f.frequency.value = o.highpass;
+    f.Q.value = 0.6;
+    node.connect(f);
+    node = f;
+  }
   if (o.lowpass) {
     const f = c.createBiquadFilter();
     f.type = "lowpass";
@@ -266,7 +275,14 @@ function sample(names: string[], o: PlayOpts) {
 // Sonidos elegidos por el autor en el selector (tal cual, sin filtros ni capas añadidas):
 //  - disparo normal: "Chapa ligera 2"   - disparo rápido: "Golpe blando 4"
 //  - disparo potente: "Láser retro 2"   - disparo enemigo: "Golpe blando fuerte 1"
-export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" = "default") {
+export function sfxPlayerShot(style: "default" | "triple" | "power" | "rapid" | "air" = "default") {
+  // Helicóptero y avión: la metralleta sin graves y más baja, mezclada con la chapa también
+  // baja, para que no tape los bajos de la música
+  if (style === "air") {
+    sample(["impactSoft_medium_003"], { vol: 0.3, jitter: 0, raw: true, highpass: 420 });
+    sample(["impactPlate_light_001"], { vol: 0.12, jitter: 0.04 });
+    return;
+  }
   // Normal y potente bajados tres veces un 20 % (al principio 0.6); la ráfaga de metralleta
   // (más grave) se queda como le gusta al autor
   // El láser pasaba por el compresor y los recortes apenas se notaban: va directo, ya un 30 %

@@ -824,7 +824,7 @@ export function RideStage() {
           if (s) Object.assign(s, { on: true, x: r.x, y: r.y + 0.2, z: r.z + 1.4, dx: 0, dz: 1, life: 1.1 });
         } else if (s) Object.assign(s, { on: true, x: r.x + 0.25, y: r.y + 1.15, z: r.z + 1.3, dx, dz, life: 1.1 });
         rideFx.shot++;
-        sfxPlayerShot("rapid");
+        sfxPlayerShot(heli || plane ? "air" : "rapid");
       }
 
       // Punkis: se asoman, apuntan y lanzan el cóctel por delante de la moto
