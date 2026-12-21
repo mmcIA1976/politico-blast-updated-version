@@ -32,7 +32,7 @@ import { EnemyOrb, type OrbHandle } from "./Bullets";
 // Estado compartido con el marcador de la minifase (lo lee RideHUD)
 export const rideAmmo = { missiles: 0 }; // misiles del avión (para el marcador)
 const missileReq = { n: 0 }; // tecla Z pulsada
-export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0 };
+export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0, remain: 99 }; // remain: segundos hasta el final
 
 const RAMP_H = 1.1;
 export const RIDER_Y = 0.42;
@@ -551,6 +551,7 @@ export function RideStage() {
 
   useEffect(() => {
     rideInfo.progress = 0;
+    rideInfo.remain = 99;
     rideInfo.phase = "intro";
     rideInfo.attempt = attempt;
     rideInfo.crash = "";
@@ -1768,6 +1769,7 @@ export function RideStage() {
       }
 
       rideInfo.progress = Math.min(1, r.z / RIDE_LENGTH);
+      rideInfo.remain = (RIDE_LENGTH - r.z) / Math.max(1, r.speed);
       if (r.z >= RIDE_LENGTH) finish();
     }
 

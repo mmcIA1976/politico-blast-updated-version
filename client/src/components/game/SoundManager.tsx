@@ -1,17 +1,18 @@
 import React, { useEffect, useRef } from "react";
 import { useAudio } from "@/lib/stores/useAudio";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { rideInfo } from "./RideStage";
 
 // Fundidos de la música: al entrar y salir de las transiciones una canción baja mientras la
 // otra sube, en vez de cortar en seco
 type FadeEl = HTMLAudioElement & { __fade?: number; __base?: number };
 const FADE_MS = 1500;
-function fadeTo(el: FadeEl, to: number, after?: () => void) {
+function fadeTo(el: FadeEl, to: number, after?: () => void, ms = FADE_MS) {
   if (el.__fade) clearInterval(el.__fade);
   const from = el.volume;
   const t0 = performance.now();
   el.__fade = window.setInterval(() => {
-    const k = Math.min(1, (performance.now() - t0) / FADE_MS);
+    const k = Math.min(1, (performance.now() - t0) / ms);
     el.volume = Math.max(0, Math.min(1, from + (to - from) * k));
     if (k >= 1) {
       clearInterval(el.__fade);
@@ -47,7 +48,7 @@ export function SoundManager() {
   const bounceMusic = useRef<HTMLAudioElement | null>(null);
   if (!bounceMusic.current && typeof Audio !== "undefined") {
     bounceMusic.current = new Audio("/sounds/spring_loaded_bounce.mp3");
-    bounceMusic.current.volume = 0.2; // como la otra canción de las transiciones
+    bounceMusic.current.volume = 0.3; // más alta: con el helicóptero y el avión se oía floja
     bounceMusic.current.loop = true;
     withBase(bounceMusic.current);
   }
@@ -89,6 +90,37 @@ export function SoundManager() {
     setBackgroundMusic2(withBase(bgMusic2));
   }, [setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2]);
   
+  // Unos 3 s antes de acabar la transición su canción empieza a bajar (en 2,5 s), para que al
+  // llegar al nivel ya casi no se oiga; si te estrellas justo al final, vuelve a subir
+  const early = useRef(false);
+  useEffect(() => {
+    if (!riding) {
+      early.current = false;
+      return;
+    }
+    const id = window.setInterval(() => {
+      const el = (rideFrom === 4 || rideFrom === 5 ? bounceMusic.current : rideMusic.current) as FadeEl | null;
+      if (!el) return;
+      const ending = rideInfo.phase === "go" && rideInfo.remain < 3;
+      if (ending && !early.current) {
+        early.current = true;
+        fadeTo(el, 0, undefined, 2500);
+      } else if (!ending && early.current && rideInfo.phase !== "done") {
+        early.current = false;
+        fadeIn(el);
+      }
+    }, 100);
+    return () => clearInterval(id);
+  }, [riding, rideFrom]);
+
+  // Las del helicóptero y el avión empiezan siempre desde el principio de la canción
+  useEffect(() => {
+    if (riding && (rideFrom === 4 || rideFrom === 5) && bounceMusic.current) {
+      bounceMusic.current.pause();
+      bounceMusic.current.currentTime = 0;
+    }
+  }, [riding, rideFrom]);
+
   // La canción de las transiciones no vuelve a empezar: cada transición sigue donde se quedó
   // la anterior, igual que la música de los niveles
 
