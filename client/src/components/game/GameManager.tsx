@@ -165,6 +165,8 @@ const getMaxEnemiesForLevel = (level: number): number => {
   const base = BASE_MAX_ENEMIES[level] ?? 0;
   if (!base) return 0;
   // Niveles 1 a 6 (pulpos y cangrejos): 50 enemigos en total cada uno
+  // Barcelona (nivel 3): 30, porque allí también salen los gorilas
+  if (level === 3) return 30;
   if (level >= 1 && level <= 6) return 50;
   const reduced = Math.max(1, Math.floor(base * 0.8));
   return reduced;

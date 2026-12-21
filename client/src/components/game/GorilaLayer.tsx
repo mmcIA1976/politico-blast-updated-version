@@ -19,10 +19,13 @@ const LEVEL = 3;
 const SPOTS = [28, 70, 112, 154, 196]; // metros desde el principio del nivel
 const HP = 5;
 const HOLD = 17; // distancia a la que se planta delante del jugador
-const LIFE = 18; // segundos que se queda antes de irse
+const END = 214; // a partir de aquí (metros del nivel) ya no se queda: se va
 
-type State = "walk" | "chest" | "throw" | "stomp" | "leave" | "dead";
-type Gor = { on: boolean; x: number; z: number; t: number; st: State; stT: number; hp: number; hit: number; next: "throw" | "stomp"; thrown: boolean; dieT: number; side: number };
+type State = "walk" | "hop" | "chest" | "throw" | "stomp" | "leave" | "dead";
+// Saltos: de (hx0, hr0) a (hx1, hr1) en distancia relativa al jugador; hops = saltos que quedan tras éste
+type Gor = { on: boolean; x: number; z: number; y: number; flip: number; t: number; st: State; stT: number; hp: number; hit: number; next: "throw" | "stomp"; thrown: boolean; dieT: number; side: number;
+  hx0: number; hx1: number; hr0: number; hr1: number; hh: number; hd: number; hT: number; hops: number; hopLen: number; flipHop: number; after: State };
+type Dust = { on: boolean; x: number; z: number; t: number };
 type Banana = { on: boolean; x0: number; z0: number; x1: number; z1: number; t: number };
 type Peel = { on: boolean; x: number; z: number; life: number };
 type Wave = { on: boolean; x: number; z: number; r: number; hitDone: boolean };
@@ -37,7 +40,9 @@ const G = {
   })(),
   peel: new THREE.CircleGeometry(1, 5),
   ring: new THREE.RingGeometry(0.85, 1, 40),
+  puff: new THREE.SphereGeometry(0.5, 10, 6),
 };
+const dustMat = new THREE.MeshBasicMaterial({ color: "#c9b79a", transparent: true, opacity: 0.5, depthWrite: false });
 const waveMat = new THREE.MeshBasicMaterial({ color: "#fff3c8", transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false });
 
 export function GorilaLayer() {
@@ -50,7 +55,10 @@ function Gorilas() {
   const face = useTexture("/textures/oscar_puente_face2.png");
   const { playHit, playPlayerDamage } = useAudio();
   const start = levelStart(LEVEL);
-  const gors = useMemo<Gor[]>(() => SPOTS.map(() => ({ on: false, x: 0, z: 0, t: 0, st: "walk", stT: 0, hp: HP, hit: 0, next: "throw", thrown: false, dieT: 0, side: 1 })), []);
+  const gors = useMemo<Gor[]>(() => SPOTS.map(() => ({ on: false, x: 0, z: 0, y: 0, flip: 0, t: 0, st: "walk", stT: 0, hp: HP, hit: 0, next: "throw", thrown: false, dieT: 0, side: 1, hx0: 0, hx1: 0, hr0: 0, hr1: 0, hh: 0, hd: 1, hT: 0, hops: 0, hopLen: 0, flipHop: -1, after: "chest" })), []);
+  const dusts = useMemo<Dust[]>(() => Array.from({ length: 6 }, () => ({ on: false, x: 0, z: 0, t: 0 })), []);
+  const dRefs = useRef<(THREE.Mesh | null)[]>([]);
+  const fRefs = useRef<(THREE.Group | null)[]>([]);
   const fired = useRef(SPOTS.map(() => false));
   const bananas = useMemo<Banana[]>(() => Array.from({ length: 9 }, () => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, t: 0 })), []);
   const peels = useMemo<Peel[]>(() => Array.from({ length: 9 }, () => ({ on: false, x: 0, z: 0, life: 0 })), []);
@@ -61,6 +69,41 @@ function Gorilas() {
   const pRefs = useRef<(THREE.Group | null)[]>([]);
   const wRefs = useRef<(THREE.Mesh | null)[]>([]);
   const lastHurt = useRef(-9);
+
+  // Prepara el siguiente salto. En la entrada avanza hacia ti; si no, se recoloca en tu carril.
+  const nextHop = (g: Gor, px: number, pz: number, entering: boolean) => {
+    const idx = Math.round((46 - HOLD) / Math.max(1, g.hopLen)) - g.hops; // nº de salto (0..)
+    g.st = "hop";
+    g.stT = 0;
+    g.hT = 0;
+    g.hx0 = g.x;
+    g.hr0 = g.z - pz;
+    if (g.after === "leave") {
+      g.hx1 = g.x;
+      g.hr1 = g.hr0 + 16;
+      g.hh = 2.4;
+      g.hd = 0.95;
+    } else if (entering) {
+      g.hr1 = Math.max(HOLD, g.hr0 - g.hopLen);
+      g.hx1 = g.x + Math.max(-3.5, Math.min(3.5, px - g.x)) + (Math.random() - 0.5) * 2;
+      g.hh = 2.4 + Math.random() * 1.0;
+      g.hd = 0.95 + Math.random() * 0.2;
+    } else {
+      g.hr1 = HOLD + (Math.random() - 0.3) * 2;
+      g.hx1 = Math.max(-8, Math.min(8, px + (Math.random() - 0.5) * 4));
+      g.hh = 1.3;
+      g.hd = 0.7;
+    }
+    g.flip = 0;
+    (g as Gor & { doFlip?: boolean }).doFlip = entering && idx === g.flipHop;
+    g.hops--;
+  };
+  const dust = (x: number, z: number) => {
+    for (let k = 0; k < 2; k++) {
+      const d = dusts.find((q) => !q.on);
+      if (d) Object.assign(d, { on: true, x: x + (k ? 0.5 : -0.5), z, t: 0 });
+    }
+  };
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -80,7 +123,15 @@ function Gorilas() {
     SPOTS.forEach((at, i) => {
       if (fired.current[i] || pz < start + at || gors.some((g) => g.on)) return;
       fired.current[i] = true;
-      Object.assign(gors[i], { on: true, x: (Math.random() - 0.5) * 14, z: pz + 46, t: 0, st: "walk", stT: 0, hp: HP, hit: 0, next: Math.random() < 0.5 ? "throw" : "stomp", thrown: false, dieT: 0, side: Math.random() < 0.5 ? -1 : 1 });
+      const g = gors[i];
+      Object.assign(g, { on: true, x: (Math.random() - 0.5) * 14, z: pz + 46, y: 0, flip: 0, t: 0, stT: 0, hp: HP, hit: 0, next: Math.random() < 0.5 ? "throw" : "stomp", thrown: false, dieT: 0, side: Math.random() < 0.5 ? -1 : 1 });
+      // Entrada: 2 o 3 saltos grandes; a veces (no siempre) uno de ellos con voltereta
+      const n = Math.random() < 0.5 ? 2 : 3;
+      g.hops = n;
+      g.hopLen = (46 - HOLD) / n;
+      g.flipHop = Math.random() < 0.55 ? Math.floor(Math.random() * n) : -1;
+      g.after = "chest";
+      nextHop(g, px, pz, true);
     });
 
     gors.forEach((g, i) => {
@@ -100,6 +151,8 @@ function Gorilas() {
       };
       if (g.st === "dead") {
         g.dieT += dt;
+        const f = fRefs.current[i];
+        if (f) f.rotation.x = 0;
         if (grp) {
           grp.rotation.x = Math.min(Math.PI / 2, g.dieT * 4);
           grp.position.y = -Math.max(0, g.dieT - 0.6) * 0.8;
@@ -107,7 +160,28 @@ function Gorilas() {
         if (g.dieT > 2) g.on = false;
         return;
       }
-      if (g.st === "walk") {
+      if (g.st === "hop") {
+        g.hT += dt;
+        const u = Math.min(1, g.hT / g.hd);
+        // fase en el aire (entre agacharse y aterrizar)
+        const a = Math.max(0, Math.min(1, (u - 0.15) / 0.7));
+        const e = a * a * (3 - 2 * a);
+        g.x = g.hx0 + (g.hx1 - g.hx0) * e;
+        g.z = pz + g.hr0 + (g.hr1 - g.hr0) * e;
+        g.y = Math.sin(a * Math.PI) * g.hh;
+        g.flip = (g as Gor & { doFlip?: boolean }).doFlip ? -Math.PI * 2 * e : 0;
+        if (r) poseGorila(r, "jump", t, u);
+        if (u >= 1) {
+          g.y = 0;
+          g.flip = 0;
+          dust(g.x, g.z);
+          if (g.after === "leave") {
+            if (g.z - pz > 44) g.on = false;
+            else nextHop(g, px, pz, false);
+          } else if (g.hops > 0) nextHop(g, px, pz, true);
+          else setState(g.after);
+        }
+      } else if (g.st === "walk") {
         // Baja deprisa mientras está lejos; luego se acerca a tu carril
         const dz = g.z - pz;
         g.z -= (dz > HOLD + 2 ? 6 : 0) * dt;
@@ -136,8 +210,9 @@ function Gorilas() {
         }
         if (g.stT > 1.3) {
           g.next = "stomp";
-          setState("walk");
-          g.z = Math.max(g.z, pz + HOLD + 2.1); // vuelve a ponerse a distancia
+          g.hops = 0;
+          g.after = "chest";
+          nextHop(g, px, pz, false); // vuelve a ponerse a distancia
         }
       } else if (g.st === "stomp") {
         g.z += (pz + HOLD - 3 - g.z) * Math.min(1, dt * 2);
@@ -152,15 +227,17 @@ function Gorilas() {
         }
         if (g.stT > 1.5) {
           g.next = "throw";
-          setState("walk");
-          g.z = Math.max(g.z, pz + HOLD + 2.1);
+          g.hops = 0;
+          g.after = "chest";
+          nextHop(g, px, pz, false);
         }
-      } else if (g.st === "leave") {
-        g.x += g.side * 6 * dt;
-        if (r) poseGorila(r, "walk", t);
-        if (Math.abs(g.x) > 30) g.on = false;
       }
-      if (g.t > LIFE && g.st !== "leave") setState("leave");
+      // No se va: sigue atacando hasta que lo derribas. Solo al final del nivel se marcha
+      // saltando hacia arriba de la pantalla para no meterse en la transición.
+      if (pz > start + END && g.after !== "leave" && g.st !== "hop") {
+        g.after = "leave";
+        nextHop(g, px, pz, false);
+      }
       if (g.z < pz - 8) g.on = false;
 
       // Disparos del jugador y granadas
@@ -184,16 +261,31 @@ function Gorilas() {
         sfxGrenade();
       }
       // Choque cuerpo a cuerpo
-      if (Math.abs(g.x - px) < 1.2 && Math.abs(g.z - pz) < 1.2) hurt();
+      if (g.y < 0.8 && Math.abs(g.x - px) < 1.2 && Math.abs(g.z - pz) < 1.2) hurt();
       if (grp) {
         grp.visible = true;
-        grp.position.set(g.x, 0, g.z);
+        grp.position.set(g.x, g.y, g.z);
         grp.rotation.set(0, 0, 0);
+        const f = fRefs.current[i];
+        if (f) f.rotation.x = g.flip;
         grp.scale.setScalar(g.hit > 0 ? 1.06 : 1);
       }
       if (r?.banana) r.banana.visible = g.st === "throw" && !g.thrown;
     });
 
+    dusts.forEach((d, i) => {
+      const m = dRefs.current[i];
+      if (d.on) {
+        d.t += dt;
+        if (d.t > 0.6) d.on = false;
+      }
+      if (m) {
+        m.visible = d.on;
+        m.position.set(d.x, 0.08 + d.t * 0.6, d.z);
+        m.scale.setScalar(0.6 + d.t * 2.4);
+        (m.material as THREE.MeshBasicMaterial).opacity = 0.55 * (1 - d.t / 0.6);
+      }
+    });
     // Plátanos en vuelo: arco hasta el suelo, y al caer dejan la cáscara
     bananas.forEach((b, i) => {
       const grp = bRefs.current[i];
@@ -262,7 +354,11 @@ function Gorilas() {
     <>
       {SPOTS.map((_, i) => (
         <group key={i} ref={(el) => (gRefs.current[i] = el)} visible={false} scale={1.35}>
-          <GorilaModel ref={(el) => (rigs.current[i] = el)} face={face} />
+          <group ref={(el) => (fRefs.current[i] = el)} position={[0, 1.3, 0]}>
+            <group position={[0, -1.3, 0]}>
+              <GorilaModel ref={(el) => (rigs.current[i] = el)} face={face} />
+            </group>
+          </group>
         </group>
       ))}
       {bananas.map((_, i) => (
@@ -277,6 +373,9 @@ function Gorilas() {
           ))}
           <Part geo={G.peel} color="#6b4a2a" at={[0, 0.01, 0]} rot={[-Math.PI / 2, 0, 0]} scale={[0.1, 0.1, 1]} line={0} />
         </group>
+      ))}
+      {dusts.map((_, i) => (
+        <mesh key={i} ref={(el) => (dRefs.current[i] = el)} geometry={G.puff} material={dustMat.clone()} visible={false} />
       ))}
       {waves.map((_, i) => (
         <mesh key={i} ref={(el) => (wRefs.current[i] = el)} geometry={G.ring} material={waveMat.clone()} rotation={[-Math.PI / 2, 0, 0]} visible={false} />

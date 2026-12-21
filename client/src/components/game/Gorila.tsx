@@ -125,7 +125,7 @@ export const GorilaModel = forwardRef<GorilaRig, { face: THREE.Texture; flash?: 
 });
 
 // Poses: andar con los nudillos (t en segundos), golpearse el pecho (k 0-1), lanzar (k 0-1)
-export function poseGorila(r: GorilaRig, mode: "walk" | "chest" | "throw" | "stomp", t: number, k = 0) {
+export function poseGorila(r: GorilaRig, mode: "walk" | "chest" | "throw" | "stomp" | "jump", t: number, k = 0) {
   if (!r.root || !r.armL || !r.armR || !r.foreL || !r.foreR || !r.legL || !r.legR || !r.body || !r.head) return;
   const s = Math.sin(t * 6);
   r.body.position.y = 0;
@@ -160,6 +160,21 @@ export function poseGorila(r: GorilaRig, mode: "walk" | "chest" | "throw" | "sto
     r.armL.rotation.set(0.4, 0, 0.2);
     r.foreL.rotation.set(-0.3, 0, 0);
     r.body.rotation.x = k < 0.6 ? -0.15 : 0.25;
+  } else if (mode === "jump") {
+    // Salto de gorila: se agacha, se impulsa con los brazos, encoge las piernas en el aire
+    // y cae con los brazos por delante para amortiguar. k = fase del salto (0..1).
+    const crouch = k < 0.15 ? k / 0.15 : k > 0.85 ? (1 - k) / 0.15 : 0;
+    const air = k >= 0.15 && k <= 0.85 ? Math.sin(((k - 0.15) / 0.7) * Math.PI) : 0;
+    r.body.position.y = -crouch * 0.25;
+    r.body.rotation.x = 0.35 * crouch - 0.2 * air;
+    const arm = k < 0.15 ? 0.9 * crouch : k < 0.55 ? -1.9 * air : -0.6 - 1.3 * air;
+    r.armL.rotation.set(arm, 0, 0.25 + air * 0.35);
+    r.armR.rotation.set(arm, 0, -0.25 - air * 0.35);
+    r.foreL.rotation.set(-0.3 - air * 0.5, 0, 0);
+    r.foreR.rotation.set(-0.3 - air * 0.5, 0, 0);
+    r.legL.rotation.x = -0.9 * air + 0.3 * crouch;
+    r.legR.rotation.x = -0.9 * air + 0.3 * crouch;
+    r.head.rotation.x = -0.15 * air;
   } else {
     // Salto con los dos brazos arriba y golpe al suelo
     const up = Math.sin(Math.min(1, k) * Math.PI);
