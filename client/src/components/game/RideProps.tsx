@@ -1,5 +1,6 @@
 import { forwardRef, useMemo, useRef } from "react";
 export { BarricadeRun } from "./Barricade";
+export { Punk, posePunk, type PunkRefs } from "./Punk";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -241,55 +242,6 @@ export function Ramp({ w, l, h }: { w: number; l: number; h: number }) {
     </group>
   );
 }
-
-// ---------- Punki con cresta ----------
-const MOHAWKS = ["#ff2fa0", "#39e639", "#2fd0ff", "#ffd400", "#ff6a1a"];
-
-export type PunkRefs = { root: THREE.Group | null; arm: THREE.Group | null; bottle: THREE.Group | null };
-
-export const Punk = forwardRef<PunkRefs, { variant: number }>(function Punk({ variant }, ref) {
-  const r = ref as React.MutableRefObject<PunkRefs>;
-  const hair = MOHAWKS[variant % MOHAWKS.length];
-  const skin = SKINS[variant % SKINS.length];
-  const jacket = variant % 3 === 2 ? "#5a2f8a" : "#25222b";
-  return (
-    <group ref={(el) => r && (r.current.root = el)}>
-      {/* Piernas con botas */}
-      {[-0.13, 0.13].map((x) => (
-        <group key={x} position={[x, 0.66, 0]}>
-          <P geo={LG.leg} color="#3b4e86" at={[0, 0, 0]} />
-          <P geo={RG.box} color="#1a171d" at={[0, -0.6, 0.05]} scale={[0.2, 0.18, 0.32]} />
-        </group>
-      ))}
-      <P geo={LG.body} color={jacket} at={[0, 1.08, 0]} scale={[1.1, 1, 1]} />
-      {/* Tachuelas */}
-      {[-0.14, 0, 0.14].map((x) => (
-        <mesh key={x} geometry={RG.spike} material={tm("#d6d9e2")} position={[x, 1.42, 0.22]} rotation={[Math.PI / 2, 0, 0]} />
-      ))}
-      <P geo={LG.head} color={skin} at={[0, 1.62, 0.02]} />
-      {/* Gafas de sol */}
-      <mesh geometry={RG.box} material={tm("#111015")} position={[0, 1.66, 0.19]} scale={[0.34, 0.08, 0.05]} />
-      {/* Cresta */}
-      {[-0.14, -0.05, 0.05, 0.14, 0.22].map((z, i) => (
-        <group key={i} position={[0, 1.86 - Math.abs(z - 0.04) * 0.6, z - 0.04]} rotation={[-0.25 + i * 0.12, 0, 0]}>
-          <mesh geometry={RG.cone} material={tm(hair)} scale={[0.07, 0.34, 0.11]} />
-          <mesh geometry={RG.cone} material={ink} scale={[0.09, 0.38, 0.13]} />
-        </group>
-      ))}
-      {/* Brazo izquierdo */}
-      <group position={[-0.32, 1.32, 0]} rotation={[0, 0, -0.25]}>
-        <P geo={RG.arm} color={jacket} at={[0, 0, 0]} />
-      </group>
-      {/* Brazo derecho con la botella */}
-      <group ref={(el) => r && (r.current.arm = el)} position={[0.32, 1.32, 0]}>
-        <P geo={RG.arm} color={jacket} at={[0, 0, 0]} />
-        <group ref={(el) => r && (r.current.bottle = el)} position={[0, -0.62, 0]}>
-          <Molotov />
-        </group>
-      </group>
-    </group>
-  );
-});
 
 // ---------- Cóctel molotov ----------
 export function Molotov() {

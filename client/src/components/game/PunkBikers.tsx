@@ -217,6 +217,12 @@ export function PunkBikerLayer() {
       if (back.bottle) back.bottle.visible = !b.thrown;
       const front = riders[0].current;
       if (front.arm) front.arm.rotation.x = -1.3;
+      if (front.bottle) front.bottle.visible = false; // el cóctel solo lo lleva el de detrás
+      if (front.armL) front.armL.rotation.x = -1.3; // las dos manos en el manillar
+      for (const q of [front, back]) {
+        if (q.legL) q.legL.rotation.set(-0.9, 0, -0.35); // sentados
+        if (q.legR) q.legR.rotation.set(-0.9, 0, 0.35);
+      }
       // Polvo detrás de la rueda
       dustRefs.current[i].forEach((d, k) => {
         if (!d) return;

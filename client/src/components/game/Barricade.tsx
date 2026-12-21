@@ -1,77 +1,12 @@
 import { useEffect, useMemo } from "react";
 import * as THREE from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { toonRamp } from "./comic";
+import { Builder, GEO, inkMat, mat, type V3 } from "./toonBuild";
 import { Fire, FireGlow } from "./FireFx";
 
 // Trincheras de protesta: neumáticos, contenedores volcados, palés, sofás, vallas y sacos.
 // Cada tramo se funde en dos mallas (color y contorno), así que da igual cuántas piezas lleve.
-const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp });
-const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 const beaconMat = new THREE.MeshBasicMaterial({ color: "#ffb21e", toneMapped: false });
 
-type V3 = [number, number, number];
-const prep = (g: THREE.BufferGeometry) => {
-  const n = g.index ? g.toNonIndexed() : g;
-  n.deleteAttribute("uv");
-  n.computeBoundingBox();
-  return n;
-};
-const GEO = {
-  box: prep(new THREE.BoxGeometry(1, 1, 1)),
-  cyl: prep(new THREE.CylinderGeometry(1, 1, 1, 12)),
-  cone: prep(new THREE.ConeGeometry(1, 1, 10)),
-  ball: prep(new THREE.SphereGeometry(1, 10, 7)),
-  // Neumático tumbado, con flanco ancho y banda de rodadura plana
-  tire: prep(
-    new THREE.LatheGeometry(
-      [[0.24, -0.1], [0.3, -0.17], [0.46, -0.17], [0.52, -0.1], [0.52, 0.1], [0.46, 0.17], [0.3, 0.17], [0.24, 0.1], [0.24, -0.1]].map(([x, y]) => new THREE.Vector2(x, y)),
-      14,
-    ),
-  ),
-  bag: prep(new THREE.SphereGeometry(1, 10, 6)),
-};
-
-// Va apuntando piezas y al final las funde
-class Builder {
-  solid: THREE.BufferGeometry[] = [];
-  ink: THREE.BufferGeometry[] = [];
-  stack: THREE.Matrix4[] = [new THREE.Matrix4()];
-  fires: { at: V3; w: number; h: number; smoke: boolean }[] = [];
-  beacons: V3[] = [];
-  get m() {
-    return this.stack[this.stack.length - 1];
-  }
-  group(at: V3, rot: V3, fn: () => void, scale: V3 = [1, 1, 1]) {
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...scale));
-    this.stack.push(this.m.clone().multiply(m));
-    fn();
-    this.stack.pop();
-  }
-  add(geo: THREE.BufferGeometry, color: string, at: V3, scale: V3 = [1, 1, 1], rot: V3 = [0, 0, 0], line = 0.045) {
-    const place = (s: V3) =>
-      this.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)), new THREE.Vector3(...s)));
-    const g = geo.clone().applyMatrix4(place(scale));
-    const c = new THREE.Color(color);
-    const n = g.attributes.position.count;
-    const col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    this.solid.push(g);
-    if (line > 0) {
-      const b = geo.boundingBox!.getSize(new THREE.Vector3());
-      this.ink.push(geo.clone().applyMatrix4(place([scale[0] + (2 * line) / b.x, scale[1] + (2 * line) / b.y, scale[2] + (2 * line) / b.z])));
-    }
-  }
-  fire(at: V3, w: number, h: number, smoke = true) {
-    const p = new THREE.Vector3(...at).applyMatrix4(this.m);
-    this.fires.push({ at: [p.x, p.y, p.z], w, h, smoke });
-  }
-  beacon(at: V3) {
-    const p = new THREE.Vector3(...at).applyMatrix4(this.m);
-    this.beacons.push([p.x, p.y, p.z]);
-  }
-}
 type Rnd = () => number;
 
 function tire(b: Builder, at: V3, rot: V3 = [0, 0, 0], color = "#3b3742") {
@@ -251,10 +186,7 @@ function buildRun(x0: number, x1: number, seed: number) {
   }
   if (x0 > -8.5) gapPost(b, x0 + 0.05);
   if (x1 < 8.5) gapPost(b, x1 - 0.05);
-  const solid = mergeGeometries(b.solid)!;
-  const inkGeo = mergeGeometries(b.ink)!;
-  b.solid.forEach((g) => g.dispose());
-  b.ink.forEach((g) => g.dispose());
+  const { solid, ink: inkGeo } = b.merge();
   // Como mucho una hoguera grande cada 5 m, para no tapar la vista
   const fires: Builder["fires"] = [];
   for (const f of b.fires) if (fires.length < 1 + len / 2.5) fires.push(f);

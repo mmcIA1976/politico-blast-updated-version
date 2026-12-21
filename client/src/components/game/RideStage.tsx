@@ -26,7 +26,7 @@ import {
   rideLength, heliCorridor, HELI_LIMIT, PLANE_LIMIT, PLANE_OZ, PLANE_Y, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
   buildCourse, buildHeliCourse, buildPlaneCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
 } from "./rideConfig";
-import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
+import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, posePunk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
 import { sfxEnemyShot, startSiren, type SirenVoice } from "@/lib/retroSfx";
 import { EnemyOrb, type OrbHandle } from "./Bullets";
 
@@ -2005,8 +2005,10 @@ export function RideStage() {
         continue;
       }
       pr.root.rotation.y = Math.atan2(r.x - p.x, r.z - p.z);
-      if (pr.arm) pr.arm.rotation.x = p.anim > 0 ? -2.6 + (0.35 - p.anim) * 6 : -0.4 + Math.sin(t * 6 + p.z) * 0.15;
-      if (pr.bottle) pr.bottle.visible = p.throws < 2 && (p.anim > 0.05 || t > p.next - 0.9);
+      // Provoca, prende la mecha antes de tirar y lanza con todo el cuerpo
+      const lit = p.throws < 2 && (p.anim > 0 || t > p.next - 0.9);
+      posePunk(pr, p.anim > 0 ? "throw" : lit && p.z - r.z < 42 ? "light" : "taunt", t, p.z + p.x, p.anim > 0 ? 1 - p.anim / 0.35 : 0);
+      if (pr.bottle) pr.bottle.visible = lit;
     }
 
     for (const c of r.cops) {
@@ -2265,7 +2267,7 @@ export function RideStage() {
           </group>
         ))}
         {run.punks.map((p, i) => (
-          <group key={`p${i}`} position={[p.x, 0, p.z]} scale={1.4}>
+          <group key={`p${i}`} position={[p.x, 0, p.z]} scale={1.6}>
             <Punk ref={p.refs as React.MutableRefObject<PunkRefs>} variant={i + from} />
           </group>
         ))}

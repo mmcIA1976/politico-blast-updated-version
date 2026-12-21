@@ -16,7 +16,7 @@ import { Helicopter, type HeliRefs } from "./HeliParts";
 import { Fighter } from "./PlaneParts";
 import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { Soldier } from "./Soldier";
-import { BarricadeRun, Punk, Ramp, type PunkRefs } from "./RideProps";
+import { BarricadeRun, Punk, posePunk, Ramp, type PunkRefs } from "./RideProps";
 import { downArrow } from "./BoothIndicator";
 import { speedFx } from "./SpeedTransition";
 import { LAUNCH_RAMP, RIDES, blockadeZ, hasRide, parkedBike } from "./rideConfig";
@@ -58,7 +58,7 @@ function Crowd({ level }: { level: number }) {
       g.rotation.z = Math.sin(t * 3 + spots[i].ph) * 0.12;
     });
     punkRefs.forEach((r, i) => {
-      if (r.current.arm) r.current.arm.rotation.x = -2.4 + Math.sin(t * 5 + spots[i].ph) * 0.5;
+      posePunk(r.current, "cheer", t, spots[i].ph);
     });
   });
   return (
