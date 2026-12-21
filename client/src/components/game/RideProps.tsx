@@ -1,6 +1,7 @@
 import { forwardRef, useMemo, useRef } from "react";
 export { BarricadeRun } from "./Barricade";
 export { Ramp } from "./River";
+export { Cop, PoliceCar, type CopRefs } from "./Police";
 export { Punk, posePunk, type PunkRefs } from "./Punk";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -255,120 +256,6 @@ export function FirePuddle() {
     </group>
   );
 }
-
-// ---------- Patrulla de policía (al otro lado del río en la primera escapada) ----------
-// Coche patrulla blanco y azul con la barra de luces encendida (rojo y azul alternos)
-const sirenRed = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false });
-const sirenBlue = new THREE.MeshBasicMaterial({ color: "#2a6bff", toneMapped: false });
-const sirenOff = new THREE.MeshBasicMaterial({ color: "#3a2f38" });
-const glowTex = (() => {
-  const c = document.createElement("canvas");
-  c.width = c.height = 64;
-  const g = c.getContext("2d")!;
-  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  gr.addColorStop(0, "rgba(255,255,255,1)");
-  gr.addColorStop(0.35, "rgba(255,255,255,0.5)");
-  gr.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-})();
-const glowRed = new THREE.MeshBasicMaterial({ map: glowTex, color: "#ff3030", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-const glowBlue = new THREE.MeshBasicMaterial({ map: glowTex, color: "#3a7bff", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-const glowPlane = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-
-export function PoliceCar({ phase = 0, burnt = false }: { phase?: number; burnt?: boolean }) {
-  const red = useRef<THREE.Group>(null);
-  const blue = useRef<THREE.Group>(null);
-  useFrame((s) => {
-    // Destellos alternos, con doble parpadeo como las sirenas de verdad
-    const t = s.clock.elapsedTime * 2.2 + phase;
-    const f = t % 1;
-    const on = f < 0.12 || (f > 0.2 && f < 0.32);
-    const on2 = (f > 0.5 && f < 0.62) || (f > 0.7 && f < 0.82);
-    if (red.current) red.current.visible = on && !burnt;
-    if (blue.current) blue.current.visible = on2 && !burnt;
-  });
-  return (
-    <group>
-      {/* Carrocería (mira hacia +z) */}
-      <P geo={RG.box} color={burnt ? "#2a2624" : "#f3f4f7"} at={[0, 0.62, 0]} scale={[1.9, 0.62, 4.3]} />
-      <P geo={RG.box} color={burnt ? "#1e1b1a" : "#f3f4f7"} at={[0, 1.18, -0.25]} scale={[1.7, 0.55, 2.2]} />
-      {/* Franja azul en los laterales y el capó */}
-      {[-0.97, 0.97].map((x) => (
-        <mesh key={x} geometry={RG.box} material={tm("#1d4fbf")} position={[x, 0.66, 0]} scale={[0.04, 0.22, 4.1]} />
-      ))}
-      <mesh geometry={RG.box} material={tm("#1d4fbf")} position={[0, 0.94, 1.4]} scale={[1.5, 0.02, 0.9]} />
-      {/* Ventanillas */}
-      <mesh geometry={RG.box} material={tm("#3a4a6b")} position={[0, 1.22, 0.86]} scale={[1.55, 0.42, 0.04]} rotation={[0.5, 0, 0]} />
-      <mesh geometry={RG.box} material={tm("#3a4a6b")} position={[0, 1.22, -1.36]} scale={[1.55, 0.42, 0.04]} />
-      {[-0.86, 0.86].map((x) => (
-        <mesh key={x} geometry={RG.box} material={tm("#3a4a6b")} position={[x, 1.24, -0.25]} scale={[0.04, 0.34, 1.9]} />
-      ))}
-      {/* Ruedas */}
-      {[-0.95, 0.95].flatMap((x) => [1.35, -1.35].map((z) => (
-        <group key={`${x}${z}`} position={[x, 0.36, z]} rotation={[0, 0, Math.PI / 2]}>
-          <mesh geometry={RG.cyl} material={tm("#17151a")} scale={[0.36, 0.26, 0.36]} />
-          <mesh geometry={RG.cyl} material={tm("#bfc3cc")} scale={[0.16, 0.28, 0.16]} />
-        </group>
-      )))}
-      {/* Faros */}
-      {[-0.6, 0.6].map((x) => (
-        <mesh key={x} geometry={RG.box} material={tm("#fff6c8")} position={[x, 0.72, 2.16]} scale={[0.4, 0.16, 0.04]} />
-      ))}
-      {/* Barra de luces */}
-      <mesh geometry={RG.box} material={tm("#2a2a33")} position={[0, 1.5, -0.25]} scale={[1.3, 0.1, 0.36]} />
-      <mesh geometry={RG.box} material={sirenOff} position={[-0.34, 1.62, -0.25]} scale={[0.56, 0.16, 0.3]} />
-      <mesh geometry={RG.box} material={sirenOff} position={[0.34, 1.62, -0.25]} scale={[0.56, 0.16, 0.3]} />
-      <group ref={red}>
-        <mesh geometry={RG.box} material={sirenRed} position={[-0.34, 1.63, -0.25]} scale={[0.58, 0.18, 0.32]} />
-        <mesh geometry={glowPlane} material={glowRed} position={[-0.6, 1.8, -0.25]} scale={4.2} />
-      </group>
-      <group ref={blue}>
-        <mesh geometry={RG.box} material={sirenBlue} position={[0.34, 1.63, -0.25]} scale={[0.58, 0.18, 0.32]} />
-        <mesh geometry={glowPlane} material={glowBlue} position={[0.6, 1.8, -0.25]} scale={4.2} />
-      </group>
-    </group>
-  );
-}
-
-// Policía: uniforme azul marino, gorra de plato y pistola en la mano derecha
-export type CopRefs = { root: THREE.Group | null; arm: THREE.Group | null; flash: THREE.Mesh | null };
-const flashMat = new THREE.MeshBasicMaterial({ map: glowTex, color: "#ffd060", transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-export const Cop = forwardRef<CopRefs, { variant: number }>(function Cop({ variant }, ref) {
-  const r = ref as React.MutableRefObject<CopRefs>;
-  const skin = SKINS[(variant + 1) % SKINS.length];
-  const navy = "#1c2b4f";
-  return (
-    <group ref={(el) => r && (r.current.root = el)}>
-      {[-0.13, 0.13].map((x) => (
-        <group key={x} position={[x, 0.66, 0]}>
-          <P geo={LG.leg} color={navy} at={[0, 0, 0]} />
-          <P geo={RG.box} color="#111015" at={[0, -0.6, 0.05]} scale={[0.2, 0.18, 0.32]} />
-        </group>
-      ))}
-      <P geo={LG.body} color={navy} at={[0, 1.08, 0]} scale={[1.1, 1, 1]} />
-      {/* Cinturón y placa */}
-      <mesh geometry={RG.box} material={tm("#111015")} position={[0, 0.86, 0]} scale={[0.56, 0.08, 0.5]} />
-      <mesh geometry={RG.box} material={tm("#e8c04a")} position={[-0.12, 1.32, 0.24]} scale={[0.1, 0.12, 0.03]} />
-      <P geo={LG.head} color={skin} at={[0, 1.62, 0.02]} />
-      {/* Gorra de plato */}
-      <P geo={RG.cyl} color={navy} at={[0, 1.82, 0.02]} scale={[0.23, 0.14, 0.23]} line={0.04} />
-      <mesh geometry={RG.box} material={tm("#111015")} position={[0, 1.76, 0.22]} scale={[0.3, 0.03, 0.14]} />
-      <mesh geometry={RG.box} material={tm("#e8c04a")} position={[0, 1.84, 0.25]} scale={[0.08, 0.06, 0.02]} />
-      {/* Brazo izquierdo */}
-      <group position={[-0.32, 1.32, 0]} rotation={[0, 0, -0.25]}>
-        <P geo={RG.arm} color={navy} at={[0, 0, 0]} />
-      </group>
-      {/* Brazo derecho con la pistola (se levanta para apuntar) */}
-      <group ref={(el) => r && (r.current.arm = el)} position={[0.3, 1.32, 0]}>
-        <P geo={RG.arm} color={navy} at={[0, 0, 0]} />
-        <mesh geometry={RG.box} material={tm("#1a1a1e")} position={[0, -0.62, 0.08]} scale={[0.08, 0.12, 0.24]} />
-        <mesh ref={(el) => r && (r.current.flash = el)} geometry={glowPlane} material={flashMat} position={[0, -0.64, 0.4]} rotation={[Math.PI / 2, 0, 0]} scale={0.9} visible={false} />
-      </group>
-    </group>
-  );
-});
 
 // Cadena de pinchos de la policía: banda negra y amarilla con dos filas de púas de acero.
 // Va de x=0 a x=+17,2 (se despliega escalando en x desde el arcén).

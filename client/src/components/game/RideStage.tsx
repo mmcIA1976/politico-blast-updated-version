@@ -1,6 +1,8 @@
 import { sfxGrenade, sfxSplash } from "@/lib/retroSfx";
 import { Fire } from "./FireFx";
+import { ModelMesh, archModel, signModel } from "./Police";
 import { RoadDetail } from "./RoadDetail";
+import { GROUND, Landscape } from "./Landscape";
 import { River, Splash, WATER_Y, splash } from "./River";
 import { sfxPlayerShot } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
@@ -73,7 +75,7 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
   const road3d = vehicle !== "heli" && vehicle !== "avion"; // desde el aire, solo las marcas del suelo
 
   const grass = useMemo(() => {
-    const t = grassTexture("#79b350", "#6aa346").clone();
+    const t = grassTexture(...(GROUND[from] ?? GROUND[1])).clone();
     t.needsUpdate = true;
     t.repeat.set(240 / TILE, total / TILE);
     return new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp });
@@ -156,42 +158,6 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [course]);
 
-  const trees = useMemo(() => {
-    const rnd = seeded(from * 31);
-    const N = 260;
-    const crown = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), tm("#ffffff"), N);
-    const crownInk = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.1, 1), ink, N);
-    const trunk = new THREE.InstancedMesh(RG.cyl, tm("#7a5236"), N);
-    const mtx = new THREE.Matrix4();
-    const q = new THREE.Quaternion();
-    const greens = ["#4f9a4a", "#5aa84f", "#478f45", "#6aa83f"].map((c) => new THREE.Color(c));
-    let n = 0;
-    while (n < N) {
-      const side = rnd() < 0.5 ? -1 : 1;
-      const x = side * ((road3d ? 16.5 : 13) + Math.pow(rnd(), 1.6) * 45);
-      const z = -40 + rnd() * (RIDE_LENGTH + 100);
-      if (inGap(z, 3)) continue;
-      const s = 1.1 + rnd() * 0.9;
-      mtx.compose(new THREE.Vector3(x, 1.2 * s + s * 0.9, z), q, new THREE.Vector3(s * 1.15, s, s * 1.15));
-      crown.setMatrixAt(n, mtx);
-      crownInk.setMatrixAt(n, mtx);
-      crown.setColorAt(n, greens[Math.floor(rnd() * greens.length)]);
-      mtx.compose(new THREE.Vector3(x, 0.6 * s, z), q, new THREE.Vector3(0.18 * s, 1.2 * s, 0.18 * s));
-      trunk.setMatrixAt(n, mtx);
-      n++;
-    }
-    return { crown, crownInk, trunk };
-  }, [from]);
-
-  const hills = useMemo(() => {
-    const rnd = seeded(from * 17 + 3);
-    const out: { x: number; z: number; s: number; c: string }[] = [];
-    for (let z = 0; z < RIDE_LENGTH + 120; z += 34) {
-      for (const side of [-1, 1]) out.push({ x: side * (75 + rnd() * 30), z: z + rnd() * 20, s: 18 + rnd() * 16, c: rnd() < 0.5 ? "#5e9a4c" : "#6fa858" });
-    }
-    return out;
-  }, [from]);
-
   const signs = [
     { z: 70, km: 30 },
     { z: Math.round(RIDE_LENGTH * 0.45), km: 15 },
@@ -202,9 +168,6 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
     <group>
       {grassPieces.map((g, i) => (
         <mesh key={`g${i}`} geometry={g} material={grass} receiveShadow />
-      ))}
-      {hills.map((h, i) => (
-        <mesh key={i} geometry={RG.ball} material={tm(h.c)} position={[h.x, -h.s * 0.55, h.z]} scale={[h.s * 1.4, h.s, h.s]} />
       ))}
       {pieces.map(([a, b], i) => (
         <group key={i}>
@@ -225,9 +188,7 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
       <primitive object={dashes} />
       <RoadDetail course={course} length={RIDE_LENGTH} seed={from * 3 + 1} verge={road3d} />
       <primitive object={posts} />
-      <primitive object={trees.trunk} />
-      <primitive object={trees.crown} />
-      <primitive object={trees.crownInk} />
+      <Landscape from={from} course={course} length={RIDE_LENGTH} />
 
       {/* Ríos con el puente roto */}
       {jumps.map((j, i) => {
@@ -247,15 +208,11 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
       {/* Carteles de carretera */}
       {signs.map((s) => (
         <group key={s.z} position={[RAIL_X + 3.4, 0, s.z]}>
-          {[-1.6, 1.6].map((x) => (
-            <mesh key={x} geometry={RG.cyl} material={tm("#8a8d99")} position={[x, 1.6, 0]} scale={[0.1, 3.2, 0.1]} />
-          ))}
-          <mesh geometry={RG.box} material={tm("#1f7a4a")} position={[0, 3.4, 0]} scale={[4.6, 1.5, 0.12]} />
-          <mesh geometry={RG.box} material={ink} position={[0, 3.4, 0]} scale={[4.75, 1.65, 0.2]} />
-          <Text font={scoreFont} fontSize={0.5} color="#ffffff" position={[0, 3.62, -0.08]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
+          <ModelMesh g={signModel()} shadow={false} />
+          <Text font={scoreFont} fontSize={0.62} color="#ffffff" maxWidth={4.4} position={[0, 3.62, -0.1]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
             {to.toUpperCase()}
           </Text>
-          <Text font={scoreFont} fontSize={0.42} color="#ffe27a" position={[0, 3.1, -0.08]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
+          <Text font={scoreFont} fontSize={0.5} color="#ffe27a" position={[0, 2.88, -0.1]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
             {`${s.km} km`}
           </Text>
         </group>
@@ -263,14 +220,7 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
 
       {/* Arco de llegada */}
       <group position={[0, 0, RIDE_LENGTH - 12]}>
-        {[-1, 1].map((s) => (
-          <group key={s} position={[s * (ROAD_HALF + 1), 0, 0]}>
-            <mesh geometry={RG.box} material={tm("#e8392f")} position={[0, 2.6, 0]} scale={[0.8, 5.2, 0.8]} castShadow />
-            <mesh geometry={RG.box} material={ink} position={[0, 2.6, 0]} scale={[0.9, 5.3, 0.9]} />
-          </group>
-        ))}
-        <mesh geometry={RG.box} material={tm("#ffd23a")} position={[0, 5.6, 0]} scale={[ROAD_HALF * 2 + 3, 1.8, 0.3]} />
-        <mesh geometry={RG.box} material={ink} position={[0, 5.6, 0]} scale={[ROAD_HALF * 2 + 3.2, 2.0, 0.4]} />
+        <ModelMesh g={archModel(ROAD_HALF)} shadow={false} />
         <Text font={scoreFont} fontSize={0.95} color="#140d12" position={[0, 5.6, -0.2]} rotation={[0, Math.PI, 0]} anchorX="center" anchorY="middle">
           {`¡BIENVENIDO A ${to.toUpperCase()}!`}
         </Text>
