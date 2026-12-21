@@ -288,7 +288,7 @@ export function Bullets() {
       const newZ = bullet.position.z + bullet.direction.z * bullet.speed * delta;
       
       const maxDistanceBehind = bullet.fromPlayer ? 25 : 5;
-      const maxDistanceAhead = bullet.fromPlayer ? 50 : 20;
+      const maxDistanceAhead = 50; // antes 20 para las enemigas: las disparadas desde arriba de la pantalla se borraban al salir
       const isBehindPlayer = newZ < playerZ - maxDistanceBehind;
       const tooFarAhead = newZ > playerZ + maxDistanceAhead;
       
