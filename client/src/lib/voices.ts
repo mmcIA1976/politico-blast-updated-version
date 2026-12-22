@@ -51,12 +51,8 @@ export const PHRASES: Record<number, string> = {
 };
 
 // Grabaciones que ya tenemos: número → tomas de la misma frase, que se van alternando
-const RECORDINGS: Record<number, string[]> = {
-  1: ["/sounds/voces/01a.mp3", "/sounds/voces/01b.mp3"],
-  3: ["/sounds/voces/03a.mp3", "/sounds/voces/03b.mp3"],
-  4: ["/sounds/voces/04a.mp3", "/sounds/voces/04b.mp3"],
-};
-const VOLUME = 0.34; // las tomas llevan ya el efecto de megáfono de mitin y el mismo nivel
+const RECORDINGS: Record<number, string[]> = {};
+const VOLUME = 0.34;
 const turn: Record<number, number> = {};
 const nextTake = (id: number) => {
   const takes = RECORDINGS[id];
