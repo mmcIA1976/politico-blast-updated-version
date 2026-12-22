@@ -7,6 +7,7 @@ import { Builder, GEO, inkMat, prep, type V3 } from "./toonBuild";
 import { toonRamp } from "./comic";
 import { monumentZone } from "./cityThemes";
 import { NO_REFLECT } from "./noReflect";
+import { umbrellaSpots } from "./Terraces";
 
 // Palomas de ciudad. En el suelo andan con su cabeceo, picotean y miran alrededor; si te acercas
 // o hay tiros, levantan la cabeza, se agachan, saltan y salen en bandada batiendo las alas
@@ -128,6 +129,8 @@ export function Pigeons({ people }: { people?: { x: number; z: number }[] }) {
   const settle = (f: Flock, i: number) => {
     // Fuera de la escalinata de la catedral
     if (zone && Math.sign(f.x) === Math.sign(zone.x) && Math.abs(f.z - zone.z) < 14) f.x = -f.x;
+    // Ni entre las mesas de una terraza
+    if (umbrellaSpots.some((u) => Math.sign(u.x) === Math.sign(f.x) && Math.abs(u.z - f.z) < 4.5)) f.x = -f.x;
     f.scared = false;
     for (let k = 0; k < PER; k++) {
       const b = birds[i * PER + k];

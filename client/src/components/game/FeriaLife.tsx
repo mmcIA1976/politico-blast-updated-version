@@ -1,3 +1,4 @@
+import { walkX } from "./Terraces";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -219,7 +220,9 @@ function Seller({ p, pose }: { p: Person; pose: (r: Rig, t: number) => void }) {
   return <PersonFigure p={p} rig={rig} />;
 }
 
-const PERIOD = 96; // los grupos se repiten cada tanto, siempre por delante del jugador
+export const PERIOD = 96; // los grupos se repiten cada tanto, siempre por delante del jugador
+// ¿Hay una caseta en este punto de la acera? (para no plantar una terraza encima)
+export const casetaAt = (x: number, z: number) => [[-1, 20], [1, 68]].some(([side, z0]) => side === Math.sign(x) && Math.abs(((((z - z0 - 1.3) % PERIOD) + PERIOD * 1.5) % PERIOD) - PERIOD / 2) < 7.5);
 
 export function FeriaLife() {
   // ---- Parejas paseando por las dos aceras ----
@@ -308,6 +311,9 @@ export function FeriaLife() {
       w.blend += (target - w.blend) * Math.min(1, dt * 6);
       if (w.z < pz - 16) w.z += 80;
       if (w.z > pz + 64) w.z -= 80;
+      // Las parejas van de lado: cada uno conserva su sitio
+      const nx = walkX(w.baseX, w.z);
+      w.x += ((nx === w.baseX ? nx : Math.sign(w.baseX) * (i % 2 === (w.baseX > 0 ? 1 : 0) ? 16.2 : 15.45)) - w.x) * Math.min(1, dt * 2);
       const g = holders.current[i];
       if (g) {
         g.position.set(w.x, 0, w.z);

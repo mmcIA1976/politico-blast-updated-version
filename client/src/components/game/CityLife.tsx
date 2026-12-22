@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { useNoReflect } from "./noReflect";
 import { FeriaLife } from "./FeriaLife";
 import { Pigeons } from "./Pigeons";
+import { nearTerrace, UMB_R, UMB_Y, umbrellaSpots, walkX } from "./Terraces";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -442,6 +443,7 @@ function BarcelonaLife() {
       w.blend += (target - w.blend) * Math.min(1, dt * 6);
       if (w.z < pz - 16) w.z += 72;
       if (w.z > pz + 56) w.z -= 72;
+      w.x += (walkX(w.baseX, w.z) - w.x) * Math.min(1, dt * 2);
       const g = holders.current[i];
       if (g) {
         g.position.set(w.x, 0, w.z);
@@ -481,7 +483,7 @@ function BarcelonaLife() {
 
     const st = statue.current;
     if (st.z < pz - 16) st.z += 75;
-    while (inSideStreet(3, st.z, 2.5)) st.z += 9; // nunca en la boca de una calle lateral
+    while (inSideStreet(3, st.z, 2.5) || nearTerrace(st.x, st.z, 3.5)) st.z += 9; // nunca en la boca de una calle lateral
     if (statueRef.current) statueRef.current.position.set(st.x, 0, st.z);
     if (statueBody.current) {
       const near = Math.hypot(playerWorldPosition.x - st.x, pz - st.z) < 6;
@@ -633,7 +635,7 @@ function SantiagoLife() {
   const dummy = useMemo(() => new THREE.Object3D(), []);
   // Salpicaduras donde caen las gotas
   const splash = useRef<THREE.InstancedMesh>(null);
-  const splashes = useMemo(() => Array.from({ length: SPLASHES }, () => ({ x: 0, z: 0, age: 9 })), []);
+  const splashes = useMemo(() => Array.from({ length: SPLASHES }, () => ({ x: 0, y: 0.04, z: 0, age: 9 })), []);
   const nextSplash = useRef(0);
 
   useFrame((state, delta) => {
@@ -683,7 +685,8 @@ function SantiagoLife() {
       w.blend += (target - w.blend) * Math.min(1, dt * 6);
       // Delante de la catedral van por el borde de la acera, sin atravesar la escalinata
       const cathedralSide = cathedral && Math.sign(w.baseX) === Math.sign(cathedral.x) && Math.abs(w.z - cathedral.z) < 11;
-      const wantX = cathedralSide ? Math.sign(w.baseX) * 12.9 : w.baseX;
+      // Junto a una terraza se arriman al bordillo para no pasar entre las mesas
+      const wantX = cathedralSide ? Math.sign(w.baseX) * 12.9 : walkX(w.baseX, w.z);
       w.x += (wantX - w.x) * Math.min(1, dt * 2);
       if (w.z < pz - 16) {
         w.z += 70;
@@ -706,11 +709,22 @@ function SantiagoLife() {
         d[1] -= dt * 16;
         d[0] -= dt * 2.6;
         d[2] -= dt * 1.8;
-        if (d[1] < 0) {
+        // Las sombrillas de las terrazas paran la lluvia: salpica en la tela y debajo no llueve
+        let roof = false;
+        if (d[1] < UMB_Y + 0.35)
+          for (const u of umbrellaSpots) {
+            const ux = cx + d[0] - u.x, uz = pz + d[2] - u.z;
+            if (ux * ux + uz * uz < UMB_R * UMB_R) {
+              roof = true;
+              break;
+            }
+          }
+        if (d[1] < 0 || roof) {
           // Al tocar el suelo deja una salpicadura (solo las que caen cerca de la cámara)
-          if (Math.abs(d[2] - 6) < 22 && i % 4 === 0) {
+          if (Math.abs(d[2] - 6) < 22 && (roof ? d[1] > UMB_Y - 0.4 : i % 4 === 0)) {
             const sp = splashes[nextSplash.current++ % SPLASHES];
             sp.x = cx + d[0];
+            sp.y = roof ? UMB_Y + 0.28 : 0.04;
             sp.z = pz + d[2];
             sp.age = 0;
           }
@@ -730,7 +744,7 @@ function SantiagoLife() {
       splashes.forEach((s, i) => {
         s.age += dt;
         const u = s.age / 0.28;
-        dummy.position.set(s.x, 0.04, s.z);
+        dummy.position.set(s.x, s.y, s.z);
         dummy.scale.set(u < 1 ? 0.05 + u * 0.32 : 0.0001, u < 1 ? 0.6 * (1 - u) + 0.1 : 0.0001, u < 1 ? 0.05 + u * 0.32 : 0.0001);
         dummy.updateMatrix();
         sp.setMatrixAt(i, dummy.matrix);
@@ -820,6 +834,7 @@ function SevillaLife() {
     });
     for (const [st, ref] of [[seller.current, sellerRef], [guitar.current, guitarRef]] as const) {
       if (st.z < pz - 16) st.z += 80;
+      while (nearTerrace(st.x, st.z, 3.5)) st.z += 5;
       ref.current?.position.set(st.x, 0, st.z);
     }
     // La vendedora ofrece un clavel cuando pasas cerca; el guitarrista rasguea sin parar

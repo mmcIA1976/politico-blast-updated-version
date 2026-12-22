@@ -175,7 +175,7 @@ const getMaxEnemiesForLevel = (level: number): number => {
 // Busca en la acera un sitio despejado para la caseta: lejos de las farolas (cada 20 m),
 // justo delante de un árbol del bordillo (z = 5, 15 y 25 de cada tramo de 30 m) para que
 // ninguno la tape desde la cámara, lejos de las terrazas
-// (cada 34 m, alternando lado), de las paradas de autobús y quioscos (z ≈ 20-26 del tramo)
+// (cada 30 m, alternando lado), de las paradas de autobús y quioscos (z ≈ 20-26 del tramo)
 // y de la plaza lateral del monumento
 const BOOTH_X = 17.2;
 // Puntos de reunión de las militantes: delante de la glorieta del monumento principal y
@@ -202,8 +202,8 @@ function boothSidewalkSpot(level: number, from: number): { x: number; z: number 
     return m > 19.5 && m < 26 && (side > 0 ? k === 1 || k === 3 : k === 1);
   };
   const terraceAt = (z: number, side: number) => {
-    const k = Math.round((z + 2) / 34);
-    return (k % 2 ? -1 : 1) === side && near(z, -2 + k * 34, 3.2);
+    const k = Math.round((z - 15) / 30);
+    return (k % 2 ? -1 : 1) === side && near(z, 15 + k * 30, 3.8);
   };
   for (let d = 0; d < 60; d += 0.5) {
     const z = from + d;

@@ -6,7 +6,9 @@ import { useFrame } from "@react-three/fiber";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame, type Obstacle } from "@/lib/stores/useArcadeGame";
 import * as THREE from "three";
-import { ComicLamp, ComicBench, ComicCar, ComicPlanter, ComicFountain, ComicParkBench, ComicTerrace } from "./ComicProps";
+import { ComicLamp, ComicBench, ComicCar, ComicPlanter, ComicFountain, ComicParkBench } from "./ComicProps";
+import { Terraces } from "./Terraces";
+import { casetaAt } from "./FeriaLife";
 import { cityTheme, monumentZone } from "./cityThemes";
 
 function StreetLamp({ position }: { position: [number, number, number] }) {
@@ -471,8 +473,10 @@ export function StreetProps() {
       }
       
       // Terrazas de bar junto a las fachadas, en vez de bancos sueltos en la acera
-      for (let z = -2, k = 0; z < maxZ; z += 34, k++) {
+      // (en z = 15 de cada tramo de 30: ahí las copas de los árboles no las tapan desde la cámara)
+      for (let z = 15, k = 0; z < maxZ; z += 30, k++) {
         const side = k % 2 ? -18.6 : 18.6;
+        if (level === 5 && casetaAt(side, z)) continue;
         items.push({ type: 'terrace', position: [side, 0, z], seed: k });
       }
     } else if (level === 2 || level === 4 || level === 6) {
@@ -581,6 +585,8 @@ export function StreetProps() {
     return items;
   }, [level]);
   
+  const terraces = useMemo(() => props.filter((p) => p.type === 'terrace').map((p) => ({ x: p.position[0], z: p.position[2], k: p.seed ?? 0 })), [props]);
+
   useEffect(() => {
     const obstacles: Obstacle[] = props.map(prop => {
       const [x, y, z] = prop.position;
@@ -594,7 +600,7 @@ export function StreetProps() {
           size = { x: 1.2, y: 1, z: 0.6 };
           break;
         case 'terrace':
-          size = { x: 1.6, y: 1, z: 3.6 };
+          size = { x: 2.2, y: 1, z: 5 };
           break;
         case 'car':
           size = { x: 2.2, y: 1, z: 4.4 }; // coches a escala real
@@ -660,12 +666,13 @@ export function StreetProps() {
   
   return (
     <group>
+      {(level === 1 || level === 3 || level === 5) && <Terraces key={`terraces-${level}`} spots={terraces} level={level} />}
       {props.map((prop, index) => {
         if (prop.position[2] < zMin || prop.position[2] > zMax) return null;
         if (isCity && prop.type === 'lamp') {
           return <ComicLamp key={`lamp-${index}`} position={prop.position} variant={cityTheme(level)?.style === "eixample" ? "modernista" : undefined} night={!!cityTheme(level)?.night} />;
         } else if (isCity && prop.type === 'terrace') {
-          return <ComicTerrace key={`terrace-${index}`} position={prop.position} seed={prop.seed ?? index} />;
+          return null; // las dibuja todas juntas <Terraces>
         } else if (isCity && prop.type === 'bench') {
           return <ComicBench key={`bench-${index}`} position={prop.position} />;
         } else if (isPark && prop.type === 'planter') {
