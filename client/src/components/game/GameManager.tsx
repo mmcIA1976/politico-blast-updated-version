@@ -1,3 +1,4 @@
+import { say, sayTaunt } from "@/lib/voices";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
 import { blockadeZ, hasRide } from "./rideConfig";
@@ -274,7 +275,7 @@ export function GameManager() {
   } = useArcadeGame();
   
   const [, getKeys] = useKeyboardControls<Controls>();
-  const { playHit, playPlayerDamage, playEnemyScream, playBossEntrance, playGrenadeExplosion, playGrenadePickup, stopBossMusic, playBoothDestruction } = useAudio();
+  const { playHit, playPlayerDamage, playBossEntrance, playGrenadeExplosion, playGrenadePickup, stopBossMusic, playBoothDestruction } = useAudio();
   const enemySpawnTimer = useRef(0);
   const lastLevel = useRef(1);
   const frameCounter = useRef(0);
@@ -522,11 +523,7 @@ export function GameManager() {
                     type: "tripleShot",
                     collected: false,
                   });
-                  const deathUtt = new SpeechSynthesisUtterance("¡¡Tu racista!!");
-                  deathUtt.lang = "es-ES";
-                  deathUtt.rate = 1.2;
-                  deathUtt.pitch = 0.8;
-                  speechSynthesis.speak(deathUtt);
+                  say(29);
                 } else if (enemy.type === "booth") {
                   grenadeKillScore = 150;
                   scoreToAdd += 150;
@@ -615,8 +612,7 @@ export function GameManager() {
                     }
                     const isBoss1 = e.type === "boss";
                     const isBoss2 = e.type === "toucan";
-                    const isZooPhase = level >= 8;
-                    playEnemyScream(isBoss1, isZooPhase, isBoss2, level);
+                    sayTaunt(level, isBoss2 ? 2 : isBoss1 ? 1 : 0);
                     releaseEnemyToPool(e);
                     continue;
                   }
@@ -690,6 +686,7 @@ export function GameManager() {
         })
       );
       playBossEntrance();
+      say([30, 31, 32], 2);
     }
     
     if (level === 14 && lastLevel.current !== 14) {
@@ -709,7 +706,8 @@ export function GameManager() {
           initialX: 0,
         })
       );
-      playBossEntrance(true);
+      playBossEntrance();
+      say(41, 2);
     }
     
     lastLevel.current = level;
@@ -725,7 +723,7 @@ export function GameManager() {
       enemyPhraseTimer.current += delta;
       if (enemyPhraseTimer.current > 8) {
         enemyPhraseTimer.current = 0;
-        playEnemyScream(level === 7, false, level === 14, level);
+        sayTaunt(level, level === 14 ? 2 : 1);
       }
     }
     
@@ -861,7 +859,7 @@ export function GameManager() {
           })
         );
       }
-      playEnemyScream(false, false, false, level);
+      sayTaunt(level);
     }
     
     // Límite de 4 enemigos en pantalla también para fase 2
@@ -900,7 +898,7 @@ export function GameManager() {
           })
         );
       }
-      playEnemyScream(false, true, false, level);
+      sayTaunt(level);
     }
     
     // Valencia: punkis petarderos que aparecen andando por los laterales del paseo
@@ -1018,19 +1016,7 @@ export function GameManager() {
         })
       );
       
-      const scooterPhrases = [
-        "¡¡Un segarro amego!!",
-        "¡¡De las pagas cobro más que tú pringao!!",
-      ];
-      const lastP = useAudio.getState().lastPhrase;
-      const available = scooterPhrases.filter(p => p !== lastP);
-      const chosen = available[Math.floor(Math.random() * available.length)] || scooterPhrases[0];
-      useAudio.setState({ lastPhrase: chosen, lastPhraseTime: Date.now() });
-      const utterance = new SpeechSynthesisUtterance(chosen);
-      utterance.lang = "es-ES";
-      utterance.rate = 1.1;
-      utterance.pitch = 0.9;
-      speechSynthesis.speak(utterance);
+      say([27, 28]);
       console.log(`SCOOTER SPAWNED level ${level}! Total scooters: ${scooterCount + 1}`);
     }
     
@@ -1227,24 +1213,11 @@ export function GameManager() {
                     }
                     
                     // Frase del modo salto
-                    const utterance = new SpeechSynthesisUtterance("¡Me cago en la mar llena de fascistas!");
-                    utterance.lang = "es-ES";
-                    utterance.rate = 1.1;
-                    utterance.pitch = 1.3;
-                    speechSynthesis.speak(utterance);
+                    say(39);
                     console.log("LA CHIKI ENRAGED (JUMP)! ¡Me cago en la mar llena de fascistas!");
                   } else {
                     // Modo temblor: frase YO MOPONGOO dos veces
-                    const utterance1 = new SpeechSynthesisUtterance("¡YO MOPONGOO!");
-                    utterance1.lang = "es-ES";
-                    utterance1.rate = 1.3;
-                    utterance1.pitch = 1.5;
-                    const utterance2 = new SpeechSynthesisUtterance("¡YO MOPONGOO!");
-                    utterance2.lang = "es-ES";
-                    utterance2.rate = 1.3;
-                    utterance2.pitch = 1.5;
-                    speechSynthesis.speak(utterance1);
-                    speechSynthesis.speak(utterance2);
+                    say(40, 2);
                     console.log("LA CHIKI ENRAGED (SHAKE)! ¡YO MOPONGOO! ¡YO MOPONGOO!");
                   }
                 }
@@ -1285,16 +1258,7 @@ export function GameManager() {
                   enragedUpdates.push({ id: enemy.id, enraged: true, enragedProgress: 0, lastEnrageTime: currentTime });
                   
                   // Frase SUMAR dos veces
-                  const utterance1 = new SpeechSynthesisUtterance("¡SUMAR!");
-                  utterance1.lang = "es-ES";
-                  utterance1.rate = 1.2;
-                  utterance1.pitch = 1.4;
-                  const utterance2 = new SpeechSynthesisUtterance("¡SUMAR!");
-                  utterance2.lang = "es-ES";
-                  utterance2.rate = 1.2;
-                  utterance2.pitch = 1.4;
-                  speechSynthesis.speak(utterance1);
-                  speechSynthesis.speak(utterance2);
+                  say(45, 2);
                   console.log("YOLANDA ENRAGED (SUMAR)! ¡SUMAR! ¡SUMAR!");
                 }
               }
@@ -1467,11 +1431,7 @@ export function GameManager() {
                       type: "tripleShot",
                       collected: false,
                     });
-                    const deathUtt = new SpeechSynthesisUtterance("¡¡Tu racista!!");
-                    deathUtt.lang = "es-ES";
-                    deathUtt.rate = 1.2;
-                    deathUtt.pitch = 0.8;
-                    speechSynthesis.speak(deathUtt);
+                    say(29);
                   } else if (enemy.type === "booth") {
                     killScore = 150;
                     scoreToAdd += 150;

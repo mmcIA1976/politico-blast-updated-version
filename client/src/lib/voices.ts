@@ -1,0 +1,90 @@
+import { useAudio } from "@/lib/stores/useAudio";
+import { SFX_LEVEL } from "@/lib/retroSfx";
+
+// Frases de los personajes. Las voces sintéticas se quitaron: cada número está en silencio hasta
+// que tenga su grabación en RECORDINGS. («¡Granada!» sigue siendo sintética, en useAudio.)
+export const PHRASES: Record<number, string> = {
+  1: "¡No os metáis con Jésica, que es muy trabajadora!",
+  2: "¡Jésica es inocente!",
+  3: "¡Yo no sabía nada de los ERE!",
+  4: "¡Los medios mienten!",
+  5: "¡Eso es bulo de la derecha!",
+  6: "¡Pedro es nuestro líder!",
+  7: "¡Viva el PSOE!",
+  8: "¡No pasarán!",
+  9: "¡Viva la república!",
+  10: "¡La ultra derecha nos ataca!",
+  11: "¡Detener a los fascistas!",
+  12: "¡A ver si te atreves a subirte a un tren!",
+  13: "¡Renfe está en sus mejores momentos!",
+  14: "¡Aquí en el Senado no se puede legislar!",
+  15: "¡Pedro Sánchez es el puto amo!",
+  16: "¡Si no van los trenes pedalea!",
+  17: "¡Los trenes no van por culpa de Franco!",
+  18: "¡Renfe funciona perfectamente!",
+  19: "¡Eso es bulo!",
+  20: "¡Basta de bulos!",
+  21: "¡El poder legislativo me lo paso por el ombligo!",
+  22: "¡La culpa es del PP!",
+  23: "¡Eso es desinformación de la ultraderecha!",
+  24: "¡Vox es el nuevo fascismo!",
+  25: "¡Los bulos de la derecha!",
+  26: "¡Eso lo dice la fachosfera!",
+  27: "¡Un segarro amego!",
+  28: "¡De las pagas cobro más que tú pringao!",
+  29: "¡Tu racista!",
+  30: "¡Soy la chiki, María Jesús Montero!",
+  31: "¡Te voy a subir los impuestos quiero tu dinero!",
+  32: "¡Hacienda viene a por ti facha!",
+  33: "¡Vas a saber lo que es hacienda!",
+  34: "¡Te voy a crujir a impuestos!",
+  35: "¡Tu dinero es mío fascista!",
+  36: "¡La chiki siempre gana!",
+  37: "¡Paga tus impuestos facha!",
+  38: "¡Hacienda somos todos!",
+  39: "¡Me cago en la mar llena de fascistas!",
+  40: "¡Yo mopongoo!",
+  41: "¡Soy Yolanda Díaz y vengo a por ti fascista!",
+  42: "¡Subir los impuestos a los ricos es bonito!",
+  43: "¡La izquierda es feminista!",
+  44: "¡Viva el comunismo!",
+  45: "¡Sumar!",
+};
+
+// Grabaciones que ya tenemos: número → archivo en /sounds
+const RECORDINGS: Record<number, string> = {};
+
+const pick = (ids: number[], not = 0) => {
+  const a = ids.filter((i) => i !== not);
+  return a[Math.floor(Math.random() * a.length)] ?? ids[0];
+};
+let last = 0;
+let lastTime = 0;
+
+// Dice una de las frases (al azar si hay varias), las veces seguidas que se pida
+export function say(ids: number | number[], times = 1) {
+  const id = Array.isArray(ids) ? pick(ids, last) : ids;
+  last = id;
+  lastTime = Date.now();
+  const src = RECORDINGS[id];
+  if (!src || useAudio.getState().isMuted) return;
+  const a = new Audio(src);
+  a.volume = Math.min(1, SFX_LEVEL);
+  a.onended = () => {
+    if (--times > 0 && !useAudio.getState().isMuted) void a.play().catch(() => {});
+  };
+  void a.play().catch(() => {});
+}
+
+// Enemigos normales al salir y jefas durante el combate, con un descanso mínimo entre frases
+export function sayTaunt(level: number, boss: 0 | 1 | 2 = 0) {
+  if (Date.now() - lastTime < (boss ? 4000 : 6000)) return;
+  if (boss === 2) say([42, 43, 44]);
+  else if (boss === 1) say([33, 34, 35, 36, 37, 38]);
+  else if (level === 8) say([12, 13, 14, 15, 16, 17, 18]);
+  else if (level > 8) say([16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]);
+  else if (level === 1) say([1, 2, 3, 10, 11]);
+  else if (level === 2) say([4, 5, 10, 11]);
+  else if (level === 3) say([6, 7, 10, 11]);
+  else say([8, 9, 10, 11]);
+}
