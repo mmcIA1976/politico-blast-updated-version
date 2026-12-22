@@ -53,6 +53,7 @@ export interface Enemy {
   chargeDirX?: number;
   chargeDirZ?: number;
   charging?: boolean;
+  entry?: "behind" | "ahead" | "turn"; // patinete: cómo está entrando en pantalla
   lastHitTime?: number;
   scooterPhraseTime?: number;
   lastShotTime?: number; // para la animación de disparo (AttackFx)

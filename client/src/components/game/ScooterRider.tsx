@@ -110,10 +110,15 @@ export function ScooterRider({ hitColor, hit }: { hitColor: string; hit: boolean
       if (Math.hypot(dx, dz) > 0.005) {
         const target = Math.atan2(dx, dz);
         let diff = Math.atan2(Math.sin(target - heading.current), Math.cos(target - heading.current));
-        heading.current += diff * Math.min(1, dt * 8);
+        const step = diff * Math.min(1, dt * 8);
+        heading.current += step;
+        // Se tumba hacia dentro de la curva
+        const lean = Math.max(-0.5, Math.min(0.5, (-step / Math.max(dt, 1e-3)) * 0.12));
+        g.rotation.z += (lean - g.rotation.z) * Math.min(1, dt * 7);
       }
     }
     last.current = pos;
+    g.rotation.order = "YXZ";
     g.rotation.y = heading.current;
 
     const spin = speed.current * dt / 0.17;

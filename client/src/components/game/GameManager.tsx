@@ -1,3 +1,4 @@
+import { blockadeZ, hasRide } from "./rideConfig";
 import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
@@ -49,6 +50,8 @@ const HIT_RADIUS_SQ = 1.0;
 const BOSS_ENRAGE_INTERVAL = 10; // Cada 10 segundos (para pruebas)
 const BOSS_ENRAGE_DURATION = 2.5; // Duración del ataque especial
 const SCOOTER_INVULNERABILITY_DURATION = 1.5;
+const SCOOTER_FAR = 54; // de aquí para allá la niebla lo tapa
+const SCOOTER_ENTRY_SPEED = 18; // el jugador anda a unos 11 (14 con el turbo)
 
 const POWER_UP_TYPES: Array<"tripleShot" | "speedBoost" | "powerShot" | "rapidFire"> = ["tripleShot", "speedBoost", "powerShot", "rapidFire"];
 const BOSS_LEVELS = new Set([7, 14]);
@@ -74,6 +77,7 @@ interface EnemySpawnSeed {
   charging?: boolean;
   lastHitTime?: number;
   scooterPhraseTime?: number;
+  entry?: Enemy["entry"];
 }
 
 const createEmptyEnemy = (): Enemy => ({
@@ -102,6 +106,7 @@ const resetEnemyForPool = (enemy: Enemy) => {
   enemy.chargeDirX = undefined;
   enemy.chargeDirZ = undefined;
   enemy.charging = false;
+  enemy.entry = undefined;
   enemy.lastHitTime = undefined;
   enemy.scooterPhraseTime = undefined;
 };
@@ -131,6 +136,7 @@ const spawnEnemyFromSeed = (seed: EnemySpawnSeed): Enemy => {
   enemy.chargeDirX = seed.chargeDirX;
   enemy.chargeDirZ = seed.chargeDirZ;
   enemy.charging = seed.charging;
+  enemy.entry = seed.entry;
   enemy.lastHitTime = seed.lastHitTime;
   enemy.scooterPhraseTime = seed.scooterPhraseTime;
   enemy.dying = false;
@@ -989,11 +995,18 @@ export function GameManager() {
     if (!isBossLevel && (isPhase1 || isPhase2) && enoughEnemiesSpawned && currentEnemyCount === 0 && scooterSpawnedForLevel.current !== level) {
       scooterSpawnedForLevel.current = level;
       bulletCounter++;
-      const startX = level % 2 === 0 ? -10 : 10;
+      // Entra patinando desde fuera de la pantalla: en unos niveles te adelanta desde atrás y en
+      // otros baja desde el fondo de la calle. Por el lado contrario al tuyo, para no arrollarte
+      const side = playerPosition.x > 0 ? -1 : 1;
+      const fromAhead = level % 2 === 0 && !(hasRide(level) && playerPosition.z + SCOOTER_FAR > blockadeZ(level) - 4);
+      const startX = side * 7;
       enemiesToSpawn.push(
         spawnEnemyFromSeed({
           id: `scooter${bulletCounter}`,
-          position: { x: startX, y: 0.5, z: playerPosition.z + 8 },
+          position: { x: startX, y: 0.5, z: playerPosition.z + (fromAhead ? SCOOTER_FAR : -14) },
+          entry: fromAhead ? "ahead" : "behind",
+          chargeDirX: 0,
+          chargeDirZ: fromAhead ? -1 : 1,
           health: 2,
           maxHealth: 2,
           scooterPhraseTime: currentTime,
@@ -1090,6 +1103,35 @@ export function GameManager() {
         let newZ = enemy.position.z;
         
         // Scooter: traza dirección del jugador y carga en línea recta
+        if (enemy.type === "scooter" && enemy.entry) {
+          // Entrada patinando: serpentea por su carril y, ya delante de ti, se da la vuelta en curva
+          let entry: Enemy["entry"] = enemy.entry;
+          const lane = enemy.initialX;
+          const ahead = enemy.position.z - playerPosition.z;
+          if (entry === "behind" && ahead > 13) entry = "turn";
+          let dirX = enemy.chargeDirX || 0, dirZ = enemy.chargeDirZ || 1;
+          let speed = SCOOTER_ENTRY_SPEED, turnRate = 2.6;
+          let tx = lane + Math.sin(age * 4.2) * 2, tz = enemy.position.z + (entry === "ahead" ? -7 : 7);
+          // Rodea la plaza si está en medio de la calle
+          if (monument && Math.abs(monument.x) < 1 && Math.abs(tz - monument.z) < monument.r + 5) tx = Math.sign(lane) * (monument.r + 2);
+          if (entry === "turn") {
+            speed = 12;
+            turnRate = 4.2;
+            tx = 0;
+            tz = playerPosition.z + 6;
+          }
+          const want = Math.atan2(tx - enemy.position.x, tz - enemy.position.z);
+          const now = Math.atan2(dirX, dirZ);
+          const diff = Math.atan2(Math.sin(want - now), Math.cos(want - now));
+          const h = now + Math.max(-turnRate * delta, Math.min(turnRate * delta, diff));
+          dirX = Math.sin(h);
+          dirZ = Math.cos(h);
+          newX += dirX * speed * delta;
+          newZ += dirZ * speed * delta;
+          // Termina la entrada cuando ya viene de cara y lo tienes delante
+          const done = entry === "turn" ? Math.abs(diff) < 0.35 : entry === "ahead" && ahead < 13;
+          return { ...enemy, entry: done ? undefined : entry, chargeDirX: dirX, chargeDirZ: dirZ, position: { x: newX, y: enemy.position.y, z: newZ } };
+        }
         if (enemy.type === "scooter") {
           const chargeSpeed = 12;
           const approachSpeed = 8;
