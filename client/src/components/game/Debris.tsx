@@ -43,7 +43,7 @@ export function Debris() {
   return (
     <instancedMesh ref={meshRef} args={[undefined as any, undefined as any, MAX_DEBRIS_INSTANCES]} frustumCulled={false}>
       <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial vertexColors toneMapped={false} />
+      <meshStandardMaterial toneMapped={false} />
     </instancedMesh>
   );
 }

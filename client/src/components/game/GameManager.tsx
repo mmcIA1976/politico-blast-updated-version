@@ -1,4 +1,5 @@
 import { say, sayTaunt } from "@/lib/voices";
+import { furgoInfo } from "./furgoMoves";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
 import { entryZ, inEntry, blockadeZ, hasRide } from "./rideConfig";
@@ -997,7 +998,7 @@ export function GameManager() {
       const s0 = getLevelRangeStart(level);
       scooterPlan.current = { level, z: s0 + levelLengthOf(level) * (0.12 + Math.random() * 0.6), done: false };
     }
-    if (SCOOTER_LEVELS.has(level) && !scooterPlan.current.done && playerPosition.z >= scooterPlan.current.z) {
+    if (SCOOTER_LEVELS.has(level) && !scooterPlan.current.done && playerPosition.z >= scooterPlan.current.z && !(level === 1 && (furgoInfo.active || furgoInfo.soon))) {
       scooterPlan.current.done = true;
       bulletCounter++;
       // Entra patinando desde fuera de la pantalla: en unos niveles te adelanta desde atrás y en

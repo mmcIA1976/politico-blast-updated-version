@@ -338,6 +338,13 @@ export function sfxGrenade(ride = false) {
   sample(["explosionCrunch_003"], { vol: 0.8, jitter: 0, rideBoom: ride });
 }
 
+// Bocinazo de la furgoneta: dos trompetas desafinadas, corto y largo
+export function sfxHorn() {
+  const c = audio();
+  if (!c) return;
+  for (const [at, len] of [[0, 0.16], [0.24, 0.62]]) for (const f of [311, 392, 466]) sweep(c, "sawtooth", f * 0.97, f, len, 0.1, at);
+}
+
 // Explosión de 8 bits: ruido granulado que se oscurece, con un bajón de tono
 export function sfxExplosion(big = 1) {
   const c = audio();

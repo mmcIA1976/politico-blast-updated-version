@@ -12,6 +12,7 @@ import { Motorbike } from "./Motorbike";
 import { Part, G, m } from "./CityLife";
 import { cityTheme, monumentZone } from "./cityThemes";
 import { hasRide, inEntry, parkedBike } from "./rideConfig";
+import { furgoInfo } from "./furgoMoves";
 import { downArrow } from "./BoothIndicator";
 
 // Tráfico en las ciudades asfaltadas: unos pocos coches y motos circulan por la calle.
@@ -168,7 +169,7 @@ export function Traffic() {
         pending.current = null;
         if (free >= 0) spawn(free, { kind: p.kind === "carriage" ? "sedan" : p.kind, color: p.color, lane: p.lane, z: pz - 17, dir: 1, speed: (p.kind === "moto" ? 14 : 12.5) * fast });
       }
-    } else if (timer.current <= 0 && free >= 0 && !nearEnd) {
+    } else if (timer.current <= 0 && free >= 0 && !nearEnd && !furgoInfo.active && !furgoInfo.soon) {
       timer.current = level === 1 ? (6.5 + Math.random() * 3) / 1.2 : 5 + Math.random() * 3;
       // En Sevilla también pasan coches de caballos, despacio y por el carril de fuera
       const roll = Math.random();
@@ -229,6 +230,16 @@ export function Traffic() {
             break;
           }
         }
+      }
+
+      // La furgoneta de Santiago los echa a un lado
+      if (furgoInfo.active && t - c.bumpT > 0.8 && Math.abs(c.x - furgoInfo.x) < size.w + 1.5 && Math.abs(c.z - furgoInfo.z) < size.l + 3.4) {
+        const side = Math.sign(c.x - furgoInfo.x) || 1;
+        c.vx = side * 11;
+        c.yaw = side * 0.7 * c.dir;
+        c.bumpT = t;
+        c.bonk = 0.7;
+        playHit();
       }
 
       // Atropello
