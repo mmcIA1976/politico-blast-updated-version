@@ -1085,7 +1085,7 @@ export function GameManager() {
       enemies = enemies.map(enemy => {
         // Actualizar animación de muerte
         if (enemy.dying) {
-          const newDyingProgress = (enemy.dyingProgress || 0) + delta * (enemy.type === "militante" ? 1 : 2);
+          const newDyingProgress = (enemy.dyingProgress || 0) + delta * (enemy.type === "militante" ? 1 : enemy.type === "scooter" ? 1.1 : 2);
           if (newDyingProgress >= 1) {
             enemiesToRemove.push(enemy.id);
             enemiesToRemoveSet.add(enemy.id);

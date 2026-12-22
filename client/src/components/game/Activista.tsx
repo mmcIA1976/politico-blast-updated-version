@@ -10,8 +10,8 @@ export type ActivistaState = { t: number; x: number; z: number; wind: number; th
 export type ActivistaRig = { pose: (s: ActivistaState, dt: number) => void; hand: THREE.Object3D };
 type Variant = 0 | 1 | 2;
 
-const smooth = prep(new THREE.SphereGeometry(1, 18, 13));
-const cap = (r: number, len: number, r2 = r) => {
+export const smooth = prep(new THREE.SphereGeometry(1, 18, 13));
+export const cap = (r: number, len: number, r2 = r) => {
   // Hueso ahusado que cuelga desde su origen
   const pts: THREE.Vector2[] = [];
   for (let i = 0; i <= 5; i++) pts.push(new THREE.Vector2(Math.sin((i / 5) * Math.PI * 0.5) * r, Math.cos((i / 5) * Math.PI * 0.5) * r));
@@ -19,8 +19,8 @@ const cap = (r: number, len: number, r2 = r) => {
   pts.forEach((p) => (p.x = Math.max(0.0005, p.x)));
   return prep(new THREE.LatheGeometry(pts.reverse(), 12));
 };
-const lathe = (p: [number, number][], seg = 18, a0 = 0, a1 = Math.PI * 2) => prep(new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), seg, a0, a1));
-const torus = (r: number, t: number, arc = Math.PI * 2) => prep(new THREE.TorusGeometry(r, t, 7, 22, arc));
+export const lathe = (p: [number, number][], seg = 18, a0 = 0, a1 = Math.PI * 2) => prep(new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), seg, a0, a1));
+export const torus = (r: number, t: number, arc = Math.PI * 2) => prep(new THREE.TorusGeometry(r, t, 7, 22, arc));
 const L = 0.013;
 export const TH = 0.45, SH = 0.45, UP = 0.27, FO = 0.25;
 const HIP = 0.93;
@@ -31,8 +31,8 @@ const LOOK = [
   { skin: "#b87a4e", lip: "#8c2a3a", hair: "#9a48d0", hair2: "#c07bee", iris: "#3a2416", jeans: "#54606f", cuff: "#8a96a5", shoe: "#5a2a86", tempo: 6.0, tee: "#5f2590" },
 ] as const;
 
-type Geo = { solid: THREE.BufferGeometry; ink: THREE.BufferGeometry };
-const make = (fn: (b: Builder) => void): Geo => {
+export type Geo = { solid: THREE.BufferGeometry; ink: THREE.BufferGeometry };
+export const make = (fn: (b: Builder) => void): Geo => {
   const b = new Builder();
   b.kind = "none";
   fn(b);
@@ -331,8 +331,8 @@ const cache: Partial<Record<Variant, ReturnType<typeof buildParts>>> = {};
 let props: { mega: Geo; board: Geo } | null = null;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const DOWN = V(0, -1, 0);
-const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
-const sstep = (a: number, b: number, x: number) => {
+export const mix = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+export const sstep = (a: number, b: number, x: number) => {
   const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return k * k * (3 - 2 * k);
 };

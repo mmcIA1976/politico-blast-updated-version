@@ -9,7 +9,7 @@ import * as THREE from "three";
 import { OctopusBody } from "./OctopusBody";
 import { PhotoHead } from "./PhotoHead";
 import { CentipedeBody, CrabBody } from "./CreatureBodies";
-import { ScooterRider } from "./ScooterRider";
+import { PatinadorEnemy } from "./PatinadorEnemy";
 import { BoothStand } from "./BoothStand";
 import { cityTheme } from "./cityThemes";
 import { SpawnFx } from "./SpawnFx";
@@ -232,11 +232,6 @@ function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }
   return <BoothStand health={health} maxHealth={maxHealth} hitColor={getHealthColor(health / maxHealth)} />;
 }
 
-function ScooterEnemy({ health, maxHealth }: { health: number; maxHealth: number }) {
-  const hitColor = getHealthColor(health / maxHealth);
-  return <ScooterRider hitColor={hitColor} hit={health < maxHealth} />;
-}
-
 export function Enemies() {
   const enemies = useArcadeGame(s => s.enemies);
   const level = useArcadeGame(s => s.level);
@@ -252,9 +247,10 @@ export function Enemies() {
     <group>
       {enemies.map((enemy) => {
         // Calcular rotación para animación de muerte (caer hacia adelante, cara hacia arriba)
-        // (las activistas tienen su propia caída)
-        const dyingRotation = enemy.dying && enemy.type !== "militante" ? (enemy.dyingProgress || 0) * (Math.PI / 2) : 0;
-        const dyingY = enemy.dying && enemy.type !== "militante" ? -(enemy.dyingProgress || 0) * 0.8 : 0;
+        // (las activistas y el del patinete tienen su propia caída)
+        const ownFall = enemy.type === "militante" || enemy.type === "scooter";
+        const dyingRotation = enemy.dying && !ownFall ? (enemy.dyingProgress || 0) * (Math.PI / 2) : 0;
+        const dyingY = enemy.dying && !ownFall ? -(enemy.dyingProgress || 0) * 0.8 : 0;
         
         return (
           <group 
@@ -286,7 +282,7 @@ export function Enemies() {
               <ToucanEnemy faceTexture={yolandaDiazFace} enraged={enemy.enraged} enragedProgress={enemy.enragedProgress} />
             )}
             {enemy.type === "scooter" && (
-              <ScooterEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
+              <PatinadorEnemy id={enemy.id} look={level % 2 ? "gorra" : "pelo"} />
             )}
             {enemy.type === "liberado" && (
               <group rotation={[0, Math.PI, 0]}>
