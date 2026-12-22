@@ -9,6 +9,7 @@ const ball = new THREE.IcosahedronGeometry(1, 1);
 export type Rnd = () => number;
 const pick = <T,>(rnd: Rnd, a: T[]) => a[Math.floor(rnd() * a.length)];
 const DARK = "#2b2438";
+const SHADE_BOX = new THREE.BoxGeometry(1, 1, 1);
 const IRON = "#26232e";
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
 const CYLZ = new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2);
@@ -184,6 +185,29 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
   const stone = { stone: wall, wood: trim, roof: "#59606e", red: "#c4362f" };
   const cellZ = (i: number) => z0 + 0.15 + cw * (i + 0.5);
 
+  // Sombras de la casa (solo si el tema las pide): las pintadas en los rincones y las que da el sol
+  const shady = !!t.treeShadows && !!b.shade;
+  const za = z0 + 0.1, zb = z0 + len - 0.1;
+  // Banda vertical pegada a la fachada, de `top` hacia abajo
+  const band = (d: number, top: number, bottom: number, kTop: number, kBottom: number, a = za, e = zb) =>
+    b.shade?.([[out(d), top, a], [out(d), top, e], [out(d), bottom, e], [out(d), bottom, a]], [kTop, kTop, kBottom, kBottom]);
+  const UNIT = SHADE_BOX;
+  const soft = s < 0 ? 0.65 : 1; // esa acera ya está en sombra: menos pintada encima
+  if (shady) {
+    // Pie de la fachada: el suelo se oscurece al acercarse, y el zócalo hacia abajo
+    b.shade!([[out(0), 0.014, z0], [out(0), 0.014, z0 + len], [out(0.9), 0.014, z0 + len], [out(0.9), 0.014, z0]], [0.62 * soft, 0.62 * soft, 0.34 * soft, 0.34 * soft]);
+    b.shade!([[out(0.9), 0.014, z0], [out(0.9), 0.014, z0 + len], [out(2.6), 0.014, z0 + len], [out(2.6), 0.014, z0]], [0.34 * soft, 0.34 * soft, 0, 0]);
+    // Dentro del soportal, casi a oscuras
+    b.shade!([[out(0), 0.016, z0], [out(0), 0.016, z0 + len], [out(-2.2), 0.016, z0 + len], [out(-2.2), 0.016, z0]], [0.55, 0.55, 0.85, 0.85]);
+    band(0.2, 1.5, 0, 0, 0.42);
+    // Bajo el alero
+    band(0.24, h, h - 1.0, 0.55, 0);
+    // El sol entra por la acera de x negativa: esas casas dan sombra a su acera. La otra fachada
+    // está al sol y la reciben sus propios salientes (cornisa, galerías y balcones)
+    if (s < 0) b.cast?.(UNIT, [s * (front + 0.6), h / 2, zc], [0.3, h * 1.05, L * 1.05]);
+    else b.cast?.(UNIT, [out(0.12), h + 0.19, zc], [0.62, 0.4, L + 0.2]);
+  }
+
   // Soportal: fondo oscuro, escaparates iluminados y arcos de piedra
   b.box([depth - 1.6, G, L], [cx + s * 0.8, G / 2, zc], DARK, 0.08);
   for (let i = 0; i < n; i++) {
@@ -219,12 +243,27 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
         const bw = 1.5;
         b.box([0.6, 0.1, bw], [out(o + 0.3), wy - wh / 2 - 0.05, wz], trim, 0.04);
         b.box([0.05, 0.05, bw], [out(o + 0.57), wy - wh / 2 + 0.55, wz], IRON, 0);
+        if (shady) {
+          const yb = wy - wh / 2 - 0.1;
+          band(0.23, yb, yb - 0.75, 0.55, 0, wz - bw / 2, wz + bw / 2);
+          if (s > 0) b.cast?.(UNIT, [out(o + 0.3), wy - wh / 2 - 0.05, wz], [0.62, 0.12, bw]);
+        }
         for (let k = -2; k <= 2; k++) b.box([0.04, 0.55, 0.04], [out(o + 0.57), wy - wh / 2 + 0.28, wz + k * (bw / 4.4)], IRON, 0);
       }
     }
     if (isGallery) {
       // Galería acristalada blanca (típica gallega)
       b.box([0.7, fh * 0.82, L - 1.2], [out(0.35 + o), y + fh / 2, zc], "#ffffff", 0.07);
+      if (shady) {
+        const yb = y + fh * 0.09, yt = y + fh * 0.91, a = zc - (L - 1.2) / 2, e = zc + (L - 1.2) / 2;
+        band(0.24, yb, yb - 1.25, 0.66, 0, a, e); // debajo
+        // A los lados, el rincón que hace con el muro
+        for (const [q, dir] of [[a, -1], [e, 1]] as const) b.shade!([[out(0.2), yt, q], [out(0.2), yt, q + dir * 0.55], [out(0.2), yb - 0.3, q + dir * 0.55], [out(0.2), yb - 0.3, q]], [0.5, 0, 0, 0.5]);
+        // La propia galería, más oscura arriba (bajo su tejadillo) y abajo
+        band(0.35 + o + 0.4, yt, yt - fh * 0.24, 0.34, 0, a, e);
+        band(0.35 + o + 0.4, yb + fh * 0.2, yb, 0, 0.3, a, e);
+        if (s > 0) b.cast?.(UNIT, [out(0.35 + o), y + fh / 2, zc], [0.72, fh * 0.82, L - 1.2]);
+      }
       for (let gz = z0 + 1; gz < z0 + len - 0.8; gz += 0.7) b.box([0.75, fh * 0.68, 0.5], [out(0.36 + o), y + fh / 2 + 0.05, gz + 0.1], rnd() < t.litWindows ? "#ffe9a8" : "#8fc3e0", 0);
     }
   }

@@ -311,6 +311,8 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);
   const casts = useRef<(THREE.Mesh | null)[]>([]);
+  const shades = useRef<(THREE.Mesh | null)[]>([]);
+  const shadeMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), []);
   // Invisible: solo cuenta para la sombra
   const castMat = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), []);
   const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), []);
@@ -355,6 +357,11 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
         cm.visible = !!g.cast;
         if (g.cast && cm.geometry !== g.cast) cm.geometry = g.cast;
       }
+      const sm = shades.current[i];
+      if (sm) {
+        sm.visible = !!g.shade;
+        if (g.shade && sm.geometry !== g.shade) sm.geometry = g.shade;
+      }
       const r = roads.current[i];
       const w = walks.current[i];
       if (r && r.geometry !== g.road) r.geometry = g.road;
@@ -386,6 +393,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
           <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />
           <mesh ref={(el) => (glows.current[i] = el)} geometry={g.glow ?? undefined} material={glowMat} visible={!!g.glow} />
           <mesh ref={(el) => (casts.current[i] = el)} geometry={g.cast ?? undefined} material={castMat} visible={!!g.cast} castShadow />
+          <mesh ref={(el) => (shades.current[i] = el)} geometry={g.shade ?? undefined} material={shadeMat} visible={!!g.shade} renderOrder={1} />
           <mesh ref={(el) => (roads.current[i] = el)} geometry={g.road} material={roadMat} receiveShadow />
           <mesh ref={(el) => (walks.current[i] = el)} geometry={g.walk} material={walkMat} receiveShadow />
         </group>

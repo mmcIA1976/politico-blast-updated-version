@@ -29,8 +29,16 @@ export function builder() {
   const ink: THREE.BufferGeometry[] = [];
   const glow: THREE.BufferGeometry[] = [];
   const casts: THREE.BufferGeometry[] = [];
+  const shadePos: number[] = [], shadeCol: number[] = [];
   // De noche estos colores (ventanas encendidas) pasan al canal de luz propia
   let glowColors: Set<string> | null = null;
+  const shadeGeo = () => {
+    if (!shadePos.length) return null;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(shadePos, 3));
+    g.setAttribute("color", new THREE.Float32BufferAttribute(shadeCol, 4));
+    return g;
+  };
   const target = (color: string) => (glowColors && glowColors.has(color.toLowerCase()) ? glow : fill);
   return {
     setGlowColors(colors: string[] | null) {
@@ -88,6 +96,15 @@ export function builder() {
       g.deleteAttribute("uv");
       casts.push(g);
     },
+    // Sombra pintada: un cuadrilátero oscuro con su fuerza en cada esquina (0 = no se ve). No
+    // cuesta luz ni mapa de sombras: rincones, pie de las fachadas, debajo de los salientes...
+    shade([a, b, c, d]: [V3, V3, V3, V3], k: [number, number, number, number]) {
+      const push = (p: V3, i: number) => {
+        shadePos.push(...p);
+        shadeCol.push(0.02, 0.018, 0.045, k[i]);
+      };
+      push(a, 0), push(b, 1), push(c, 2), push(a, 0), push(c, 2), push(d, 3);
+    },
     // Pieza de los kits de Kenney (ver kenney.ts)
     piece(name: string, pos: V3, rotY: number, scale: V3, rc?: Recolor, outline = 0.05) {
       const g = placePiece(name, rc, pos, rotY, scale, outline);
@@ -95,7 +112,7 @@ export function builder() {
       if (g.ink) ink.push(g.ink);
     },
     build() {
-      return { fill: mergeGeometries(fill)!, ink: mergeGeometries(ink)!, glow: glow.length ? mergeGeometries(glow)! : null, cast: casts.length ? mergeGeometries(casts)! : null };
+      return { fill: mergeGeometries(fill)!, ink: mergeGeometries(ink)!, glow: glow.length ? mergeGeometries(glow)! : null, cast: casts.length ? mergeGeometries(casts)! : null, shade: shadeGeo() };
     },
   };
 }

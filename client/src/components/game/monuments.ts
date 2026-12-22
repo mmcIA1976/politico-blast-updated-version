@@ -8,6 +8,8 @@ export type Builder = {
   shape(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string, outline?: number): void;
   piece?(name: string, pos: V3, rotY: number, scale: V3, rc?: import("./kenney").Recolor, outline?: number): void;
   glow?(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string): void;
+  cast?(geometry: THREE.BufferGeometry, pos: V3, scale: V3): void;
+  shade?(corners: [V3, V3, V3, V3], dark: [number, number, number, number]): void;
 };
 
 // Envuelve un constructor para levantar el monumento a escala alrededor de (cx, 0, cz)
