@@ -29,7 +29,8 @@ export function Camera() {
     const targetCamY = cameraHeight;
     const targetCamZ = playerWorldPosition.z + cameraOffset;
     
-    if (!initialized.current) {
+    // Al empezar, o si el jugador cambia de sitio de golpe, la cámara va directa sin recorrer el camino
+    if (!initialized.current || Math.abs(targetCamZ - smoothCamPos.current.z) > 30) {
       smoothCamPos.current.set(targetCamX, targetCamY, targetCamZ);
       smoothLookAt.current.set(clampedPlayerX, 0, playerWorldPosition.z + 5);
       initialized.current = true;

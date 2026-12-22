@@ -593,6 +593,7 @@ export function RideStage() {
   };
 
   useFrame((state, delta) => {
+    if (finished.current) return; // ya hemos llegado: solo falta que se desmonte
     const dt = Math.min(delta, 0.05);
     const st = useArcadeGame.getState();
     if (st.phase !== "playing") {
@@ -1785,7 +1786,10 @@ export function RideStage() {
 
       rideInfo.progress = Math.min(1, r.z / RIDE_LENGTH);
       rideInfo.remain = (RIDE_LENGTH - r.z) / Math.max(1, r.speed);
-      if (r.z >= RIDE_LENGTH) finish();
+      if (r.z >= RIDE_LENGTH) {
+        finish();
+        return; // el jugador ya está en la ciudad: no volver a ponerlo al final de la carretera
+      }
     }
 
     // ---- Dibujo ----
