@@ -47,20 +47,29 @@ export function ActivistaEnemy({ id }: { id: string }) {
 }
 
 // ---- Pepinos en vuelo ----
-type Pepino = { on: boolean; x0: number; z0: number; x1: number; z1: number; h: number; T: number; t: number; spin: number };
-const PEPINOS: Pepino[] = Array.from({ length: 8 }, () => ({ on: false, x0: 0, z0: 0, x1: 0, z1: 0, h: 2, T: 1, t: 0, spin: 0 }));
-const HAND_Y = 2.5, GROUND = 0.16;
+// Van como un disparo: rectos, de punta y a la altura del cuerpo, hacia donde estabas. Si dan a
+// alguien o a algo se rompen en rodajas; si fallan, siguen y se pierden.
+type Pepino = { on: boolean; x: number; z: number; dx: number; dz: number; t: number };
+const PEPINOS: Pepino[] = Array.from({ length: 10 }, () => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, t: 0 }));
+const SPEED = 15, HIT = 0.75;
 export function throwPepino(x: number, z: number, tx: number, tz: number) {
   const p = PEPINOS.find((q) => !q.on);
   if (!p) return;
-  const d = Math.hypot(tx - x, tz - z);
-  Object.assign(p, { on: true, x0: x, z0: z - 0.7, x1: tx, z1: tz, h: 1.5 + d * 0.1, T: Math.max(0.8, Math.min(1.5, d / 12.5)), t: 0, spin: Math.random() * 6 });
+  const d = Math.hypot(tx - x, tz - z) || 1;
+  const dx = (tx - x) / d, dz = (tz - z) / d;
+  Object.assign(p, { on: true, x: x + dx * 0.8, z: z + dz * 0.8, dx, dz, t: 0 });
 }
 // Rodajas que saltan al romperse
 type Slice = { life: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number };
 const SLICES = 32;
-const ringGeo = new THREE.RingGeometry(0.82, 1, 36).rotateX(-Math.PI / 2);
-const discGeo = new THREE.CircleGeometry(1, 28).rotateX(-Math.PI / 2);
+// Estela rosa que se desvanece hacia atrás (la pieza va de z = 0 a z = -1)
+const trailGeo = (() => {
+  const g = new THREE.PlaneGeometry(1, 1, 6, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
+  const p = g.attributes.position, c = new Float32Array(p.count * 4);
+  for (let i = 0; i < p.count; i++) c.set([1, 0.16, 0.6, Math.pow(1 + p.getZ(i), 1.6) * Math.max(0, 1 - Math.abs(p.getX(i)) * 2) * 0.75], i * 4);
+  g.setAttribute("color", new THREE.BufferAttribute(c, 4));
+  return g;
+})();
 
 export function PepinoLayer() {
   const level = useArcadeGame((s) => s.level);
@@ -81,8 +90,8 @@ export function PepinoLayer() {
       solid.castShadow = true;
       return { solid, ink };
     };
-    const flat = (color: string, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
-    return { pep: pair(pepinoGeo(), PEPINOS.length), cut: pair(rodajaGeo(), SLICES), ring: inst(ringGeo, flat("#ff2f9a", 0.85), PEPINOS.length), shade: inst(discGeo, flat("#3a0a28", 0.38), PEPINOS.length), dummy: new THREE.Object3D() };
+    const trail = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
+    return { pep: pair(pepinoGeo(), PEPINOS.length), cut: pair(rodajaGeo(), SLICES), trail: inst(trailGeo, trail, PEPINOS.length), dummy: new THREE.Object3D() };
   }, []);
   useEffect(() => {
     PEPINOS.forEach((p) => (p.on = false));
@@ -94,60 +103,67 @@ export function PepinoLayer() {
     const st = useArcadeGame.getState();
     const d = M.dummy;
     let any = false;
-    const burst = (x: number, y: number, z: number) => {
+    // Las rodajas salen despedidas hacia donde iba el pepino
+    const burst = (x: number, y: number, z: number, dx: number, dz: number) => {
       let n = 0;
       for (const s of slices) {
         if (s.life > 0 || n >= 6) continue;
         const a = n * 1.05 + Math.random();
-        Object.assign(s, { life: 0.9, x, y, z, vx: Math.cos(a) * (1.5 + Math.random() * 1.6), vz: Math.sin(a) * (1.5 + Math.random() * 1.6), vy: 3 + Math.random() * 2, r: Math.random() * 6 });
+        Object.assign(s, { life: 0.9, x, y, z, vx: dx * 2 + Math.cos(a) * (1.4 + Math.random() * 1.4), vz: dz * 2 + Math.sin(a) * (1.4 + Math.random() * 1.4), vy: 2 + Math.random() * 2.5, r: Math.random() * 6 });
         n++;
       }
     };
     PEPINOS.forEach((p, i) => {
       if (p.on) {
+        const px = p.x, pz = p.z;
         p.t += dt;
-        const k = Math.min(1, p.t / p.T);
-        const x = p.x0 + (p.x1 - p.x0) * k, z = p.z0 + (p.z1 - p.z0) * k;
-        const y = HAND_Y + (GROUND - HAND_Y) * k + 4 * p.h * k * (1 - k);
-        const near = Math.hypot(playerWorldPosition.x - x, playerWorldPosition.z - z);
-        const hits = st.phase === "playing" && !playerDodge.active && now - lastHit.current > 0.6 && near < 0.85 && y < 2.1;
+        p.x += p.dx * SPEED * dt;
+        p.z += p.dz * SPEED * dt;
+        // Sale de la mano, en alto, y baja enseguida a la altura del cuerpo
+        const y = 1.1 + Math.max(0, 1 - p.t * 4) ** 2 * 1.1;
+        // Distancia del jugador al tramo recorrido en este fotograma
+        const sx = p.x - px, sz = p.z - pz, L2 = sx * sx + sz * sz || 1;
+        const k = Math.max(0, Math.min(1, ((playerWorldPosition.x - px) * sx + (playerWorldPosition.z - pz) * sz) / L2));
+        const near = Math.hypot(playerWorldPosition.x - (px + sx * k), playerWorldPosition.z - (pz + sz * k));
+        const hits = st.phase === "playing" && !playerDodge.active && now - lastHit.current > 0.6 && near < HIT;
         if (hits) {
           lastHit.current = now;
           playPlayerDamage();
           vfx("hitPlayer", playerWorldPosition.x, 1, playerWorldPosition.z);
           if (!st.consumeArmorCharge()) st.loseLife();
         }
-        if (hits || k >= 1) {
+        // Farolas, bancos, casetas...
+        const crash = !hits && p.t > 0.12 && st.obstacles.some((o) => o.size.y > 0.6 && Math.abs(p.x - o.position.x) < o.size.x / 2 + 0.2 && Math.abs(p.z - o.position.z) < o.size.z / 2 + 0.2);
+        if (hits || crash) {
           p.on = false;
-          vfx("hitEnemy", x, y + 0.2, z, 0, -1, 0.8);
-          burst(x, y + 0.15, z);
-        } else {
+          vfx("hitEnemy", p.x, y, p.z, p.dx, p.dz, 1);
+          burst(p.x, y, p.z, crash ? -p.dx * 0.6 : p.dx, crash ? -p.dz * 0.6 : p.dz);
+        } else if (p.t > 4 || p.z < playerWorldPosition.z - 14 || Math.abs(p.x) > 40) p.on = false;
+        else {
           any = true;
-          d.position.set(x, y, z);
-          d.rotation.set(0, Math.atan2(p.x1 - p.x0, p.z1 - p.z0), 0);
-          d.rotateX(p.spin + p.t * 13); // voltea hacia delante
-          d.scale.setScalar(2.3);
+          const yaw = Math.atan2(p.dx, p.dz);
+          d.position.set(p.x, y, p.z);
+          // De punta, girando sobre sí mismo como una bala
+          d.rotation.set(0, yaw, 0);
+          d.rotateX(Math.PI / 2);
+          d.rotateY(p.t * 15);
+          d.scale.setScalar(2.2);
           d.updateMatrix();
           M.pep.solid.setMatrixAt(i, d.matrix);
-          d.rotation.set(0, 0, 0);
-          // Aro donde va a caer, que se cierra, y su sombra
-          d.position.set(p.x1, 0.05, p.z1);
-          d.scale.setScalar(1.55 - k * 0.8);
+          d.rotation.set(0, yaw, 0);
+          d.scale.set(0.42, 1, Math.min(2.4, p.t * SPEED));
           d.updateMatrix();
-          M.ring.setMatrixAt(i, d.matrix);
-          d.position.set(x, 0.045, z);
-          d.scale.set(0.3 + k * 0.25, 1, 0.3 + k * 0.25);
-          d.updateMatrix();
-          M.shade.setMatrixAt(i, d.matrix);
+          M.trail.setMatrixAt(i, d.matrix);
           return;
         }
       }
       d.scale.setScalar(0);
       d.updateMatrix();
-      for (const m of [M.pep.solid, M.ring, M.shade]) m.setMatrixAt(i, d.matrix);
+      M.pep.solid.setMatrixAt(i, d.matrix);
+      M.trail.setMatrixAt(i, d.matrix);
     });
-    M.pep.solid.visible = M.pep.ink.visible = M.ring.visible = M.shade.visible = any;
-    for (const m of [M.pep.solid, M.ring, M.shade]) m.instanceMatrix.needsUpdate = true;
+    M.pep.solid.visible = M.pep.ink.visible = M.trail.visible = any;
+    M.pep.solid.instanceMatrix.needsUpdate = M.trail.instanceMatrix.needsUpdate = true;
 
     let cut = false;
     slices.forEach((s, i) => {
@@ -173,7 +189,7 @@ export function PepinoLayer() {
   });
   return (
     <>
-      {[M.pep.solid, M.pep.ink, M.cut.solid, M.cut.ink, M.shade, M.ring].map((m, i) => (
+      {[M.pep.solid, M.pep.ink, M.cut.solid, M.cut.ink, M.trail].map((m, i) => (
         <primitive key={i} object={m} />
       ))}
     </>

@@ -1423,9 +1423,9 @@ export function GameManager() {
           }
           return { ...enemy, shootTimer: newShootTimer, position: { x: newX, y: enemy.position.y, z: newZ } };
         }
-        // Las activistas lanzan pepinos en curva a donde estás (con sombra, para esquivarlos)
+        // Las activistas lanzan pepinos rectos, como un disparo, hacia donde estás
         if (enemy.type === "militante" && newShootTimer <= 0 && newZ > playerPosition.z - 1) {
-          throwPepino(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 0.8, playerPosition.z + 0.4);
+          throwPepino(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 0.6, playerPosition.z);
           return { ...enemy, shootTimer: 2.2 + Math.random() * 1.8, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
         }
         // El petardero no dispara balas: lanza un barreno en parábola a donde estás
