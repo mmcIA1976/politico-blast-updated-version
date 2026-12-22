@@ -9,9 +9,10 @@ import { Pigeons } from "./Pigeons";
 import { nearTerrace, UMB_R, UMB_Y, umbrellaSpots, walkX } from "./Terraces";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
+import { stepWalkers, type Stroller } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
-import { cityTheme, monumentZone } from "./cityThemes";
+import { cityTheme } from "./cityThemes";
 
 // Vida en las calles de Santiago: peregrinos que caminan por las aceras, palomas que
 // picotean (y salen volando si te acercas) y el orballo, la lluvia fina gallega.
@@ -56,6 +57,7 @@ export type Kind = "pilgrim" | "umbrella" | "local" | "jogger" | "dogwalker" | "
 export type Person = {
   x: number; z: number; baseX: number; dir: 1 | -1; speed: number; jacket: string; skin: string; trousers: string; hat: boolean; hair: string;
   kind: Kind; umbrella: string; phase: number; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
+  yaw?: number; step?: number; run?: number; nav?: Stroller["nav"]; // los que esquivan (walkers.ts)
 };
 export type Rig = {
   root: THREE.Group | null; hips: THREE.Group | null; torso: THREE.Group | null; head: THREE.Group | null;
@@ -181,27 +183,29 @@ export function poseRig(r: Rig, p: Person, t: number) {
   const run = p.state === "flee" || (p.kind === "jogger" && p.state === "walk");
   const moving = p.state === "walk" || run;
   const freq = p.kind === "jogger" && p.state === "walk" ? 9 : run ? 11 : p.speed * 5.2;
-  const ph = t * freq + p.phase;
+  const ph = (p.step ?? t * freq) + p.phase;
+  const k = p.run ?? (run ? 1 : 0); // 0 anda, 1 corre
+  const mix = (a: number, b: number) => a + (b - a) * k;
   const s = Math.sin(ph);
   const c = Math.cos(ph);
-  const amp = moving ? (run ? 0.85 : 0.48) * p.blend : 0;
+  const amp = moving ? mix(0.48, 0.85) * p.blend : 0;
   const lift = (v: number) => Math.max(0, v);
   // Piernas: muslo adelante/atrás y la rodilla se dobla al recoger el pie
   r.thighL!.rotation.x = -s * amp;
   r.thighR!.rotation.x = s * amp;
-  r.shinL!.rotation.x = moving ? (0.1 + lift(Math.sin(ph - 1.3)) * (run ? 1.5 : 0.75)) * p.blend : 0.02;
-  r.shinR!.rotation.x = moving ? (0.1 + lift(Math.sin(ph + Math.PI - 1.3)) * (run ? 1.5 : 0.75)) * p.blend : 0.02;
+  r.shinL!.rotation.x = moving ? (0.1 + lift(Math.sin(ph - 1.3)) * mix(0.75, 1.5)) * p.blend : 0.02;
+  r.shinR!.rotation.x = moving ? (0.1 + lift(Math.sin(ph + Math.PI - 1.3)) * mix(0.75, 1.5)) * p.blend : 0.02;
   // Rebote y balanceo de caderas y tronco (el tronco gira al revés que las caderas)
-  r.root.position.y = moving ? Math.abs(c) * (run ? 0.09 : 0.035) * p.blend : 0;
-  r.hips.rotation.y = s * (run ? 0.18 : 0.1) * p.blend;
-  r.torso.rotation.y = -s * (run ? 0.3 : 0.16) * p.blend;
-  r.torso.rotation.x = run ? 0.28 : moving ? 0.05 : 0;
+  r.root.position.y = moving ? Math.abs(c) * mix(0.035, 0.09) * p.blend : 0;
+  r.hips.rotation.y = s * mix(0.1, 0.18) * p.blend;
+  r.torso.rotation.y = -s * mix(0.16, 0.3) * p.blend;
+  r.torso.rotation.x = moving ? mix(0.05, 0.28) : 0;
   r.torso.rotation.z = moving ? c * 0.03 : 0;
   r.torso.scale.y = moving ? 1 : 1 + Math.sin(t * 2.1 + p.phase) * 0.012; // respira
-  r.head.rotation.x = run ? -0.25 : 0;
+  r.head.rotation.x = -0.25 * k;
   r.head.rotation.y = -r.torso.rotation.y * 0.8;
   // Brazos: contrarios a las piernas; el derecho depende de lo que lleve
-  const armAmp = moving ? (run ? 0.95 : 0.4) * p.blend : 0;
+  const armAmp = moving ? mix(0.4, 0.95) * p.blend : 0;
   r.armL!.rotation.x = s * armAmp;
   r.foreL!.rotation.x = run ? -1.35 : -0.25 - lift(-s) * 0.25 * armAmp;
   let rx = -s * armAmp;
@@ -617,17 +621,17 @@ function SantiagoLife() {
       const baseX = side * (15.5 + (i % 3) * 0.9);
       const kind: Kind = i % 3 === 0 ? "pilgrim" : i % 3 === 1 ? "umbrella" : "local";
       out.push({
-        x: baseX, baseX, z: i * 6.4, dir: i % 4 === 0 ? -1 : 1, speed: 1.15 + (i % 4) * 0.18,
+        x: baseX, baseX, z: i === 3 ? -3 : i * 6.4, dir: i % 4 === 0 ? -1 : 1, speed: 1.15 + (i % 4) * 0.18,
         jacket: JACKETS[i % JACKETS.length], skin: SKINS[i % SKINS.length], trousers: TROUSERS[i % TROUSERS.length],
         hat: kind === "pilgrim" && i % 2 === 0, hair: HAIR[i % HAIR.length], kind, umbrella: UMBRELLAS[i % UMBRELLAS.length],
-        phase: i * 1.3, state: "walk", t: 3 + (i % 5) * 1.9, cheered: false, blend: 1,
+        phase: i * 1.3, state: "walk", t: 5 + (i % 5) * 2.6, cheered: false, blend: 1,
       });
     }
     return out;
   }, []);
   const rigs = useMemo<Rig[]>(() => walkers.map(() => ({ root: null, hips: null, torso: null, head: null, thighL: null, thighR: null, shinL: null, shinR: null, armL: null, armR: null, foreL: null, foreR: null, prop: null, phone: null })), [walkers]);
   const holders = useRef<(THREE.Group | null)[]>([]);
-  const cathedral = useMemo(() => monumentZone(1), []);
+  const env = useRef({ x: 0, z: 0, vx: 0, vz: 0, r: 0.55 });
 
   // Orballo: gotas finas alrededor de la cámara
   const rain = useRef<THREE.InstancedMesh>(null);
@@ -650,55 +654,26 @@ function SantiagoLife() {
       for (const g of game.grenades) if (g.exploding && Math.hypot(g.position.x - x, g.position.z - z) < 10) return g.position.z;
       return null;
     };
+    // El jugador y los enemigos que pisan la acera también se esquivan
+    const me = env.current;
+    const p = playerWorldPosition;
+    if (dt > 0) {
+      me.vx = THREE.MathUtils.clamp((p.x - me.x) / dt, -9, 9);
+      me.vz = THREE.MathUtils.clamp((p.z - me.z) / dt, -9, 9);
+    }
+    me.x = p.x;
+    me.z = p.z;
+    const others = game.enemies.filter((e) => Math.abs(e.position.x) > 11.5 && e.position.y < 2.2).map((e) => ({ x: e.position.x, z: e.position.z, vx: 0, vz: 0, r: 0.6 }));
+    if (dt > 0) stepWalkers(walkers, dt, { pz, player: me, others, threat });
     walkers.forEach((w, i) => {
-      w.t -= dt;
-      const tz = w.state === "flee" ? null : threat(w.x, w.z);
-      if (tz !== null) {
-        // Huye alejándose de donde viene el peligro
-        w.state = "flee";
-        w.t = 2.8;
-        w.dir = w.z >= tz ? 1 : -1;
-      }
-      if (w.state === "walk") {
-        w.z += w.dir * w.speed * dt;
-        const nearCathedral = w.kind === "pilgrim" && !w.cheered && cathedral && Math.sign(w.baseX) === Math.sign(cathedral.x) && Math.abs(w.z - (cathedral.z - 8)) < 1;
-        if (nearCathedral) {
-          w.cheered = true;
-          w.state = "cheer";
-          w.t = 2.6;
-        } else if (w.t <= 0) {
-          w.state = "pause";
-          w.t = 1.8 + Math.random() * 2.6;
-        }
-      } else if (w.state === "flee") {
-        w.z += w.dir * 4.8 * dt;
-        if (w.t <= 0) {
-          w.state = "walk";
-          w.t = 6 + Math.random() * 6;
-        }
-      } else if (w.t <= 0) {
-        w.state = "walk";
-        w.t = 5 + Math.random() * 8;
-      }
-      // Arranca y frena con suavidad
-      const target = w.state === "walk" || w.state === "flee" ? 1 : 0;
-      w.blend += (target - w.blend) * Math.min(1, dt * 6);
-      // Delante de la catedral van por el borde de la acera, sin atravesar la escalinata
-      const cathedralSide = cathedral && Math.sign(w.baseX) === Math.sign(cathedral.x) && Math.abs(w.z - cathedral.z) < 11;
-      // Junto a una terraza se arriman al bordillo para no pasar entre las mesas
-      const wantX = cathedralSide ? Math.sign(w.baseX) * 12.9 : walkX(w.baseX, w.z);
-      w.x += (wantX - w.x) * Math.min(1, dt * 2);
-      if (w.z < pz - 16) {
-        w.z += 70;
-        w.cheered = false;
-      }
-      if (w.z > pz + 54) w.z -= 70;
       const g = holders.current[i];
       if (g) {
         g.position.set(w.x, 0, w.z);
-        g.rotation.y = w.dir > 0 ? 0 : Math.PI;
+        g.rotation.y = w.yaw ?? 0;
       }
       poseRig(rigs[i], w, t);
+      // Delante de la catedral mira hacia arriba, a las torres
+      if (w.nav?.goal?.visit && w.state === "pause" && rigs[i].head) rigs[i].head!.rotation.x = -0.4;
     });
 
     const r = rain.current;

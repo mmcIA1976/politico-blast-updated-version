@@ -16,6 +16,7 @@ import { giralda2, plazaEspana2, torreOro2 } from "./sevilla2";
 import { sagradaFamilia2 } from "./sagrada";
 import { gardenRing } from "./plants";
 import { streetTree } from "./streetTrees";
+import { setStreetTrees } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 const SEG = 30; // largo de cada tramo de calle
@@ -73,8 +74,9 @@ export function inSideStreet(level: number, z: number, margin = 0) {
   const lz = z - k * SEG;
   return sideStreetSeg(level, k) && lz > CROSS_Z0 - margin && lz < CROSS_Z1 + margin;
 }
-function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landmark) {
+export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landmark) {
   const rnd = seeded(seed);
+  const trees: { x: number; z: number }[] = []; // para que los paseantes los esquiven
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const b = builder();
   if (t.night) b.setGlowColors(["#ffe9a8", "#ffe08a"]);
@@ -328,6 +330,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       rnd();
       pick(t.greens);
       if (t.oranges) for (let k = 0; k < 14; k++) rnd();
+      trees.push({ x: s * 14.1, z: tz });
       streetTree(b, s * 14.1, tz, seed + (s > 0 ? 7 : 0) + (base - 5) / 10, t.greens, { shadow: t.treeShadows, oranges: !!t.oranges });
     }
   }
@@ -345,6 +348,7 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
   };
   return {
     ...b.build(),
+    trees,
     road: plane(-12.88, 12.88, -0.015, 10), // 30 / 10 = 3 repeticiones por tramo: empalma
     walk: mergeGeometries(runs.flatMap(([z0, z1]) => [plane(-20, -13.25, 0.003, TILE, z0, z1), plane(13.25, 20, 0.003, TILE, z0, z1)]))!,
   };
@@ -367,6 +371,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     });
     return out;
   }, [theme, level, plazaIndex]);
+  useMemo(() => setStreetTrees((k) => (plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4]).trees), [segments, plaza, plazaIndex, specials]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);
