@@ -9,8 +9,8 @@ export type Furgo = {
 };
 export const HP = 8;
 export const SPAWN = 56; // sale más allá del borde de arriba de la pantalla
-export const CHARGE = 19; // distancia a la que embiste
-const COME = 10, RUSH = 19, ROAD = 9.2;
+export const CHARGE = 20; // distancia a la que embiste
+const COME = 15, RUSH = 25, ROAD = 9.2;
 export const HALF_W = 1.25, HALF_L = 2.5;
 export const newFurgo = (): Furgo => ({ on: false, mode: "come", x: 0, z: 0, vx: 0, speed: 0, yaw: 0, steer: 0, hp: HP, hit: 0, brake: 0, t: 0, dieT: 0, hurt: false });
 
@@ -41,7 +41,7 @@ export function step(f: Furgo, px: number, pz: number, dt: number): "charge" | n
       ev = "charge";
     }
   } else if (f.mode === "charge") {
-    f.speed = Math.min(RUSH, f.speed + dt * 26);
+    f.speed = Math.min(RUSH, f.speed + dt * 40);
     if (d < -3) f.mode = "skid";
   } else if (f.mode === "skid") {
     f.speed = Math.max(9, f.speed - dt * 16);
