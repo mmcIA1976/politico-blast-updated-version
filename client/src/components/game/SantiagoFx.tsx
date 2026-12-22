@@ -56,6 +56,39 @@ export function BilbaoPostFX() {
   );
 }
 
+// Barcelona al atardecer: luz cálida y farolas que resplandecen
+export function BarcelonaPostFX() {
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={0.6} luminanceThreshold={0.78} luminanceSmoothing={0.25} radius={0.7} />
+      <HueSaturation saturation={0.02} hue={0.0} />
+      <BrightnessContrast brightness={-0.01} contrast={0.09} />
+      <Vignette darkness={0.4} offset={0.28} eskil={false} />
+    </EffectComposer>
+  );
+}
+
+// Transiciones: el fuego, las sirenas y los disparos brillan de verdad. De noche, más.
+const RIDE_FX: Record<number, { bloom: number; from: number; sat: number; con: number; bri: number; vig: number }> = {
+  1: { bloom: 0.6, from: 0.86, sat: 0.02, con: 0.08, bri: 0, vig: 0.34 },
+  2: { bloom: 0.5, from: 0.9, sat: 0.06, con: 0.08, bri: 0, vig: 0.32 },
+  3: { bloom: 0.7, from: 0.8, sat: 0, con: 0.08, bri: 0, vig: 0.4 },
+  4: { bloom: 0.55, from: 0.86, sat: 0.05, con: 0.08, bri: 0, vig: 0.36 },
+  5: { bloom: 1.0, from: 0.6, sat: 0.1, con: 0.08, bri: 0.02, vig: 0.42 },
+  6: { bloom: 0.65, from: 0.84, sat: -0.02, con: 0.09, bri: 0, vig: 0.38 },
+};
+export function RidePostFX({ from }: { from: number }) {
+  const f = RIDE_FX[from] ?? RIDE_FX[1];
+  return (
+    <EffectComposer multisampling={4} enableNormalPass={false}>
+      <Bloom mipmapBlur intensity={f.bloom} luminanceThreshold={f.from} luminanceSmoothing={0.2} radius={0.65} />
+      <HueSaturation saturation={f.sat} hue={0} />
+      <BrightnessContrast brightness={f.bri} contrast={f.con} />
+      <Vignette darkness={f.vig} offset={0.28} eskil={false} />
+    </EffectComposer>
+  );
+}
+
 // Sevilla de noche: brillo fuerte en farolillos y ventanas, tono azulado y viñeta marcada
 export function SevillaPostFX() {
   return (

@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useAnimations, useGLTF } from "@react-three/drei";
@@ -33,7 +34,7 @@ export function Soldier({ riding = false, standing = false, noFlag = false }: { 
       if (mesh.isMesh) {
         mesh.castShadow = true;
         const old = mesh.material as THREE.MeshStandardMaterial;
-        mesh.material = new THREE.MeshToonMaterial({ color: old.color.clone().multiplyScalar(1.35), gradientMap: toonRamp });
+        mesh.material = kinded(new THREE.MeshToonMaterial({ color: old.color.clone().multiplyScalar(1.35), gradientMap: toonRamp }), "none");
       }
     });
     const box = new THREE.Box3().setFromObject(model);
@@ -204,7 +205,7 @@ function attachFlag(model: THREE.Object3D, topY: number, gameScale: number) {
 
   const flag = new THREE.Group();
   flag.name = "SpainFlag";
-  const mat = (color: string) => new THREE.MeshToonMaterial({ color, gradientMap: toonRamp });
+  const mat = (color: string) => kinded(new THREE.MeshToonMaterial({ color, gradientMap: toonRamp }), "none");
   const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
   const add = (parent: THREE.Object3D, size: [number, number, number], pos: [number, number, number], color: string) => {
     const g = new THREE.BoxGeometry(...size);

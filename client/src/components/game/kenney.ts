@@ -1,3 +1,4 @@
+import { kindAlpha, kindOf } from "./surface";
 import * as THREE from "three";
 import { KENNEY_PIECES } from "./kenneyData";
 
@@ -101,18 +102,20 @@ export function kenneyPiece(name: string, rc?: Recolor) {
   const count = p.length / 3;
   const pos = new Float32Array(count * 3);
   const nor = new Float32Array(count * 3);
-  const col = new Float32Array(count * 3);
+  const col = new Float32Array(count * 4);
   for (let i = 0; i < count * 3; i++) {
     pos[i] = p[i] / 4096;
     nor[i] = n[i] / 127;
   }
   for (let i = 0; i < count; i++) {
-    recolor(c[i * 3], c[i * 3 + 1], c[i * 3 + 2], rc, tmp).toArray(col, i * 3);
+    const k = recolor(c[i * 3], c[i * 3 + 1], c[i * 3 + 2], rc, tmp);
+    k.toArray(col, i * 4);
+    col[i * 4 + 3] = pieceAlpha(k);
   }
   const fill = new THREE.BufferGeometry();
   fill.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   fill.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
-  fill.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  fill.setAttribute("color", new THREE.BufferAttribute(col, 4));
 
   // Contorno: mismas posiciones, normales promediadas por vértice para inflar sin grietas
   const sums = new Map<string, THREE.Vector3>();
@@ -187,4 +190,13 @@ export function placePiece(name: string, rc: Recolor | undefined, pos: [number, 
     ink = g;
   }
   return { fill, ink };
+}
+
+// Tipo de superficie de cada color de las piezas (se repiten mucho: se guarda)
+const alphas = new Map<number, number>();
+function pieceAlpha(c: THREE.Color) {
+  const h = c.getHex();
+  let a = alphas.get(h);
+  if (a === undefined) alphas.set(h, (a = kindAlpha(kindOf(c, { size: [0.2, 1, 2], leaves: false }))));
+  return a;
 }

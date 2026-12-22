@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { kenneyPiece } from "./kenney";
@@ -82,7 +83,7 @@ export function taxiSvq() {
 export const SVQ_TRAFFIC: KenneyCarModel[] = ["taxi-svq", "sedan", "hatchback-sports", "taxi-svq", "suv", "van", "taxi-svq"];
 export const SVQ_PARKED: KenneyCarModel[] = ["sedan", "taxi-svq", "suv", "hatchback-sports"];
 
-const fillMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp });
+const fillMat = kinded(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), "car");
 const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 
 // Contorno: la pieza inflada a lo largo de sus normales promediadas
@@ -100,7 +101,7 @@ function inkOf(model: string, w: number) {
 }
 
 // El coche mira hacia +z, como ComicCar. Mide ≈4,4 m de largo.
-const svqStripe = new THREE.MeshToonMaterial({ color: "#ffc21e", gradientMap: toonRamp });
+const svqStripe = kinded(new THREE.MeshToonMaterial({ color: "#ffc21e", gradientMap: toonRamp }), "car");
 const svqGreen = new THREE.MeshBasicMaterial({ color: "#3dff6a", toneMapped: false });
 const headMat = new THREE.MeshBasicMaterial({ color: "#fff4c8", toneMapped: false });
 const tailMat = new THREE.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false });
@@ -195,7 +196,7 @@ export const KENNEY_CAR_FRONT = 0;
 // Techo solar abierto del deportivo de las persecuciones: el soldado asoma de cintura para
 // arriba por el hueco (el resto del cuerpo queda dentro del coche)
 const roofDark = new THREE.MeshBasicMaterial({ color: "#141018" });
-const roofGlass = new THREE.MeshToonMaterial({ color: "#3a4a6b", gradientMap: toonRamp });
+const roofGlass = kinded(new THREE.MeshToonMaterial({ color: "#3a4a6b", gradientMap: toonRamp }), "car");
 const roofBox = new THREE.BoxGeometry(1, 1, 1);
 export function CarSunroof() {
   return (

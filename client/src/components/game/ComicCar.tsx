@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
@@ -12,7 +13,7 @@ const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide
 const mats = new Map<string, THREE.MeshToonMaterial>();
 function toon(color: string, glow = 0) {
   const key = color + glow;
-  if (!mats.has(key)) mats.set(key, new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, emissive: glow ? color : "#000000", emissiveIntensity: glow }));
+  if (!mats.has(key)) mats.set(key, kinded(new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, emissive: glow ? color : "#000000", emissiveIntensity: glow }), "car"));
   return mats.get(key)!;
 }
 const rounded = new Map<string, THREE.BufferGeometry>();

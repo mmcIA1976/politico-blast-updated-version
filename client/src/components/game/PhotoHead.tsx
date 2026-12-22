@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -179,8 +180,8 @@ export function PhotoHead({
     () => new THREE.MeshStandardMaterial({ map: colors.map, roughness: 0.75, metalness: 0, transparent: true, opacity, alphaTest: 0.05, depthWrite: !transparent }),
     [colors, transparent, opacity],
   );
-  const hairMat = useMemo(() => new THREE.MeshToonMaterial({ color: colors.hair, gradientMap: toonRamp, transparent, opacity }), [colors, transparent, opacity]);
-  const skinMat = useMemo(() => new THREE.MeshToonMaterial({ color: colors.skin, gradientMap: toonRamp, transparent, opacity }), [colors, transparent, opacity]);
+  const hairMat = useMemo(() => kinded(new THREE.MeshToonMaterial({ color: colors.hair, gradientMap: toonRamp, transparent, opacity }), "none"), [colors, transparent, opacity]);
+  const skinMat = useMemo(() => kinded(new THREE.MeshToonMaterial({ color: colors.skin, gradientMap: toonRamp, transparent, opacity }), "none"), [colors, transparent, opacity]);
 
   useEffect(() => {
     for (const m of [faceMat, hairMat, skinMat]) {

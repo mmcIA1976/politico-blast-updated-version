@@ -37,7 +37,8 @@ import { Traffic } from "./Traffic";
 import { CityToldos } from "./CityToldos";
 import { GamepadControls } from "./GamepadControls";
 import { SpeedTransition } from "./SpeedTransition";
-import { BilbaoPostFX, MadridPostFX, SantiagoPostFX, SevillaPostFX, ValenciaPostFX, WetStreet } from "./SantiagoFx";
+import { AutoQuality, QualityKey, useQuality } from "./quality";
+import { BarcelonaPostFX, BilbaoPostFX, RidePostFX, MadridPostFX, SantiagoPostFX, SevillaPostFX, ValenciaPostFX, WetStreet } from "./SantiagoFx";
 import { BilbaoAmbience } from "./BilbaoFx";
 import { RideStage } from "./RideStage";
 import { RideHUD } from "./RideHUD";
@@ -80,6 +81,7 @@ export function Game() {
   const isMobile = useMemo(() => isMobileDevice(), []);
   const riding = useArcadeGame((s) => !!s.ride);
   const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);
+  const basic = useQuality((s) => s.level >= 1);
   const level = useArcadeGame((s) => s.level);
   const santiago = level === 1 && !riding;
   
@@ -90,6 +92,7 @@ export function Game() {
   
   return (
     <>
+      <QualityKey />
       <KeyboardControls map={keyMap}>
         <Canvas
           shadows={!isMobile}
@@ -114,6 +117,7 @@ export function Game() {
           {!isMobile && <PerfOverlay />}
           
           <Lights />
+          <AutoQuality mobile={isMobile} />
           <VfxManager />
           
           <Suspense fallback={null}>
@@ -153,6 +157,8 @@ export function Game() {
           </Suspense>
           {santiago && !isMobile && <SantiagoPostFX />}
           {level === 2 && !riding && !isMobile && <MadridPostFX />}
+          {level === 3 && !riding && !isMobile && !basic && <BarcelonaPostFX />}
+          {riding && !isMobile && !basic && <RidePostFX key={`fx${rideFrom}`} from={rideFrom} />}
           {level === 4 && !riding && !isMobile && <ValenciaPostFX />}
           {level === 5 && !riding && !isMobile && <SevillaPostFX />}
           {level === 6 && !riding && !isMobile && <BilbaoPostFX />}

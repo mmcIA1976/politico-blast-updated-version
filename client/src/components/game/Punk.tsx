@@ -177,6 +177,7 @@ function model(k: number): Model {
   const L = LOOKS[k];
   const part = (fn: (b: Builder) => void) => {
     const b = new Builder();
+    b.kind = "none";
     fn(b);
     return b.merge();
   };

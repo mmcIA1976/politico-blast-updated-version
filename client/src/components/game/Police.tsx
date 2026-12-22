@@ -12,6 +12,7 @@ const model = (key: string, fn: (b: Builder) => void): Geo => {
   let g = cache.get(key);
   if (!g) {
     const b = new Builder();
+    b.kind = key.startsWith("cop") ? "none" : key.startsWith("car") && key !== "carB" ? "car" : null;
     fn(b);
     cache.set(key, (g = b.merge()));
   }

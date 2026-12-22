@@ -62,6 +62,14 @@ const seeded = (seed: number) => {
   return () => ((r = (r * 16807) % 2147483647) / 2147483647);
 };
 
+// Ajusta la v de la textura al largo real del tramo
+const scaleV = (g: THREE.BufferGeometry, k: number) => {
+  if (g.userData.scaled) return;
+  g.userData.scaled = true;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * k);
+};
+
 // ---------- Escenario fijo: campo, carretera, quitamiedos, árboles, ríos y carteles ----------
 const RideWorld = memo(function RideWorld({ from, course }: { from: number; course: RideEvent[] }) {
   const theme = cityTheme(from);
@@ -172,7 +180,7 @@ const RideWorld = memo(function RideWorld({ from, course }: { from: number; cour
       {pieces.map(([a, b], i) => (
         <group key={i}>
           <mesh material={road} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, (a + b) / 2]} receiveShadow>
-            <planeGeometry args={[ROAD_HALF * 2 + 1.4, b - a]} />
+            <planeGeometry args={[ROAD_HALF * 2 + 1.4, b - a]} onUpdate={(g: THREE.BufferGeometry) => scaleV(g, (b - a) / total)} />
           </mesh>
           {[-1, 1].map((s) => (
             <group key={s}>

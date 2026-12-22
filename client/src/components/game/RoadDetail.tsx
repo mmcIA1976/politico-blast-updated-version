@@ -313,6 +313,7 @@ function buildProp(b: Builder, p: Prop, r: () => number) {
   const dir = -p.side; // hacia la carretera
   b.group([p.x, 0, p.z], [0, p.rot, 0], () => {
     if (p.kind === 0) {
+
       car(b, "#fff", true, true);
       b.fire([0, 0.95, 1.3], 1.5, 1.6);
     } else if (p.kind === 1) {

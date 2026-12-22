@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { forwardRef } from "react";
 import * as THREE from "three";
 import { ink, tm } from "./RideProps";
@@ -29,7 +30,7 @@ const dbl = new Map<string, THREE.Material>();
 function W({ geo, color, at }: { geo: THREE.BufferGeometry; color: string; at: [number, number, number] }) {
   let m = dbl.get(color);
   if (!m) {
-    m = new THREE.MeshToonMaterial({ color, side: THREE.DoubleSide });
+    m = kinded(new THREE.MeshToonMaterial({ color, side: THREE.DoubleSide }), "car");
     dbl.set(color, m);
   }
   return (
@@ -95,7 +96,7 @@ const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
   blade: new THREE.BoxGeometry(0.14, 1, 0.04).translate(0, 0.5, 0),
 };
-const canopy = new THREE.MeshToonMaterial({ color: "#8fd0f0", transparent: true, opacity: 0.7 });
+const canopy = kinded(new THREE.MeshToonMaterial({ color: "#8fd0f0", transparent: true, opacity: 0.7 }), "car");
 const propDisc = new THREE.MeshBasicMaterial({ color: "#cfcfcf", transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide });
 
 export const Fighter = forwardRef<THREE.Group, { color?: string }>(function Fighter({ color = "#6f8248" }, propRef) {

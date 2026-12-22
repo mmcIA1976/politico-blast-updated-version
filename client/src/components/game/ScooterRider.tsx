@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -7,7 +8,7 @@ import { toonRamp } from "./comic";
 // sudadera). Se orienta hacia donde se mueve, las ruedas giran y deja líneas de velocidad.
 const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 const toon = (color: string, glow = false) =>
-  new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, emissive: glow ? color : "#000000", emissiveIntensity: glow ? 0.9 : 0 });
+  kinded(new THREE.MeshToonMaterial({ color, gradientMap: toonRamp, emissive: glow ? color : "#000000", emissiveIntensity: glow ? 0.9 : 0 }), "none");
 
 const M = {
   deck: toon("#2b2d3a"),

@@ -16,7 +16,7 @@ export function DebugControls() {
         "Digit4": { level: 4, scroll: 140, playerZ: 140 },
         "Digit5": { level: 5, scroll: 185, playerZ: 185 },
         "Digit6": { level: 6, scroll: 295, playerZ: 297 }, // principio de Bilbao (levelStart(6))
-        "Digit7": { level: 7, scroll: 275, playerZ: 290 },
+        "Digit7": { level: 7, scroll: 356, playerZ: 358 },
         "Digit8": { level: 8, scroll: 320, playerZ: 320 },
         "Digit9": { level: 9, scroll: 365, playerZ: 365 },
         "Digit0": { level: 14, scroll: 590, playerZ: 290 },

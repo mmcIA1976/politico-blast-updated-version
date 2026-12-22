@@ -7,6 +7,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { toonRamp } from "./comic";
+import { ground } from "./surface";
 import { G as LG, SKINS } from "./CityLife";
 import { Fire, FireGlow, FirePool } from "./FireFx";
 
@@ -140,6 +141,7 @@ function barrelMat(k: number) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   t.wrapS = THREE.RepeatWrapping;
+  ground(t, { relief: 1.6, kind: "metal" });
   const m = new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp });
   barrelMats.set(k, m);
   return m;

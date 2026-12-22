@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
 import { Builder, prep, type V3 } from "./toonBuild";
+import { ground } from "./surface";
 import { GAP_END, GAP_START, HELI_MOUNTAIN_SPAN, RIDES, type RideEvent } from "./rideConfig";
 
 // Paisaje de las transiciones, distinto en cada ruta: campos de cultivo, arboledas, ganado y
@@ -10,7 +11,10 @@ import { GAP_END, GAP_START, HELI_MOUNTAIN_SPAN, RIDES, type RideEvent } from ".
 // gráfica lo que cabe en pantalla, así que da igual lo largo que sea el recorrido.
 const uT = { value: 0 };
 const swayPatch = (m: THREE.Material) => {
-  m.onBeforeCompile = (s) => {
+  const base = m.onBeforeCompile;
+  m.userData.sway = true;
+  m.onBeforeCompile = function (this: THREE.Material, s, r) {
+    base.call(m, s, r);
     s.uniforms.uT = uT;
     s.vertexShader = "uniform float uT;\n" + s.vertexShader.replace(
       "#include <begin_vertex>",
@@ -24,8 +28,10 @@ const swayPatch = (m: THREE.Material) => {
   return m;
 };
 const solidMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp });
+solidMat.userData.grain = true;
 const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 const solidSway = swayPatch(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }));
+solidSway.userData.grain = true;
 const inkSway = swayPatch(new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }));
 
 const G = {
@@ -50,12 +56,15 @@ const G = {
   disc: prep(new THREE.CircleGeometry(1, 9).rotateX(-Math.PI / 2)),
   blade: prep(new THREE.ConeGeometry(1, 1, 3).translate(0, 0.5, 0)),
 };
+G.roof.userData.roof = G.gable.userData.roof = true;
+for (const k of ["blob", "rock", "cone", "blade"] as const) G[k].userData.round = true;
 type Geo = { solid: THREE.BufferGeometry; ink: THREE.BufferGeometry };
 const cache = new Map<string, Geo>();
 const model = (key: string, fn: (b: Builder) => void): Geo => {
   let g = cache.get(key);
   if (!g) {
     const b = new Builder();
+    b.leaves = true;
     fn(b);
     g = b.merge();
     cache.set(key, g);
@@ -579,6 +588,7 @@ function cropMat(k: Crop) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
+  ground(t, { relief: 2.2, untile: k === "meadow" || k === "wheat" ? 1 : 0, kind: "none" });
   const m = new THREE.MeshToonMaterial({ map: t, gradientMap: toonRamp, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   cropMats.set(k, m);
   return m;

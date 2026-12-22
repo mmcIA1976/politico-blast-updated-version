@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -27,8 +28,8 @@ function Inked({ geometry, material, ink = 1.18 }: { geometry: THREE.BufferGeome
 }
 
 export function OctopusBody({ color, emissive, emissiveIntensity }: { color: string; emissive: string; emissiveIntensity: number }) {
-  const skin = useMemo(() => new THREE.MeshToonMaterial({ gradientMap: toonRamp }), []);
-  const tip = useMemo(() => new THREE.MeshToonMaterial({ gradientMap: toonRamp }), []);
+  const skin = useMemo(() => kinded(new THREE.MeshToonMaterial({ gradientMap: toonRamp }), "skin"), []);
+  const tip = useMemo(() => kinded(new THREE.MeshToonMaterial({ gradientMap: toonRamp }), "skin"), []);
   useEffect(() => {
     skin.color.set(color);
     tip.color.set(color).lerp(new THREE.Color("#ffd2c2"), 0.45);

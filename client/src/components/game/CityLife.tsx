@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import type React from "react";
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -15,7 +16,7 @@ import { cityTheme, monumentZone } from "./cityThemes";
 export const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 const mats = new Map<string, THREE.MeshToonMaterial>();
 export const m = (c: string) => {
-  if (!mats.has(c)) mats.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }));
+  if (!mats.has(c)) mats.set(c, kinded(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }), "none"));
   return mats.get(c)!;
 };
 export const G = {

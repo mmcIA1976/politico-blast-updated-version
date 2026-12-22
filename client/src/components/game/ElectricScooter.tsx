@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { forwardRef } from "react";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
@@ -8,7 +9,7 @@ import { toonRamp } from "./comic";
 const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 const mats = new Map<string, THREE.Material>();
 const m = (c: string) => {
-  if (!mats.has(c)) mats.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }));
+  if (!mats.has(c)) mats.set(c, kinded(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }), "car"));
   return mats.get(c)!;
 };
 const glow = new THREE.MeshBasicMaterial({ color: "#fff6c8", toneMapped: false });

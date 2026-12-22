@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { forwardRef, useMemo } from "react";
 import * as THREE from "three";
 import { ink, tm } from "./RideProps";
@@ -12,7 +13,7 @@ const G = {
   ball: new THREE.SphereGeometry(1, 16, 12),
   cone: new THREE.ConeGeometry(1, 1, 10),
 };
-const glass = new THREE.MeshToonMaterial({ color: "#7fc8ef", transparent: true, opacity: 0.55 });
+const glass = kinded(new THREE.MeshToonMaterial({ color: "#7fc8ef", transparent: true, opacity: 0.55 }), "glass");
 const glow = new THREE.MeshBasicMaterial({ color: "#ffb02e", toneMapped: false });
 const glowRed = new THREE.MeshBasicMaterial({ color: "#ff3030", toneMapped: false });
 
@@ -71,7 +72,7 @@ const HG = {
   boom: new THREE.CylinderGeometry(0.15, 0.34, 1, 14).rotateX(-Math.PI / 2), // estrecha hacia -z
   blade: new THREE.BoxGeometry(1, 1, 1),
 };
-const canopyGlass = new THREE.MeshToonMaterial({ color: "#5d8fa8", transparent: true, opacity: 0.85 });
+const canopyGlass = kinded(new THREE.MeshToonMaterial({ color: "#5d8fa8", transparent: true, opacity: 0.85 }), "glass");
 
 function Ex({ geo, color, mat, at = [0, 0, 0], k = 1.035 }: { geo: THREE.BufferGeometry; color?: string; mat?: THREE.Material; at?: [number, number, number]; k?: number }) {
   return (

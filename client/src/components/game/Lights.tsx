@@ -3,9 +3,18 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { surfaceTime } from "./surface";
 import { cityTheme, type CityTheme } from "./cityThemes";
 
 // Luz de atardecer; las sombras acompañan al jugador
+// Reloj de los destellos del agua
+function SurfaceClock() {
+  useFrame((s) => {
+    surfaceTime.value = s.clock.elapsedTime % 3600;
+  });
+  return null;
+}
+
 function SunsetLights({ theme }: { theme: CityTheme }) {
   const sun = useRef<THREE.DirectionalLight>(null);
   useFrame(() => {
@@ -40,7 +49,12 @@ function SunsetLights({ theme }: { theme: CityTheme }) {
 export function Lights() {
   const level = useArcadeGame((s) => s.level);
   const theme = cityTheme(level);
-  return theme ? <SunsetLights theme={theme} /> : <DefaultLights />;
+  return (
+    <>
+      <SurfaceClock />
+      {theme ? <SunsetLights theme={theme} /> : <DefaultLights />}
+    </>
+  );
 }
 
 function DefaultLights() {

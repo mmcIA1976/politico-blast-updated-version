@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ground } from "./surface";
 
 // Texturas pintadas al vuelo (sin archivos): césped, gravilla de paseo y agua.
 // Todas se repiten sin costuras: lo que sale por un borde se pinta también por el contrario.
@@ -104,7 +105,7 @@ export function grassTexture(lawn: string, lawnDark: string) {
     }, x, y, 8);
   }
   g.globalAlpha = 1;
-  const t = finish(c);
+  const t = ground(finish(c), { untile: 1, relief: 1.5, kind: "none" });
   cache.set(key, t);
   return t;
 }
@@ -149,7 +150,7 @@ export function gravelTexture(path: string) {
     }, x, y, 8);
   }
   g.globalAlpha = 1;
-  const t = finish(c);
+  const t = ground(finish(c), { untile: 1, relief: 2.6, kind: "none" });
   cache.set(key, t);
   return t;
 }
@@ -178,7 +179,7 @@ export function waterTexture() {
     }, x, y, w + 6);
   }
   g.globalAlpha = 1;
-  const t = finish(c);
+  const t = ground(finish(c), { kind: "water" });
   cache.set("w", t);
   return t;
 }
@@ -204,19 +205,6 @@ export function asphaltTexture(road: string) {
     g.globalAlpha = 0.35 + rnd() * 0.4;
     const s = rnd() < 0.85 ? 1.2 : 2.2;
     g.fillRect(rnd() * SIZE, rnd() * SIZE, s, s);
-  }
-  // Parches de reasfaltado con borde
-  for (let i = 0; i < 2; i++) {
-    const x = rnd() * SIZE, y = rnd() * SIZE, w = 50 + rnd() * 90, h = 30 + rnd() * 60;
-    wrap((dx, dy) => {
-      g.globalAlpha = 0.25;
-      g.fillStyle = shade(road, -0.9);
-      g.fillRect(x + dx, y + dy, w, h);
-      g.globalAlpha = 0.3;
-      g.strokeStyle = shade(road, -2);
-      g.lineWidth = 2;
-      g.strokeRect(x + dx, y + dy, w, h);
-    }, x + w / 2, y + h / 2, Math.max(w, h));
   }
   // Grietas
   g.strokeStyle = "#1d1b24";
@@ -247,7 +235,7 @@ export function asphaltTexture(road: string) {
     wrap((dx, dy) => { g.beginPath(); g.ellipse(x + dx, y + dy, r, r * 0.6, rnd() * 3, 0, Math.PI * 2); g.fill(); }, x, y, r);
   }
   g.globalAlpha = 1;
-  const t = finish(c);
+  const t = ground(finish(c), { untile: 1, relief: 2.4, patches: 1, kind: "none" });
   cache.set(key, t);
   return t;
 }
@@ -290,7 +278,7 @@ export function slabTexture(base: string, moss = false) {
     }
   }
   g.globalAlpha = 1;
-  const t = finish(c);
+  const t = ground(finish(c), { relief: 3, kind: "none" });
   cache.set(key, t);
   return t;
 }
@@ -343,7 +331,7 @@ export function panotTexture(base: string) {
     }
   }
   g.globalAlpha = 1;
-  const t = finish(c);
+  const t = ground(finish(c), { relief: 3.4, kind: "none" });
   cache.set(key, t);
   return t;
 }
@@ -402,7 +390,7 @@ export function alberoTexture(path: string) {
     }, x, y, 20);
   }
   g.globalAlpha = 1;
-  const t = finish(c);
+  const t = ground(finish(c), { untile: 1, relief: 2.2, kind: "none" });
   cache.set(key, t);
   return t;
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
+import { kindAlpha } from "./surface";
 import { Builder, GEO, inkMat, mat, prep } from "./toonBuild";
 import { GAP_END, GAP_START, RAMP_W, ROAD_HALF } from "./rideConfig";
 
@@ -134,6 +135,7 @@ const rng = (seed: number) => {
   return r;
 };
 
+const EARTH = kindAlpha("stone");
 // Talud de tierra irregular, de la hierba al agua. dir: hacia dónde queda el agua
 function bankGeometry(r: () => number, dir: 1 | -1) {
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
@@ -155,7 +157,7 @@ function bankGeometry(r: () => number, dir: 1 | -1) {
       ];
       e.forEach(([d, y], k) => {
         pos.push(x, y, d * dir);
-        col.push(C[k].r, C[k].g, C[k].b);
+        col.push(C[k].r, C[k].g, C[k].b, k ? EARTH : 1);
         if (i > 0 && k > 0) {
           const a = base + (i - 1) * 5 + k - 1, b = base + i * 5 + k - 1;
           // a, a+1 (hacia el agua), b, b+1
@@ -167,7 +169,7 @@ function bankGeometry(r: () => number, dir: 1 | -1) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 4));
   g.setIndex(idx);
   const flat = g.toNonIndexed();
   flat.computeVertexNormals();

@@ -1,3 +1,4 @@
+import { kinded } from "./surface";
 import { useAttack } from "./AttackFx";
 import { useContext, useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -25,8 +26,8 @@ const G = {
 };
 
 function useBodyMaterials(color: string, emissive: string, emissiveIntensity: number, lighten = "#ffd2c2") {
-  const main = useMemo(() => new THREE.MeshToonMaterial({ gradientMap: toonRamp }), []);
-  const light = useMemo(() => new THREE.MeshToonMaterial({ gradientMap: toonRamp }), []);
+  const main = useMemo(() => kinded(new THREE.MeshToonMaterial({ gradientMap: toonRamp }), "skin"), []);
+  const light = useMemo(() => kinded(new THREE.MeshToonMaterial({ gradientMap: toonRamp }), "skin"), []);
   useEffect(() => {
     main.color.set(color);
     light.color.set(color).lerp(new THREE.Color(lighten), 0.45);
