@@ -1,5 +1,4 @@
 import { useAudio } from "@/lib/stores/useAudio";
-import { SFX_LEVEL } from "@/lib/retroSfx";
 
 // Frases de los personajes. Las voces sintéticas se quitaron: cada número está en silencio hasta
 // que tenga su grabación en RECORDINGS. («¡Granada!» sigue siendo sintética, en useAudio.)
@@ -51,8 +50,19 @@ export const PHRASES: Record<number, string> = {
   45: "¡Sumar!",
 };
 
-// Grabaciones que ya tenemos: número → archivo en /sounds
-const RECORDINGS: Record<number, string> = {};
+// Grabaciones que ya tenemos: número → tomas de la misma frase, que se van alternando
+const RECORDINGS: Record<number, string[]> = {
+  1: ["/sounds/voces/01a.mp3", "/sounds/voces/01b.mp3"],
+  3: ["/sounds/voces/03a.mp3", "/sounds/voces/03b.mp3"],
+  4: ["/sounds/voces/04a.mp3", "/sounds/voces/04b.mp3"],
+};
+const VOLUME = 0.7;
+const turn: Record<number, number> = {};
+const nextTake = (id: number) => {
+  const takes = RECORDINGS[id];
+  turn[id] = turn[id] === undefined ? Math.floor(Math.random() * takes.length) : (turn[id] + 1) % takes.length;
+  return takes[turn[id]];
+};
 
 const pick = (ids: number[], not = 0) => {
   const a = ids.filter((i) => i !== not);
@@ -65,15 +75,17 @@ let lastTime = 0;
 export function say(ids: number | number[], times = 1) {
   const id = Array.isArray(ids) ? pick(ids, last) : ids;
   last = id;
-  lastTime = Date.now();
-  const src = RECORDINGS[id];
-  if (!src || useAudio.getState().isMuted) return;
-  const a = new Audio(src);
-  a.volume = Math.min(1, SFX_LEVEL);
-  a.onended = () => {
-    if (--times > 0 && !useAudio.getState().isMuted) void a.play().catch(() => {});
+  if (!RECORDINGS[id] || useAudio.getState().isMuted) return;
+  lastTime = Date.now(); // las que aún no están grabadas no hacen esperar a las demás
+  const play = () => {
+    const a = new Audio(nextTake(id));
+    a.volume = VOLUME;
+    a.onended = () => {
+      if (--times > 0 && !useAudio.getState().isMuted) play();
+    };
+    void a.play().catch(() => {});
   };
-  void a.play().catch(() => {});
+  play();
 }
 
 // Enemigos normales al salir y jefas durante el combate, con un descanso mínimo entre frases
