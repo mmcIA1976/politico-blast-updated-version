@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -13,6 +13,51 @@ function SurfaceClock() {
     surfaceTime.value = s.clock.elapsedTime % 3600;
   });
   return null;
+}
+
+// Calles con sombras fijas (árboles y casas): el mapa de sombras cubre siempre toda la calle, de
+// acera a acera y de debajo de la pantalla hasta más allá del horizonte. Así ninguna aparece ni
+// desaparece al moverse. Y avanza a saltos de un píxel exacto, para que los bordes no tiemblen.
+const MAP = 2048, ALONG = 37, ACROSS = 30;
+function StreetSun({ theme }: { theme: CityTheme }) {
+  const sun = useRef<THREE.DirectionalLight>(null);
+  const axes = useMemo(() => {
+    const dir = new THREE.Vector3(-9, theme.sun.height, (theme.sun.z ?? 2) - 8).normalize(); // hacia el sol
+    const right = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
+    return { dir, right, up: dir.clone().cross(right), t: new THREE.Vector3() };
+  }, [theme]);
+  useFrame(() => {
+    const light = sun.current;
+    if (!light) return;
+    const { dir, right, up, t } = axes;
+    t.set(0, 0, playerWorldPosition.z + 21);
+    const a = t.dot(right), b = t.dot(up);
+    const pa = (2 * ALONG) / MAP, pb = (2 * ACROSS) / MAP;
+    t.addScaledVector(right, Math.round(a / pa) * pa - a).addScaledVector(up, Math.round(b / pb) * pb - b);
+    light.target.position.copy(t);
+    light.position.copy(t).addScaledVector(dir, 50);
+    light.target.updateMatrixWorld();
+  });
+  return (
+    <>
+      <hemisphereLight args={theme.hemi} />
+      <directionalLight
+        ref={sun}
+        color={theme.sun.color}
+        intensity={theme.sun.intensity}
+        castShadow
+        shadow-mapSize-width={MAP}
+        shadow-mapSize-height={MAP}
+        shadow-camera-near={5}
+        shadow-camera-far={100}
+        shadow-camera-left={-ALONG}
+        shadow-camera-right={ALONG}
+        shadow-camera-top={ACROSS}
+        shadow-camera-bottom={-ACROSS}
+        shadow-bias={-0.0006}
+      />
+    </>
+  );
 }
 
 function SunsetLights({ theme }: { theme: CityTheme }) {
@@ -52,7 +97,7 @@ export function Lights() {
   return (
     <>
       <SurfaceClock />
-      {theme ? <SunsetLights theme={theme} /> : <DefaultLights />}
+      {!theme ? <DefaultLights /> : theme.treeShadows ? <StreetSun key="street" theme={theme} /> : <SunsetLights key="sunset" theme={theme} />}
     </>
   );
 }
