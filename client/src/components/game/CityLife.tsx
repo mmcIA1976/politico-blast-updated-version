@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useNoReflect } from "./noReflect";
 import { FeriaLife } from "./FeriaLife";
+import { Pigeons } from "./Pigeons";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -626,11 +627,6 @@ function SantiagoLife() {
   const holders = useRef<(THREE.Group | null)[]>([]);
   const cathedral = useMemo(() => monumentZone(1), []);
 
-  // Bandadas de palomas
-  const flocks = useMemo(() => [0, 1, 2].map((i) => ({ x: (i % 2 ? 1 : -1) * (15 + i), z: 12 + i * 18, flying: 0 })), []);
-  const flockRefs = useRef<(THREE.Group | null)[]>([]);
-  const birdRefs = useRef<(THREE.Group | null)[][]>([]);
-
   // Orballo: gotas finas alrededor de la cámara
   const rain = useRef<THREE.InstancedMesh>(null);
   const drops = useMemo(() => Array.from({ length: RAIN }, () => [Math.random() * 60 - 30, Math.random() * 16, Math.random() * 60 - 15]), []);
@@ -702,26 +698,6 @@ function SantiagoLife() {
       poseRig(rigs[i], w, t);
     });
 
-    flocks.forEach((f, i) => {
-      if (f.z < pz - 16) {
-        f.z += 70;
-        f.flying = 0;
-      }
-      const near = Math.hypot(playerWorldPosition.x - f.x, pz - f.z) < 5;
-      if (near && f.flying === 0) f.flying = 0.001;
-      if (f.flying > 0) f.flying += dt;
-      const g = flockRefs.current[i];
-      if (g) {
-        g.position.set(f.x, f.flying > 0 ? f.flying * f.flying * 6 : 0, f.z + f.flying * 4);
-        g.visible = f.flying < 2.5;
-      }
-      (birdRefs.current[i] || []).forEach((b, k) => {
-        if (!b) return;
-        if (f.flying > 0) b.rotation.x = Math.sin(t * 30 + k) * 0.4;
-        else b.rotation.x = Math.max(0, Math.sin(t * 6 + k * 2)) * 0.7; // picotean
-      });
-    });
-
     const r = rain.current;
     if (r) {
       const cx = playerWorldPosition.x;
@@ -771,18 +747,7 @@ function SantiagoLife() {
           <PersonFigure p={w} rig={rigs[i]} />
         </group>
       ))}
-      {flocks.map((f, i) => (
-        <group key={i} ref={(el) => (flockRefs.current[i] = el)}>
-          {[0, 1, 2, 3, 4].map((k) => (
-            <group key={k} position={[Math.cos(k * 1.7) * 0.9, 0, Math.sin(k * 2.3) * 0.9]} rotation={[0, k * 1.3, 0]}>
-              <group ref={(el) => ((birdRefs.current[i] ??= [])[k] = el)} position={[0, 0.18, 0]}>
-                <Part geo={G.pigeon} color="#8c8f9e" at={[0, 0, 0]} scale={[0.14, 0.12, 0.2]} line={1.2} />
-                <Part geo={G.pigeon} color="#6b7a8c" at={[0, 0.1, 0.16]} scale={0.08} line={1.2} />
-              </group>
-            </group>
-          ))}
-        </group>
-      ))}
+      <Pigeons people={walkers} />
       <instancedMesh ref={rain} args={[undefined as any, undefined as any, RAIN]} frustumCulled={false}>
         <boxGeometry args={[0.02, 0.7, 0.02]} />
         <meshBasicMaterial color="#dce8f4" transparent opacity={0.26} depthWrite={false} />
