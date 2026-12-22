@@ -47,7 +47,7 @@ export function ActivistaEnemy({ id }: { id: string }) {
 }
 
 // ---- Pepinos en vuelo ----
-// Van como un disparo: rectos, de punta y a la altura del cuerpo, hacia donde estabas. Si dan a
+// Van como un disparo: rectos, dando vueltas y a la altura del cuerpo, hacia donde estabas. Si dan a
 // alguien o a algo se rompen en rodajas; si fallan, siguen y se pierden.
 type Pepino = { on: boolean; x: number; z: number; dx: number; dz: number; t: number };
 const PEPINOS: Pepino[] = Array.from({ length: 10 }, () => ({ on: false, x: 0, z: 0, dx: 0, dz: -1, t: 0 }));
@@ -143,15 +143,16 @@ export function PepinoLayer() {
           any = true;
           const yaw = Math.atan2(p.dx, p.dz);
           d.position.set(p.x, y, p.z);
-          // De punta, girando sobre sí mismo como una bala
+          // Volteando punta sobre cola, como un cuchillo lanzado (unas tres vueltas por segundo).
+          // El plano de giro va algo ladeado para que las vueltas se lean desde la cámara alta
           d.rotation.set(0, yaw, 0);
-          d.rotateX(Math.PI / 2);
-          d.rotateY(p.t * 15);
+          d.rotateZ(0.95);
+          d.rotateX(p.t * 19 - 0.6);
           d.scale.setScalar(2.2);
           d.updateMatrix();
           M.pep.solid.setMatrixAt(i, d.matrix);
           d.rotation.set(0, yaw, 0);
-          d.scale.set(0.42, 1, Math.min(2.4, p.t * SPEED));
+          d.scale.set(0.42, 1, Math.min(1.5, p.t * SPEED));
           d.updateMatrix();
           M.trail.setMatrixAt(i, d.matrix);
           return;
