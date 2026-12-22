@@ -1,3 +1,4 @@
+import { PepinoLayer } from "./ActivistaEnemy";
 import { SideTraffic } from "./SideTraffic";
 import { MariscoLayer } from "./Mariscada";
 import { PunkBikerLayer } from "./PunkBikers";
@@ -146,6 +147,7 @@ export function Game() {
                 <SideTraffic />
                 <BarrenoLayer />
           <MariscoLayer />
+          <PepinoLayer />
           <PunkBikerLayer />
           <GorilaLayer />
                 <CityToldos />

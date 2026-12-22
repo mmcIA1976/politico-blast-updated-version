@@ -11,6 +11,7 @@ import { useAudio } from "@/lib/stores/useAudio";
 import { getNextLevel } from "./systems/progressionSystem";
 import { levelLength as levelLengthOf, levelStart } from "./rideConfig";
 import { throwBarreno, BARRENOS } from "./Petarderos";
+import { throwPepino } from "./ActivistaEnemy";
 import { throwMarisco, MESAS_VOLCADAS } from "./Mariscada";
 
 enum Controls {
@@ -1071,7 +1072,7 @@ export function GameManager() {
       enemies = enemies.map(enemy => {
         // Actualizar animación de muerte
         if (enemy.dying) {
-          const newDyingProgress = (enemy.dyingProgress || 0) + delta * 2;
+          const newDyingProgress = (enemy.dyingProgress || 0) + delta * (enemy.type === "militante" ? 1 : 2);
           if (newDyingProgress >= 1) {
             enemiesToRemove.push(enemy.id);
             enemiesToRemoveSet.add(enemy.id);
@@ -1421,6 +1422,11 @@ export function GameManager() {
             return { ...enemy, shootTimer: 1.9 + Math.random() * 1.2, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
           }
           return { ...enemy, shootTimer: newShootTimer, position: { x: newX, y: enemy.position.y, z: newZ } };
+        }
+        // Las activistas lanzan pepinos en curva a donde estás (con sombra, para esquivarlos)
+        if (enemy.type === "militante" && newShootTimer <= 0 && newZ > playerPosition.z - 1) {
+          throwPepino(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 0.8, playerPosition.z + 0.4);
+          return { ...enemy, shootTimer: 2.2 + Math.random() * 1.8, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
         }
         // El petardero no dispara balas: lanza un barreno en parábola a donde estás
         if (enemy.type === "petardero" && newShootTimer <= 0 && newZ > playerPosition.z - 1) {

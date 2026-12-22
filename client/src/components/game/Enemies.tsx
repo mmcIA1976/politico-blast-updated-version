@@ -1,4 +1,4 @@
-import { MilitanteEnemy } from "./Militantes";
+import { ActivistaEnemy } from "./ActivistaEnemy";
 import { LiberadoEnemy } from "./Mariscada";
 import { PetarderoEnemy } from "./Petarderos";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -252,8 +252,9 @@ export function Enemies() {
     <group>
       {enemies.map((enemy) => {
         // Calcular rotación para animación de muerte (caer hacia adelante, cara hacia arriba)
-        const dyingRotation = enemy.dying ? (enemy.dyingProgress || 0) * (Math.PI / 2) : 0;
-        const dyingY = enemy.dying ? -(enemy.dyingProgress || 0) * 0.8 : 0;
+        // (las activistas tienen su propia caída)
+        const dyingRotation = enemy.dying && enemy.type !== "militante" ? (enemy.dyingProgress || 0) * (Math.PI / 2) : 0;
+        const dyingY = enemy.dying && enemy.type !== "militante" ? -(enemy.dyingProgress || 0) * 0.8 : 0;
         
         return (
           <group 
@@ -297,12 +298,7 @@ export function Enemies() {
                 <PetarderoEnemy id={enemy.id} />
               </group>
             )}
-            {enemy.type === "militante" && (
-              // Ya están en su sitio, como la gente del parque (sin caer del cielo)
-              <AttackPose id={enemy.id} style="hop" strength={0.5}>
-                <MilitanteEnemy id={enemy.id} health={enemy.health} maxHealth={enemy.maxHealth} />
-              </AttackPose>
-            )}
+            {enemy.type === "militante" && <ActivistaEnemy id={enemy.id} />}
             {enemy.type === "booth" && (
               <BoothEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
             )}
