@@ -28,6 +28,7 @@ export function builder() {
   const fill: THREE.BufferGeometry[] = [];
   const ink: THREE.BufferGeometry[] = [];
   const glow: THREE.BufferGeometry[] = [];
+  const casts: THREE.BufferGeometry[] = [];
   // De noche estos colores (ventanas encendidas) pasan al canal de luz propia
   let glowColors: Set<string> | null = null;
   const target = (color: string) => (glowColors && glowColors.has(color.toLowerCase()) ? glow : fill);
@@ -79,6 +80,14 @@ export function builder() {
         ink.push(o);
       }
     },
+    // Pieza que solo da sombra (no se ve): sencilla y algo más pequeña que la de verdad
+    cast(geometry: THREE.BufferGeometry, pos: V3, scale: V3) {
+      const g = geometry.clone().toNonIndexed();
+      g.scale(scale[0] * 0.95, scale[1] * 0.95, scale[2] * 0.95);
+      g.translate(...pos);
+      g.deleteAttribute("uv");
+      casts.push(g);
+    },
     // Pieza de los kits de Kenney (ver kenney.ts)
     piece(name: string, pos: V3, rotY: number, scale: V3, rc?: Recolor, outline = 0.05) {
       const g = placePiece(name, rc, pos, rotY, scale, outline);
@@ -86,7 +95,7 @@ export function builder() {
       if (g.ink) ink.push(g.ink);
     },
     build() {
-      return { fill: mergeGeometries(fill)!, ink: mergeGeometries(ink)!, glow: glow.length ? mergeGeometries(glow)! : null };
+      return { fill: mergeGeometries(fill)!, ink: mergeGeometries(ink)!, glow: glow.length ? mergeGeometries(glow)! : null, cast: casts.length ? mergeGeometries(casts)! : null };
     },
   };
 }

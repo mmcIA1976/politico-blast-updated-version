@@ -271,6 +271,12 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       b.shape(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size], pick(greens), 0.035);
       b.shape(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size], "#66b355", 0.035);
       b.shape(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size], "#72c25e", 0.035);
+      if (t.treeShadows) {
+        b.cast(trunkGeo, [tx, 0.8 * size, tz], [size * 1.15, size, size * 1.15]);
+        b.cast(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size]);
+        b.cast(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size]);
+        b.cast(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size]);
+      }
       // Naranjos: naranjas asomando entre las hojas
       if (t.oranges) {
         for (let k = 0; k < 7; k++) {
@@ -320,6 +326,9 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);
+  const casts = useRef<(THREE.Mesh | null)[]>([]);
+  // Invisible: solo cuenta para la sombra
+  const castMat = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), []);
   const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), []);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
@@ -357,6 +366,11 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
         gm.visible = !!g.glow;
         if (g.glow && gm.geometry !== g.glow) gm.geometry = g.glow;
       }
+      const cm = casts.current[i];
+      if (cm) {
+        cm.visible = !!g.cast;
+        if (g.cast && cm.geometry !== g.cast) cm.geometry = g.cast;
+      }
       const r = roads.current[i];
       const w = walks.current[i];
       if (r && r.geometry !== g.road) r.geometry = g.road;
@@ -387,6 +401,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
           <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
           <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />
           <mesh ref={(el) => (glows.current[i] = el)} geometry={g.glow ?? undefined} material={glowMat} visible={!!g.glow} />
+          <mesh ref={(el) => (casts.current[i] = el)} geometry={g.cast ?? undefined} material={castMat} visible={!!g.cast} castShadow />
           <mesh ref={(el) => (roads.current[i] = el)} geometry={g.road} material={roadMat} receiveShadow />
           <mesh ref={(el) => (walks.current[i] = el)} geometry={g.walk} material={walkMat} receiveShadow />
         </group>

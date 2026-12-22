@@ -9,9 +9,10 @@ export type CityTheme = {
   awnings: string[];
   litWindows: number; // proporción de ventanas encendidas
   hemi: [string, string, number];
-  sun: { color: string; intensity: number; height: number };
+  sun: { color: string; intensity: number; height: number; z?: number }; // z: de dónde viene el sol a lo largo de la calle
   greens: string[];
   oranges?: boolean; // naranjos de Sevilla
+  treeShadows?: boolean; // los árboles de la acera dan sombra
   monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
   // Niveles de parque: paseo de arena entre jardines
   park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1; retiro?: boolean };
@@ -42,9 +43,10 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     litWindows: 0.3,
     style: "galicia",
     trim: "#e9e4d8",
-    hemi: ["#e8eef5", "#6a6f78", 1.6],
-    sun: { color: "#fff0dc", intensity: 1.6, height: 16 },
+    hemi: ["#d9e4f7", "#666c80", 1.25],
+    sun: { color: "#fff0dc", intensity: 2.05, height: 13, z: 10.5 },
     greens: ["#4f9a4a", "#5aa84f", "#478f45"],
+    treeShadows: true,
     monument: { kind: "santiago", side: -1, layout: "side" },
     camino: true,
   },

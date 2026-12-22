@@ -21,7 +21,7 @@ function SunsetLights({ theme }: { theme: CityTheme }) {
     const light = sun.current;
     if (!light) return;
     const { x, z } = playerWorldPosition;
-    light.position.set(x - 9, theme.sun.height, z + 2);
+    light.position.set(x - 9, theme.sun.height, z + (theme.sun.z ?? 2));
     light.target.position.set(x, 0, z + 8);
     light.target.updateMatrixWorld();
   });
