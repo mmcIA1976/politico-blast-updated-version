@@ -9,11 +9,11 @@ import { muzzleOffset } from "@/lib/stores/playerPositionRef";
 // Trazadoras del jugador: alargadas y brillantes, cada estilo con su color
 const PLAYER_BULLET_COLORS: Record<PlayerBulletStyle, string> = {
   default: "#ffe14a",
-  triple: "#5fe0ff",
+  triple: "#ff2f66", // el rojo del aro de x3 (ver PowerGlow)
   power: "#ff6a00",
-  rapid: "#ffb020",
+  rapid: "#a63dff", // el violeta del aro de RATATÁ
 };
-const PLAYER_BULLET_SCALE: Record<PlayerBulletStyle, number> = { default: 1, triple: 1, power: 1.7, rapid: 0.85 };
+const PLAYER_BULLET_SCALE: Record<PlayerBulletStyle, number> = { default: 1, triple: 1.1, power: 1.7, rapid: 1 };
 
 // Trazadora de shooter moderno: núcleo blanco incandescente, halo de color y estela que se desvanece.
 // Todo con mezcla aditiva para que brille. La estela sale hacia atrás (-z local).
@@ -64,6 +64,18 @@ const getTextures = () => (textures ??= { trail: trailTexture(), glow: glowTextu
 const additive = (map: THREE.Texture, color: string) =>
   new THREE.MeshBasicMaterial({ map, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
 const coreMat = new THREE.MeshBasicMaterial({ color: "#fffbe8", toneMapped: false });
+// Con x3 y RATATÁ la propia bala va del color del aro; y su estela y halo tiñen en vez de solo
+// sumar luz, para que el color aguante también sobre la arena clara
+const PLAYER_CORES: Partial<Record<PlayerBulletStyle, THREE.Material>> = {
+  triple: new THREE.MeshBasicMaterial({ color: new THREE.Color("#ff6a90").multiplyScalar(2.2), toneMapped: false }),
+  rapid: new THREE.MeshBasicMaterial({ color: new THREE.Color("#c98aff").multiplyScalar(2.2), toneMapped: false }),
+};
+const tinted = (map: THREE.Texture, color: string) => {
+  const m = additive(map, color);
+  m.blending = THREE.NormalBlending;
+  m.color.multiplyScalar(1.7); // brilla como el neón del aro
+  return m;
+};
 
 const PLAYER_STYLES: PlayerBulletStyle[] = ["default", "triple", "power", "rapid"];
 const MAX_PLAYER_BULLETS_PER_STYLE = 120;
@@ -256,7 +268,10 @@ export function Bullets() {
   const layerMats = useMemo(() => {
     const t = getTextures();
     const out = {} as Record<PlayerBulletStyle, { trail: THREE.Material; glow: THREE.Material }>;
-    for (const st of PLAYER_STYLES) out[st] = { trail: additive(t.trail, PLAYER_BULLET_COLORS[st]), glow: additive(t.glow, PLAYER_BULLET_COLORS[st]) };
+    for (const st of PLAYER_STYLES) {
+      const layer = PLAYER_CORES[st] ? tinted : additive;
+      out[st] = { trail: layer(t.trail, PLAYER_BULLET_COLORS[st]), glow: layer(t.glow, PLAYER_BULLET_COLORS[st]) };
+    }
     return out;
   }, []);
   
@@ -383,7 +398,7 @@ export function Bullets() {
         <group key={style}>
           <instancedMesh ref={(el) => (trailRefs.current[style] = el)} args={[trailGeo, layerMats[style].trail, MAX_PLAYER_BULLETS_PER_STYLE]} frustumCulled={false} renderOrder={5} />
           <instancedMesh ref={(el) => (glowRefs.current[style] = el)} args={[glowGeo, layerMats[style].glow, MAX_PLAYER_BULLETS_PER_STYLE]} frustumCulled={false} renderOrder={6} />
-          <instancedMesh ref={refs[style]} args={[coreGeo, coreMat, MAX_PLAYER_BULLETS_PER_STYLE]} frustumCulled={false} renderOrder={7} />
+          <instancedMesh ref={refs[style]} args={[coreGeo, PLAYER_CORES[style] ?? coreMat, MAX_PLAYER_BULLETS_PER_STYLE]} frustumCulled={false} renderOrder={7} />
         </group>
       ))}
       </group>
