@@ -10,6 +10,11 @@ export type Rnd = () => number;
 const pick = <T,>(rnd: Rnd, a: T[]) => a[Math.floor(rnd() * a.length)];
 const DARK = "#2b2438";
 const SHADE_BOX = new THREE.BoxGeometry(1, 1, 1);
+// Prisma triangular de tejadillo: base en y = 0, vértice en y = 1, a lo largo de x
+const GABLE = (() => {
+  const t = new THREE.Shape([new THREE.Vector2(-0.5, 0), new THREE.Vector2(0.5, 0), new THREE.Vector2(0, 1)]);
+  return new THREE.ExtrudeGeometry(t, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(Math.PI / 2);
+})();
 const IRON = "#26232e";
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
 const CYLZ = new THREE.CylinderGeometry(1, 1, 1, 10).rotateX(Math.PI / 2);
@@ -192,6 +197,9 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
   const band = (d: number, top: number, bottom: number, kTop: number, kBottom: number, a = za, e = zb) =>
     b.shade?.([[out(d), top, a], [out(d), top, e], [out(d), bottom, e], [out(d), bottom, a]], [kTop, kTop, kBottom, kBottom]);
   const UNIT = SHADE_BOX;
+  // En la acera que está en sombra las casas proyectan algo más bajas de lo que son: así la
+  // silueta de tejados y chimeneas cae entera en la acera y no se pierde en el asfalto
+  const kh = s < 0 ? (3.3 + (h - 5) * 0.5) / h : 1, hs = h * kh;
   const soft = s < 0 ? 0.65 : 1; // esa acera ya está en sombra: menos pintada encima
   if (shady) {
     // Pie de la fachada: el suelo se oscurece al acercarse, y el zócalo hacia abajo
@@ -204,7 +212,24 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
     band(0.24, h, h - 1.0, 0.55, 0);
     // El sol entra por la acera de x negativa: esas casas dan sombra a su acera. La otra fachada
     // está al sol y la reciben sus propios salientes (cornisa, galerías y balcones)
-    if (s < 0) b.cast?.(UNIT, [s * (front + 0.6), h / 2, zc], [0.3, h * 1.05, L * 1.05]);
+    if (s < 0) {
+      // Muro, alero volado y chimeneas: su perfil se dibuja en la acera
+      b.cast?.(UNIT, [s * (front + 0.6), hs / 2, zc], [0.3, hs * 1.05, L * 1.05]);
+      b.cast?.(UNIT, [out(0.02), hs + 0.12, zc], [0.8, 0.42, (L + 0.3) * 1.05]);
+      const k = Math.abs(Math.sin(z0 * 12.9 + h * 7.7)); // sin gastar números al azar de la casa
+      const chim = (z: number, w: number, t: number) => {
+        b.cast?.(UNIT, [out(-0.5), hs + 0.25 + t / 2, z], [w, t * 1.05, w]);
+        b.cast?.(UNIT, [out(-0.5), hs + 0.25 + t, z], [w * 1.45, 0.16, w * 1.45]);
+        for (const d of [-0.22, 0.22]) b.cast?.(UNIT, [out(-0.5), hs + 0.45 + t, z + d * w * 1.6], [w * 0.36, 0.42, w * 0.36]);
+      };
+      chim(z0 + 0.9 + k * (len * 0.35), 0.62, 1.15 + k * 0.5);
+      if (len > 6.5 && k > 0.35) {
+        // Buhardilla a dos aguas
+        const bz = z0 + len * (0.62 + k * 0.12);
+        b.cast?.(UNIT, [out(-0.4), hs + 0.65, bz], [0.5, 1.0, 1.5]);
+        b.cast?.(GABLE, [out(-0.4), hs + 1.14, bz], [0.5, 0.75, 1.9]);
+      }
+    }
     else b.cast?.(UNIT, [out(0.12), h + 0.19, zc], [0.62, 0.4, L + 0.2]);
   }
 
@@ -238,6 +263,15 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
       b.box([0.1, wh, 0.8], [out(o + 0.05), wy, wz], lit ? "#ffe08a" : "#3a4a6b", 0);
       b.box([0.06, 0.05, 0.8], [out(o + 0.11), wy + wh * 0.15, wz], trim, 0); // travesaño
       if (shutters) for (const d of [-0.62, 0.62]) b.box([0.08, wh, 0.34], [out(o + 0.05), wy, wz + d], shutters, 0.03);
+      if (shady) {
+        // Relieve: el cristal hundido en su marco, el alféizar y lo que separa la contraventana del muro
+        const yt = wy + wh / 2, g = o + 0.107, m = o + 0.012, wide = shutters ? 0.79 : 0.55;
+        const quad = (d: number, y0: number, y1: number, a: number, e: number, k: [number, number, number, number]) => b.shade!([[out(d), y0, a], [out(d), y0, e], [out(d), y1, e], [out(d), y1, a]], k);
+        quad(g, yt, yt - 0.3, wz - 0.4, wz + 0.4, [0.62, 0.62, 0, 0]);
+        quad(g, yt, yt - wh, wz + 0.4, wz + 0.22, [0.5, 0, 0, 0.5]);
+        quad(m, wy - wh / 2 - 0.1, wy - wh / 2 - 0.42, wz - wide, wz + wide, [0.55, 0.55, 0, 0]);
+        quad(m, yt + 0.1, wy - wh / 2 - 0.2, wz - wide, wz - wide - 0.2, [0.45, 0, 0, 0.45]);
+      }
       if (f === 0 && balconies) {
         // Balcón de hierro con barrotes
         const bw = 1.5;
@@ -246,7 +280,12 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
         if (shady) {
           const yb = wy - wh / 2 - 0.1;
           band(0.23, yb, yb - 0.75, 0.55, 0, wz - bw / 2, wz + bw / 2);
-          if (s > 0) b.cast?.(UNIT, [out(o + 0.3), wy - wh / 2 - 0.05, wz], [0.62, 0.12, bw]);
+          b.cast?.(UNIT, [out(o + 0.3), (wy - wh / 2 - 0.05) * kh, wz], [0.62, 0.12, bw]);
+          // La barandilla también: barrotes y pasamanos sobre el muro
+          if (s > 0) {
+            b.cast?.(UNIT, [out(o + 0.57), wy - wh / 2 + 0.55, wz], [0.07, 0.08, bw]);
+            for (let k = -2; k <= 2; k++) b.cast?.(UNIT, [out(o + 0.57), wy - wh / 2 + 0.28, wz + k * (bw / 4.4)], [0.07, 0.56, 0.065]);
+          }
         }
         for (let k = -2; k <= 2; k++) b.box([0.04, 0.55, 0.04], [out(o + 0.57), wy - wh / 2 + 0.28, wz + k * (bw / 4.4)], IRON, 0);
       }
@@ -262,7 +301,7 @@ function compostelaHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: numb
         // La propia galería, más oscura arriba (bajo su tejadillo) y abajo
         band(0.35 + o + 0.4, yt, yt - fh * 0.24, 0.34, 0, a, e);
         band(0.35 + o + 0.4, yb + fh * 0.2, yb, 0, 0.3, a, e);
-        if (s > 0) b.cast?.(UNIT, [out(0.35 + o), y + fh / 2, zc], [0.72, fh * 0.82, L - 1.2]);
+        b.cast?.(UNIT, [out(0.35 + o), (y + fh / 2) * kh, zc], [0.72, fh * 0.82 * kh, L - 1.2]);
       }
       for (let gz = z0 + 1; gz < z0 + len - 0.8; gz += 0.7) b.box([0.75, fh * 0.68, 0.5], [out(0.36 + o), y + fh / 2 + 0.05, gz + 0.1], rnd() < t.litWindows ? "#ffe9a8" : "#8fc3e0", 0);
     }

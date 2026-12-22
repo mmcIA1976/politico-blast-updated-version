@@ -101,9 +101,14 @@ export function builder() {
     shade([a, b, c, d]: [V3, V3, V3, V3], k: [number, number, number, number]) {
       const push = (p: V3, i: number) => {
         shadePos.push(...p);
-        shadeCol.push(0.02, 0.018, 0.045, k[i]);
+        shadeCol.push(0.012, 0.02, 0.085, k[i]);
       };
       push(a, 0), push(b, 1), push(c, 2), push(a, 0), push(c, 2), push(d, 3);
+    },
+    // Mancha redonda en el suelo, donde algo se apoya
+    blob(x: number, z: number, r: number, k: number, y = 0.012) {
+      const N = 10, at = (i: number): V3 => [x + Math.cos((i / N) * Math.PI * 2) * r, y, z + Math.sin((i / N) * Math.PI * 2) * r];
+      for (let i = 0; i < N; i++) this.shade([[x, y, z], at(i + 1), at(i), [x, y, z]], [k, 0, 0, k]);
     },
     // Pieza de los kits de Kenney (ver kenney.ts)
     piece(name: string, pos: V3, rotY: number, scale: V3, rc?: Recolor, outline = 0.05) {

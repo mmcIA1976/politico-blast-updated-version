@@ -316,6 +316,36 @@ if (eGloss > 0.0 && uLow < 0.5) {
 #endif
 `;
 
+// Sombras con el borde nítido junto al objeto y difuminado al alejarse. Primero se mira a qué
+// distancia está lo que tapa el sol y según eso se abre más o menos el borde. Usa menos lecturas
+// (5 + 11) que el filtro normal, así que no cuesta más. Solo con la luz que lo pide (radio > 3).
+const SOFT = `
+  // Lo que da la espalda al sol lleva siempre la misma luz: ahí no se recortan sombras de otros
+  #if NUM_DIR_LIGHTS > 0
+  if (shadowRadius > 3.0 && dot(normalize(vNormal), directionalLights[0].direction) < 0.03) return 0.7;
+  #endif
+  if (frustumTest && shadowRadius > 3.0 && uLow < 1.5) {
+    vec2 px = 1.0 / shadowMapSize;
+    float sum = 0.0, n = 0.0;
+    for (int i = 0; i < 5; i++) {
+      vec2 o = i == 0 ? vec2(0.0) : vec2(i < 3 ? 1.0 : -1.0, (i == 1 || i == 3) ? 1.0 : -1.0) * 5.0;
+      float d = unpackRGBAToDepth(texture2D(shadowMap, shadowCoord.xy + o * px));
+      if (d < shadowCoord.z) { sum += d; n += 1.0; }
+    }
+    if (n < 0.5) return 1.0;
+    float away = (shadowCoord.z - sum / n) * 95.0;
+    float r = clamp(away * 0.85, 0.9, 7.0);
+    float a0 = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2831853;
+    float lit = 0.0;
+    for (int i = 0; i < 11; i++) {
+      float f = float(i) + 0.5, a = f * 2.3999632 + a0;
+      lit += texture2DCompare(shadowMap, shadowCoord.xy + vec2(cos(a), sin(a)) * sqrt(f / 11.0) * r * px, shadowCoord.z);
+    }
+    return mix(1.0, lit / 11.0, shadowIntensity);
+  }
+`;
+const SHADOW_CHUNK = THREE.ShaderChunk.shadowmap_pars_fragment.replace("if ( frustumTest ) {", SOFT + "\n\t\tif ( frustumTest ) {");
+
 const proto = THREE.MeshToonMaterial.prototype;
 export function installSurface() {
   const P = proto as THREE.MeshToonMaterial & { __surface?: boolean };
@@ -338,6 +368,7 @@ export function installSurface() {
     s.vertexShader = (this.userData.grain ? "#define HAS_GRAIN\n" : "") + VERT_HEAD + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n" + VERT_BODY);
     s.fragmentShader = s.fragmentShader
       .replace("#include <map_pars_fragment>", "#include <map_pars_fragment>\n" + FRAG_HEAD)
+      .replace("#include <shadowmap_pars_fragment>", SHADOW_CHUNK)
       .replace("#include <map_fragment>", FRAG_MAP)
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + FRAG_BODY)
       .replace("#include <opaque_fragment>", FRAG_LIGHT + "\n#include <opaque_fragment>");

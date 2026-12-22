@@ -25,10 +25,34 @@ type V3 = [number, number, number];
 const trunkGeo = new THREE.CylinderGeometry(0.14, 0.2, 1.6, 7);
 const leafGeo = new THREE.IcosahedronGeometry(1, 1);
 const disc = new THREE.CylinderGeometry(1, 1, 1, 40);
+const CUBE = new THREE.BoxGeometry(1, 1, 1);
 const binGeo = new THREE.CylinderGeometry(0.24, 0.2, 0.8, 10);
 const bollardGeo = new THREE.CylinderGeometry(0.13, 0.16, 0.7, 8);
 
 type Landmark = { kind: NonNullable<CityTheme["landmarks"]>[number]["kind"]; side: -1 | 1 };
+
+// La catedral recorta su silueta sobre la plaza y la calle: la torre de campanas con su cruz, el
+// cuerpo central y el cimborrio. Son láminas en el costado de la calle, para no oscurecer la fachada
+function cathedralShadow(b: ReturnType<typeof builder>, mx: number, mid: number) {
+  const box = (x: number, z: number, y0: number, y1: number, w: number) => b.cast(CUBE, [x, (y0 + y1) / 2, z], [0.2, (y1 - y0) * 1.06, w * 1.05]);
+  const tx = mx + 6.1, tz = mid - 1.9;
+  let y = 0;
+  for (const [w, h] of [[3.1, 8.3], [3.25, 0.25], [2.75, 2.95], [2.8, 0.25], [2.35, 2.5], [2.4, 0.25], [1.85, 2.1], [1.7, 0.2], [1.15, 1.2]]) {
+    box(tx, tz, y, y + h, w);
+    y += h;
+  }
+  b.cast(disc, [tx, y + 0.3, tz], [0.1, 0.01, 0.1]);
+  b.cast(new THREE.SphereGeometry(1, 10, 8), [tx, y + 0.1, tz], [0.4, 0.75, 0.7]);
+  box(tx, tz, y + 0.7, y + 1.75, 0.14);
+  box(tx, tz, y + 1.3, y + 1.42, 0.55);
+  // Pináculos de los balcones de campanas
+  for (const [h, w] of [[8.5, 1.55], [11.7, 1.35], [14.4, 1.1]]) for (const s of [-1, 1]) b.cast(new THREE.ConeGeometry(0.2, 0.9, 5), [tx, h + 0.4, tz + s * w], [1, 1, 1]);
+  box(mx + 2.95, mid - 1.2, 0, 10.8, 3.5);
+  box(mx + 2.1, mid - 1.2, 10.8, 12.4, 2.2);
+  box(mx + 2.8, mid + 4.8, 0, 7, 10.6);
+  b.cast(new THREE.SphereGeometry(1, 12, 8), [mx + 1.6, 10, mid + 4.2], [0.3, 1.2, 1.6]);
+  box(mx + 1.6, mid + 4.2, 7, 9.9, 3.1);
+}
 
 // Calle lateral de los cruces del Eixample (z dentro del tramo)
 export const CROSS_Z0 = 4.2;
@@ -149,8 +173,19 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       for (const bz of [2.5, 17.5]) {
         b.shape(binGeo, [s * 13.8, 0.45, bz], [1, 1, 1], "#2f7a3a", 0.03);
         b.box([0.5, 0.06, 0.5], [s * 13.8, 0.92, bz], "#1f5a2a", 0.02);
+        if (t.treeShadows) {
+          b.blob(s * 13.8, bz, 0.5, 0.65);
+          b.cast(binGeo, [s * 13.8, 0.45, bz], [1, 1, 1]);
+          b.cast(CUBE, [s * 13.8, 0.92, bz], [0.5, 0.08, 0.5]);
+        }
       }
-      for (let bz = 5.5; bz <= 10.5; bz += 1.25) b.shape(bollardGeo, [s * 13.5, 0.35, bz], [1, 1, 1], stone, 0.03);
+      for (let bz = 5.5; bz <= 10.5; bz += 1.25) {
+        b.shape(bollardGeo, [s * 13.5, 0.35, bz], [1, 1, 1], stone, 0.03);
+        if (t.treeShadows) {
+          b.blob(s * 13.5, bz, 0.34, 0.6);
+          b.cast(bollardGeo, [s * 13.5, 0.35, bz], [1, 1, 1]);
+        }
+      }
     }
   if (seed % 3 === 0 && !plaza) {
     // Parada de autobús con marquesina, banco y poste
@@ -163,6 +198,16 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
     b.box([0.08, 2.6, 0.08], [s * 13.9, 1.3, 20.5], "#3a3a48", 0.03);
     b.shape(disc, [s * 13.9, 2.7, 20.5], [0.35, 0.05, 0.35], "#2d5c9e", 0.03);
     b.box([0.6, 0.35, 0.05], [s * 13.9, 2.2, 20.5], "#ffd34d", 0.02);
+    if (t.treeShadows) {
+      b.cast(CUBE, [x, 2.3, 22.5], [1.8, 0.12, 3.8]);
+      b.cast(CUBE, [x + s * 0.35, 0.5, 22.5], [0.5, 0.1, 2.6]);
+      for (const pz of [20.8, 24.2]) b.cast(CUBE, [x + s * 0.7, 1.15, pz], [0.12, 2.3, 0.12]);
+      b.cast(CUBE, [s * 13.9, 1.3, 20.5], [0.1, 2.6, 0.1]);
+      b.cast(disc, [s * 13.9, 2.7, 20.5], [0.35, 0.06, 0.35]);
+      b.cast(CUBE, [s * 13.9, 2.2, 20.5], [0.6, 0.35, 0.06]);
+      b.blob(s * 13.9, 20.5, 0.3, 0.6);
+      b.shade([[x - 0.9, 0.013, 20.6], [x + 0.9, 0.013, 20.6], [x + 0.9, 0.013, 24.4], [x - 0.9, 0.013, 24.4]], [0.3, 0.3, 0.3, 0.3]);
+    }
   }
   if (t.camino && seed % 4 === 1 && !plaza) {
     // Cruceiro gallego: cruz de piedra sobre escalones
@@ -175,6 +220,15 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
     b.box([0.5, 0.35, 0.5], [x, 3.9, z], "#b5ae9d", 0.03);
     b.box([0.22, 1.1, 0.22], [x, 4.6, z], "#b5ae9d", 0.03);
     b.box([0.8, 0.22, 0.22], [x, 4.7, z], "#b5ae9d", 0.03);
+    if (t.treeShadows) {
+      b.cast(CUBE, [x, 0.3, z], [1.6, 0.6, 1.6]);
+      b.cast(CUBE, [x, 2.2, z], [0.35, 3.4, 0.35]);
+      b.cast(CUBE, [x, 3.9, z], [0.5, 0.35, 0.5]);
+      b.cast(CUBE, [x, 4.6, z], [0.24, 1.1, 0.24]);
+      b.cast(CUBE, [x, 4.7, z], [0.84, 0.24, 0.24]);
+      const q = 0.9, w = 1.35, y = 0.013;
+      for (const [ax, az, bx, bz] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) b.shade([[x + ax * q, y, z + az * q], [x + bx * q, y, z + bz * q], [x + bx * w, y, z + bz * w], [x + ax * w, y, z + az * w]], [0.6, 0.6, 0, 0]);
+    }
   }
 
   // (los charcos de orballo ya no van aquí: ahora son charcos con reflejos, en SantiagoFx)
@@ -244,10 +298,16 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
             b.shape(leafGeo, [tx, 2.1, mid + dz], [1.1, 1, 1.1], "#2f7a3a", 0.035);
             for (let k = 0; k < 6; k++) b.shape(leafGeo, [tx + Math.cos(k) * 0.95, 2 + (k % 3) * 0.3, mid + dz + Math.sin(k) * 0.95], [0.13, 0.13, 0.13], "#ff8a1a", 0.015);
           }
-        } else if (t.monument?.kind === "santiago") santiago(mb, mx, mid + 1);
+        } else if (t.monument?.kind === "santiago") {
+          santiago(mb, mx, mid + 1);
+          if (t.treeShadows) cathedralShadow(b, mx, mid);
+        }
         else if (t.monument?.kind === "sagrada") sagradaFamilia2(mb, mx, mid);
         // Bancos de piedra frente al monumento
-        for (const zz of [PLAZA_A + 2, PLAZA_B - 2]) b.box([0.6, 0.45, 2.4], [s * 16.6, 0.25, zz], "#c9c2b0", 0.05);
+        for (const zz of [PLAZA_A + 2, PLAZA_B - 2]) {
+          b.box([0.6, 0.45, 2.4], [s * 16.6, 0.25, zz], "#c9c2b0", 0.05);
+          if (t.treeShadows) b.cast(CUBE, [s * 16.6, 0.25, zz], [0.6, 0.45, 2.4]);
+        }
       }
     }
     // Árboles en alcorque junto al bordillo (x≈13), dejando libre la acera para los peatones.

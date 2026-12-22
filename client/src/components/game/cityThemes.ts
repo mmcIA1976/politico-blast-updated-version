@@ -43,8 +43,9 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     litWindows: 0.3,
     style: "galicia",
     trim: "#e9e4d8",
-    hemi: ["#d9e4f7", "#666c80", 1.25],
-    sun: { color: "#fff0dc", intensity: 2.05, height: 13, z: 10.5 },
+    // Cielo azulado y sol cálido: la sombra queda fría y la luz resalta
+    hemi: ["#b4c9fb", "#5c668c", 1.3],
+    sun: { color: "#ffe8c2", intensity: 2.2, height: 13, z: 10.5 },
     greens: ["#4f9a4a", "#5aa84f", "#478f45"],
     treeShadows: true,
     monument: { kind: "santiago", side: -1, layout: "side" },

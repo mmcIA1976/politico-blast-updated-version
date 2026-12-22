@@ -8,6 +8,7 @@ type CityBuilder = {
   box: (size: V3, pos: V3, color: string, line?: number) => void;
   shape: (g: THREE.BufferGeometry, pos: V3, scale: V3, color: string, line?: number) => void;
   cast: (g: THREE.BufferGeometry, pos: V3, scale: V3) => void;
+  blob?: (x: number, z: number, r: number, k: number, y?: number) => void;
 };
 type Habit = {
   h: [number, number]; // altura total
@@ -29,6 +30,12 @@ const HABITS: Habit[] = [
 const ORDER = [1, 0, 3, 4, 2, 0, 1, 2, 3, 0, 4, 1, 3, 2];
 const BARK = ["#6b4430", "#5f4436", "#77513a", "#64503f"];
 const UP = new THREE.Vector3(0, 1, 0);
+// Hoja de sombra: un rombo encarado al sol de la calle
+const LEAF = new THREE.CircleGeometry(1, 5).scale(1, 0.72, 1).rotateY(Math.PI); // de espaldas: el mapa de sombras dibuja las caras traseras
+const SUN = new THREE.Vector3(-9, 13, 2.5).normalize();
+const TO_SUN = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), SUN);
+const SUN_X = new THREE.Vector3(1, 0, 0).applyQuaternion(TO_SUN);
+const SUN_Y = new THREE.Vector3(0, 1, 0).applyQuaternion(TO_SUN);
 
 export function streetTree(b: CityBuilder, x: number, z: number, n: number, greens: string[], opts: { shadow?: boolean; oranges?: boolean } = {}) {
   const rnd = seeded(x * 3 + n * 19.3, z * 7 + n * 5.1);
@@ -53,11 +60,22 @@ export function streetTree(b: CityBuilder, x: number, z: number, n: number, gree
     // Abajo los verdes de la ciudad; arriba, los claros donde da la luz
     const color = tone > 0.62 ? (rnd() < 0.5 ? "#72c25e" : "#66b355") : greens[Math.floor(rnd() * greens.length)];
     b.shape(g, at, sc, color, 0.03);
-    if (opts.shadow) b.cast(g, at, sc);
+    if (opts.shadow) {
+      // La copa da sombra con hojas sueltas y no con una bola maciza: entre ellas cuela el sol
+      const n = 26;
+      for (let i = 0; i < n; i++) {
+        const q = Math.sqrt((i + 0.5) / n) * 0.93, a = i * 2.39996 + rnd() * 0.6;
+        const leaf = LEAF.clone().rotateZ(rnd() * 6).applyQuaternion(TO_SUN);
+        const o = SUN_X.clone().multiplyScalar(Math.cos(a) * q).addScaledVector(SUN_Y, Math.sin(a) * q);
+        const z = 0.86 * s * r(0.27, 0.36);
+        b.cast(leaf, [at[0] + o.x * sc[0], at[1] + o.y * sc[1], at[2] + o.z * sc[2]], [z, z, z]);
+      }
+    }
     tufts.push({ at, s });
   };
 
   b.box([1.3, 0.03, 1.3], [x, 0.01, z], "#7a5f4a");
+  if (opts.shadow) b.blob?.(x, z, 0.62, 0.6, 0.032);
   // Tronco en dos tramos, algo torcido
   const lean = r(-0.05, 0.05) * H, leanZ = r(-0.06, 0.06) * H;
   const th = H * k.trunk;

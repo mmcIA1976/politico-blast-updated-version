@@ -55,6 +55,7 @@ function StreetSun({ theme }: { theme: CityTheme }) {
         shadow-camera-top={ACROSS}
         shadow-camera-bottom={-ACROSS}
         shadow-bias={-0.0006}
+        shadow-radius={4} // más de 3 = bordes que se difuminan con la distancia (surface.ts)
       />
     </>
   );
