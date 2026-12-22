@@ -2,6 +2,15 @@ import React, { useState, useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 
+// Cartel de poderes: el nombre que se lee al recogerlos y el color de su aro (ver PowerGlow),
+// un punto más claro para que se lea sobre el fondo negro
+const POWER_LABELS = {
+  tripleShot: { label: "x3", color: "#ff5c86" },
+  speedBoost: { label: "TURBO", color: "#2df07c" },
+  powerShot: { label: "MEGA", color: "#ff8a2e" },
+  rapidFire: { label: "RATATÁ", color: "#c47bff" },
+} as const;
+
 export function HUD() {
   const lives = useArcadeGame(s => s.lives);
   const score = useArcadeGame(s => s.score);
@@ -340,23 +349,14 @@ export function HUD() {
           zIndex: 100,
         }}>
           <div style={{ fontWeight: "bold", marginBottom: isMobile ? "4px" : "8px" }}>
-            💪 POWER-UPS:
+            PODERES
           </div>
-          {activePowerUps.map((powerUp, index) => {
-            let icon = "⚡";
-            let label = isMobile ? "Veloz" : "Velocidad";
-            
-            if (powerUp.type === "tripleShot") {
-              icon = "🔥";
-              label = isMobile ? "Triple" : "Disparo Triple";
-            } else if (powerUp.type === "powerShot") {
-              icon = "💥";
-              label = isMobile ? "Potente" : "Potente x2";
-            }
-            
+          {activePowerUps.map((powerUp) => {
+            const { label, color } = POWER_LABELS[powerUp.type];
             return (
-              <div key={index} style={{ marginBottom: "4px" }}>
-                {icon} {label}
+              <div key={powerUp.type} style={{ marginBottom: "4px", display: "flex", alignItems: "center", gap: "8px", color, fontWeight: 800 }}>
+                <span style={{ width: "0.7em", height: "0.7em", borderRadius: "50%", background: color, boxShadow: `0 0 8px 2px ${color}` }} />
+                {label}
               </div>
             );
           })}
