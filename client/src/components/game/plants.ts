@@ -105,7 +105,7 @@ export function parkTree(b: Builder, x: number, z: number, size: number, rnd: Rn
   const pl = kind === "platano";
   const trunkH = (pl ? 2.0 : 1.7) * size;
   const tr = 0.2 * size;
-  b.shape(bark, [x, trunkH / 2, z], [tr, trunkH, tr], pl ? "#9a8f78" : "#5e3c28", 0.04);
+  b.shape(bark, [x, trunkH / 2, z], [tr, trunkH, tr], pl ? "#9a8f78" : "#5e3c28", 0.02);
   if (pl) for (let i = 0; i < 4; i++) b.shape(speck, [x + Math.cos(i * 1.7) * tr * 0.95, trunkH * (0.25 + i * 0.18), z + Math.sin(i * 1.7) * tr * 0.95], [0.12 * size, 0.18 * size, 0.06 * size], "#d9d1b8", 0);
   b.shape(new THREE.CylinderGeometry(1, 1, 1, 10), [x, 0.03, z], [tr * 3.2, 0.06, tr * 3.2], "#7a5f4a"); // alcorque
   // Ramas principales
@@ -122,31 +122,31 @@ export function parkTree(b: Builder, x: number, z: number, size: number, rnd: Rn
     const d = new THREE.Vector3(tx - x, ty - trunkH * 0.85, tz - z);
     const g = new THREE.CylinderGeometry(0.07 * size, 0.12 * size, d.length(), 6);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
-    b.shape(g, [(x + tx) / 2, (trunkH * 0.85 + ty) / 2, (z + tz) / 2], [1, 1, 1], pl ? "#8f846c" : "#5e3c28", 0.025);
+    b.shape(g, [(x + tx) / 2, (trunkH * 0.85 + ty) / 2, (z + tz) / 2], [1, 1, 1], pl ? "#8f846c" : "#5e3c28", 0.0125);
   }
   // Copa: masa central, anillo de masas laterales y alguna arriba
   const greens = pl ? ["#5f9a42", "#6aa84a", "#4f8c3c", "#7ab255"] : ["#2f6e34", "#3b7d3a", "#2a6332", "#46883e"];
   const g = () => greens[Math.floor(rnd() * greens.length)];
   const R = (pl ? 1.35 : 1.15) * size;
-  b.shape(crown, [x, crownY, z], [R * 1.15, R * (pl ? 0.8 : 1.0), R * 1.15], g(), 0.045);
+  b.shape(crown, [x, crownY, z], [R * 1.15, R * (pl ? 0.8 : 1.0), R * 1.15], g(), 0.0225);
   const m = 6;
   for (let i = 0; i < m; i++) {
     const a = (i / m) * Math.PI * 2 + rnd() * 0.6;
     const d = spread * (0.75 + rnd() * 0.25);
     const r = R * (0.55 + rnd() * 0.2);
-    b.shape(crown, [x + Math.cos(a) * d, crownY - 0.2 * size + rnd() * 0.5 * size, z + Math.sin(a) * d], [r, r * (pl ? 0.75 : 0.85), r], g(), 0.04);
+    b.shape(crown, [x + Math.cos(a) * d, crownY - 0.2 * size + rnd() * 0.5 * size, z + Math.sin(a) * d], [r, r * (pl ? 0.75 : 0.85), r], g(), 0.02);
   }
   for (let i = 0; i < 2; i++) {
     const a = rnd() * 6.28;
     const r = R * (0.5 + rnd() * 0.15);
-    b.shape(crown, [x + Math.cos(a) * spread * 0.35, crownY + R * 0.75, z + Math.sin(a) * spread * 0.35], [r, r * 0.85, r], g(), 0.04);
+    b.shape(crown, [x + Math.cos(a) * spread * 0.35, crownY + R * 0.75, z + Math.sin(a) * spread * 0.35], [r, r * 0.85, r], g(), 0.02);
   }
   // Flores blancas en piña del castaño (primavera)
   if (bloom && !pl)
     for (let i = 0; i < 10; i++) {
       const a = rnd() * 6.28;
       const d = spread * (0.9 + rnd() * 0.45);
-      b.shape(cone, [x + Math.cos(a) * d, crownY + (rnd() - 0.2) * R, z + Math.sin(a) * d], [0.13 * size, 0.42 * size, 0.13 * size], "#f7f2e6", 0.015);
+      b.shape(cone, [x + Math.cos(a) * d, crownY + (rnd() - 0.2) * R, z + Math.sin(a) * d], [0.13 * size, 0.42 * size, 0.13 * size], "#f7f2e6", 0.0075);
     }
   void tips;
 }
@@ -155,26 +155,26 @@ export function parkTree(b: Builder, x: number, z: number, size: number, rnd: Rn
 // verde oscuro brillante en muchas masas, y naranjas pequeñas repartidas por fuera.
 export function orangeTree(b: Builder, x: number, z: number, size: number, rnd: Rnd, fruit = true) {
   const h = 1.0 * size;
-  b.shape(new THREE.CylinderGeometry(0.13 * size, 0.18 * size, h, 8), [x, h / 2, z], [1, 1, 1], "#6b4430", 0.035);
-  b.shape(new THREE.CylinderGeometry(0.185 * size, 0.19 * size, 0.45 * size, 8), [x, 0.22 * size, z], [1, 1, 1], "#f4f1ea", 0.02); // cal
+  b.shape(new THREE.CylinderGeometry(0.13 * size, 0.18 * size, h, 8), [x, h / 2, z], [1, 1, 1], "#6b4430", 0.0175);
+  b.shape(new THREE.CylinderGeometry(0.185 * size, 0.19 * size, 0.45 * size, 8), [x, 0.22 * size, z], [1, 1, 1], "#f4f1ea", 0.01); // cal
   b.shape(new THREE.CylinderGeometry(1, 1, 1, 10), [x, 0.03, z], [0.55 * size, 0.06, 0.55 * size], "#7a5f4a"); // alcorque
   const cy = h + 0.9 * size;
   const R = 0.95 * size;
   const greens = ["#2a6332", "#2f6e34", "#357a38", "#23562c"];
-  b.shape(crown, [x, cy, z], [R, R * 0.9, R], greens[0], 0.045);
+  b.shape(crown, [x, cy, z], [R, R * 0.9, R], greens[0], 0.0225);
   for (let i = 0; i < 7; i++) {
     const a = (i / 7) * Math.PI * 2 + rnd() * 0.5;
     const d = R * 0.62;
     const r = R * (0.5 + rnd() * 0.15);
-    b.shape(crown, [x + Math.cos(a) * d, cy + (rnd() - 0.4) * R * 0.5, z + Math.sin(a) * d], [r, r * 0.85, r], greens[1 + (i % 3)], 0.035);
+    b.shape(crown, [x + Math.cos(a) * d, cy + (rnd() - 0.4) * R * 0.5, z + Math.sin(a) * d], [r, r * 0.85, r], greens[1 + (i % 3)], 0.0175);
   }
-  b.shape(crown, [x, cy + R * 0.6, z], [R * 0.55, R * 0.45, R * 0.55], "#3b8540", 0.03);
+  b.shape(crown, [x, cy + R * 0.6, z], [R * 0.55, R * 0.45, R * 0.55], "#3b8540", 0.015);
   if (fruit)
     for (let i = 0; i < 14; i++) {
       const a = rnd() * Math.PI * 2;
       const el = (rnd() - 0.35) * 1.2;
       const rr = R * 1.02;
-      b.shape(ball, [x + Math.cos(a) * Math.cos(el) * rr, cy + Math.sin(el) * rr * 0.85, z + Math.sin(a) * Math.cos(el) * rr], [0.1 * size, 0.1 * size, 0.1 * size], "#ff8a1a", 0.012);
+      b.shape(ball, [x + Math.cos(a) * Math.cos(el) * rr, cy + Math.sin(el) * rr * 0.85, z + Math.sin(a) * Math.cos(el) * rr], [0.1 * size, 0.1 * size, 0.1 * size], "#ff8a1a", 0.006);
     }
 }
 

@@ -55,15 +55,15 @@ function tree(b: B, rnd: () => number, t: CityTheme, x: number, z: number) {
     parkTree(b, x, z, 0.75 + size * 0.3, rnd, rnd() < 0.5 ? "platano" : "castano");
   } else if (r < 0.75) {
     // Árbol de copa redonda
-    b.shape(trunk, [x, 0.8 * size, z], [size, size, size], "#6b4430", 0.05);
-    b.shape(leaf, [x, 2.2 * size, z], [1.2 * size, 1.1 * size, 1.2 * size], t.greens[Math.floor(rnd() * t.greens.length)], 0.07);
-    b.shape(leaf, [x + 0.5 * size, 2.7 * size, z - 0.3 * size], [0.8 * size, 0.7 * size, 0.8 * size], "#66b355", 0.07);
+    b.shape(trunk, [x, 0.8 * size, z], [size, size, size], "#6b4430", 0.025);
+    b.shape(leaf, [x, 2.2 * size, z], [1.2 * size, 1.1 * size, 1.2 * size], t.greens[Math.floor(rnd() * t.greens.length)], 0.035);
+    b.shape(leaf, [x + 0.5 * size, 2.7 * size, z - 0.3 * size], [0.8 * size, 0.7 * size, 0.8 * size], "#66b355", 0.035);
     if (t.oranges && rnd() < 0.5)
-      for (let k = 0; k < 6; k++) b.shape(leaf, [x + Math.cos(k * 1.1) * 1.1 * size, (2 + (k % 3) * 0.35) * size, z + Math.sin(k * 1.1) * 1.1 * size], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
+      for (let k = 0; k < 6; k++) b.shape(leaf, [x + Math.cos(k * 1.1) * 1.1 * size, (2 + (k % 3) * 0.35) * size, z + Math.sin(k * 1.1) * 1.1 * size], [0.13, 0.13, 0.13], "#ff8a1a", 0.015);
   } else {
     // Conífera
-    b.shape(trunk, [x, 0.5, z], [1, 0.6, 1], "#6b4430", 0.05);
-    for (let i = 0; i < 3; i++) b.shape(cone, [x, 1.4 + i * 0.9, z], [1.3 - i * 0.35, 1.4, 1.3 - i * 0.35], i % 2 ? "#2f7a3a" : "#367f40", 0.05);
+    b.shape(trunk, [x, 0.5, z], [1, 0.6, 1], "#6b4430", 0.025);
+    for (let i = 0; i < 3; i++) b.shape(cone, [x, 1.4 + i * 0.9, z], [1.3 - i * 0.35, 1.4, 1.3 - i * 0.35], i % 2 ? "#2f7a3a" : "#367f40", 0.025);
   }
 }
 
@@ -113,9 +113,9 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
         if (inPlaza(s, az)) continue;
         const ax = s * 13.9;
         b.box([1.2, 0.03, 1.2], [ax, 0.02, az], "#7a5f4a");
-        b.shape(trunk, [ax, 0.8, az], [1, 1, 1], "#6b4430", 0.05);
-        b.shape(leaf, [ax, 2.1, az], [1.1, 1, 1.1], "#2f7a3a", 0.07);
-        for (let k = 0; k < 6; k++) b.shape(leaf, [ax + Math.cos(k) * 0.95, 2 + (k % 3) * 0.3, az + Math.sin(k) * 0.95], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
+        b.shape(trunk, [ax, 0.8, az], [1, 1, 1], "#6b4430", 0.025);
+        b.shape(leaf, [ax, 2.1, az], [1.1, 1, 1.1], "#2f7a3a", 0.035);
+        for (let k = 0; k < 6; k++) b.shape(leaf, [ax + Math.cos(k) * 0.95, 2 + (k % 3) * 0.3, az + Math.sin(k) * 0.95], [0.13, 0.13, 0.13], "#ff8a1a", 0.015);
       }
       if ((seed + s + 3) % 2 === 0 && !inPlaza(s, 10)) picnic(b, rnd, s * 15.6, 10);
     }
@@ -129,11 +129,11 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
           continue;
         }
         b.box([1.4, 0.03, 1.4], [ax, 0.02, az], "#7a5f4a");
-        b.shape(trunk, [ax, 1.6, az], [1.3, 2, 1.3], "#5e3c28", 0.05);
-        b.shape(leaf, [ax, 4.2, az], [2.1, 1.5, 2.1], "#3f8f3f", 0.08);
-        b.shape(leaf, [ax - s * 0.9, 4.7, az + 0.6], [1.3, 1.1, 1.3], "#4f9a4a", 0.07);
-        b.shape(leaf, [ax + s * 0.5, 5.0, az - 0.7], [1.1, 0.9, 1.1], "#5aa84f", 0.07);
-        for (let k = 0; k < 4; k++) b.shape(leaf, [ax + Math.cos(k * 1.6) * 1.6, 4.3 + (k % 2) * 0.5, az + Math.sin(k * 1.6) * 1.6], [0.16, 0.22, 0.16], "#f2efe0", 0.03);
+        b.shape(trunk, [ax, 1.6, az], [1.3, 2, 1.3], "#5e3c28", 0.025);
+        b.shape(leaf, [ax, 4.2, az], [2.1, 1.5, 2.1], "#3f8f3f", 0.04);
+        b.shape(leaf, [ax - s * 0.9, 4.7, az + 0.6], [1.3, 1.1, 1.3], "#4f9a4a", 0.035);
+        b.shape(leaf, [ax + s * 0.5, 5.0, az - 0.7], [1.1, 0.9, 1.1], "#5aa84f", 0.035);
+        for (let k = 0; k < 4; k++) b.shape(leaf, [ax + Math.cos(k * 1.6) * 1.6, 4.3 + (k % 2) * 0.5, az + Math.sin(k * 1.6) * 1.6], [0.16, 0.22, 0.16], "#f2efe0", 0.015);
       }
     }
     // Bilbao: el tranvía va por una vía de césped en mitad del jardín (x de 18,3 a 21,7);

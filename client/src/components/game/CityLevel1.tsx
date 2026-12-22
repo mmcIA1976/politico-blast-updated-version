@@ -223,8 +223,8 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
           b.box([5, 0.25, 3], [s * 27, 0.12, zz], "#5aa84f", 0.04);
           if (eixample) palm(b, s * 27, zz, 5.5);
           else {
-            b.shape(trunkGeo, [s * 27, 0.8, zz], [1, 1, 1], "#6b4430", 0.05);
-            b.shape(leafGeo, [s * 27, 2.3, zz], [1.2, 1.1, 1.2], t.greens[0], 0.07);
+            b.shape(trunkGeo, [s * 27, 0.8, zz], [1, 1, 1], "#6b4430", 0.025);
+            b.shape(leafGeo, [s * 27, 2.3, zz], [1.2, 1.1, 1.2], t.greens[0], 0.035);
           }
           b.box([0.5, 0.45, 2], [s * 24.2, 0.3, zz], "#b06a32", 0.04);
         }
@@ -239,9 +239,9 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
           // Naranjos alrededor, como en el Patio de los Naranjos
           for (const [dx, dz] of [[-6, -8], [-6, 8], [7, -9], [7, 9]] as const) {
             const tx = mx + s * dx;
-            b.shape(trunkGeo, [tx, 0.8, mid + dz], [1, 1, 1], "#6b4430", 0.05);
-            b.shape(leafGeo, [tx, 2.1, mid + dz], [1.1, 1, 1.1], "#2f7a3a", 0.07);
-            for (let k = 0; k < 6; k++) b.shape(leafGeo, [tx + Math.cos(k) * 0.95, 2 + (k % 3) * 0.3, mid + dz + Math.sin(k) * 0.95], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
+            b.shape(trunkGeo, [tx, 0.8, mid + dz], [1, 1, 1], "#6b4430", 0.025);
+            b.shape(leafGeo, [tx, 2.1, mid + dz], [1.1, 1, 1.1], "#2f7a3a", 0.035);
+            for (let k = 0; k < 6; k++) b.shape(leafGeo, [tx + Math.cos(k) * 0.95, 2 + (k % 3) * 0.3, mid + dz + Math.sin(k) * 0.95], [0.13, 0.13, 0.13], "#ff8a1a", 0.015);
           }
         } else if (t.monument?.kind === "santiago") santiago(mb, mx, mid + 1);
         else if (t.monument?.kind === "sagrada") sagradaFamilia2(mb, mx, mid);
@@ -267,16 +267,16 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
       const size = 0.85 + rnd() * 0.3;
       const greens = t.greens;
       b.box([1.3, 0.03, 1.3], [tx, 0.01, tz], "#7a5f4a");
-      b.shape(trunkGeo, [tx, 0.8 * size, tz], [size, size, size], "#6b4430", 0.05);
-      b.shape(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size], pick(greens), 0.07);
-      b.shape(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size], "#66b355", 0.07);
-      b.shape(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size], "#72c25e", 0.07);
+      b.shape(trunkGeo, [tx, 0.8 * size, tz], [size, size, size], "#6b4430", 0.025);
+      b.shape(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size], pick(greens), 0.035);
+      b.shape(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size], "#66b355", 0.035);
+      b.shape(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size], "#72c25e", 0.035);
       // Naranjos: naranjas asomando entre las hojas
       if (t.oranges) {
         for (let k = 0; k < 7; k++) {
           const a = rnd() * Math.PI * 2;
           const y = (1.9 + rnd() * 0.9) * size;
-          b.shape(leafGeo, [tx + Math.cos(a) * 0.95 * size, y, tz + Math.sin(a) * 0.95 * size], [0.13, 0.13, 0.13], "#ff8a1a", 0.03);
+          b.shape(leafGeo, [tx + Math.cos(a) * 0.95 * size, y, tz + Math.sin(a) * 0.95 * size], [0.13, 0.13, 0.13], "#ff8a1a", 0.015);
         }
       }
     }
