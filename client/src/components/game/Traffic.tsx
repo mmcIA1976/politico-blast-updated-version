@@ -11,7 +11,7 @@ import { BCN_TRAFFIC, KenneyCar, KENNEY_CARS, SVQ_TRAFFIC } from "./KenneyCar";
 import { Motorbike } from "./Motorbike";
 import { Part, G, m } from "./CityLife";
 import { cityTheme, monumentZone } from "./cityThemes";
-import { hasRide, parkedBike } from "./rideConfig";
+import { hasRide, inEntry, parkedBike } from "./rideConfig";
 import { downArrow } from "./BoothIndicator";
 
 // Tráfico en las ciudades asfaltadas: unos pocos coches y motos circulan por la calle.
@@ -141,6 +141,18 @@ export function Traffic() {
         if (groups.current[i]) groups.current[i]!.visible = c.on;
       });
       if (warn.current) warn.current.visible = false;
+      return;
+    }
+
+    // Entrada a la ciudad: calle despejada
+    if (inEntry(level, pz)) {
+      cars.current.forEach((c, i) => {
+        c.on = false;
+        if (groups.current[i]) groups.current[i]!.visible = false;
+      });
+      if (warn.current) warn.current.visible = false;
+      pending.current = null;
+      timer.current = 1.5;
       return;
     }
 

@@ -1,7 +1,7 @@
 import { say, sayTaunt } from "@/lib/voices";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
-import { blockadeZ, hasRide } from "./rideConfig";
+import { inEntry, blockadeZ, hasRide } from "./rideConfig";
 import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
@@ -817,6 +817,7 @@ export function GameManager() {
 
     if (
       isPhase1 &&
+      !inEntry(level, playerPosition.z) &&
       enemySpawnTimer.current > spawnInterval &&
       remainingToSpawn > 0 &&
       level1CanSpawn &&
@@ -902,7 +903,7 @@ export function GameManager() {
     }
     
     // Valencia: punkis petarderos que aparecen andando por los laterales del paseo
-    if (level === 4 && currentTime - lastPetardero.current > 3.5 && playerPosition.z < levelStart + levelLength - 30) {
+    if (level === 4 && !inEntry(level, playerPosition.z) && currentTime - lastPetardero.current > 3.5 && playerPosition.z < levelStart + levelLength - 30) {
       const pets = enemies.filter((e) => e.type === "petardero");
       const recent = pets.some((e) => currentTime - e.spawnTime < 4) || enemiesToSpawn.some((e) => e.type === "petardero");
       if (pets.length < 4 && !recent) {

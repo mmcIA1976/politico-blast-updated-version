@@ -36,6 +36,13 @@ export const LONG_LEVEL = Math.round(LEVEL_LENGTH * 1.3) * 3; // 231
 export const BIKE_GAP = 24;
 export const levelLength = (level: number) => (hasRide(level) ? LONG_LEVEL : LEVEL_LENGTH);
 export const levelStart = (level: number) => LEVEL_LENGTH * (level - 1);
+// Entrada a la ciudad: al llegar de una transición (niveles 2 a 6) hay unos metros extra por delante
+// del nivel, sin enemigos ni tráfico, para ver la calle antes de llegar al monumento. El resto del
+// nivel sigue donde estaba.
+export const ENTRY = 40;
+const hasEntry = (level: number) => level > 1 && hasRide(level);
+export const entryZ = (level: number) => levelStart(level) + 2 - (hasEntry(level) ? ENTRY : 0);
+export const inEntry = (level: number, z: number) => hasEntry(level) && z < entryZ(level) + ENTRY;
 export const parkedBike = (level: number) => ({ x: 0, z: levelStart(level) + levelLength(level) });
 export const blockadeZ = (level: number) => parkedBike(level).z + BIKE_GAP;
 export const LAUNCH_RAMP = { w: 4.6, l: 3.6, h: 1.4, back: 7.5 }; // back: distancia a la barricada

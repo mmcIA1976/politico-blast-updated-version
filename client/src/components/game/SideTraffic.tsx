@@ -7,6 +7,7 @@ import { playerWorldPosition, playerDodge } from "@/lib/stores/playerPositionRef
 import { BCN_TRAFFIC, KenneyCar } from "./KenneyCar";
 import { CROSS_MID, sideStreetSeg } from "./CityLevel1";
 import { cityTheme } from "./cityThemes";
+import { inEntry } from "./rideConfig";
 
 // Tráfico de las calles laterales del Eixample: coches que cruzan la calle principal de lado a
 // lado y coches que salen de la lateral y se incorporan girando a la derecha (los de la derecha
@@ -73,6 +74,15 @@ export function SideTraffic() {
     const t = state.clock.elapsedTime;
     const pz = playerWorldPosition.z;
     const px = playerWorldPosition.x;
+
+    // Entrada a la ciudad: calle despejada
+    if (inEntry(level, pz)) {
+      cars.current.forEach((c, i) => {
+        c.on = false;
+        if (groups.current[i]) groups.current[i]!.visible = false;
+      });
+      return;
+    }
 
     // Salida de un coche nuevo en un cruce que tengas por delante
     timer.current -= dt;

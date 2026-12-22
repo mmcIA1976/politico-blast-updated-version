@@ -1,3 +1,4 @@
+import { entryZ } from "./rideConfig";
 import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import React, { useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -11,11 +12,11 @@ export function DebugControls() {
       
       const levelMap: Record<string, { level: number; scroll: number; playerZ: number }> = {
         "Digit1": { level: 1, scroll: 0, playerZ: 0 },
-        "Digit2": { level: 2, scroll: 50, playerZ: 50 },
-        "Digit3": { level: 3, scroll: 95, playerZ: 95 },
-        "Digit4": { level: 4, scroll: 140, playerZ: 140 },
-        "Digit5": { level: 5, scroll: 185, playerZ: 185 },
-        "Digit6": { level: 6, scroll: 295, playerZ: 297 }, // principio de Bilbao (levelStart(6))
+        "Digit2": { level: 2, scroll: entryZ(2), playerZ: entryZ(2) },
+        "Digit3": { level: 3, scroll: entryZ(3), playerZ: entryZ(3) },
+        "Digit4": { level: 4, scroll: entryZ(4), playerZ: entryZ(4) },
+        "Digit5": { level: 5, scroll: entryZ(5), playerZ: entryZ(5) },
+        "Digit6": { level: 6, scroll: entryZ(6), playerZ: entryZ(6) },
         "Digit7": { level: 7, scroll: 356, playerZ: 358 },
         "Digit8": { level: 8, scroll: 320, playerZ: 320 },
         "Digit9": { level: 9, scroll: 365, playerZ: 365 },

@@ -148,7 +148,8 @@ function checkCollision(pos: Vec3, obstacles: Array<{ position: Vec3; size: Vec3
 
 export function Player() {
   const meshRef = useRef<THREE.Group>(null);
-  const localPos = useRef({ x: 0, y: 0.5, z: 0 });
+  // Nace donde diga la partida: al volver de una transición no puede aparecer un instante en z = 0
+  const localPos = useRef({ ...useArcadeGame.getState().playerPosition });
   const localDir = useRef({ x: 0, y: 0, z: 1 });
   const frameCount = useRef(0);
   const lastSyncedZ = useRef(0);

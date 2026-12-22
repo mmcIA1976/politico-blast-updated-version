@@ -26,8 +26,8 @@ import { CarSunroof, KenneyCar } from "./KenneyCar";
 import { SpikeStrip } from "./RideProps";
 import { GrenadeModel } from "./Grenades";
 import { curtain, speedFx } from "./SpeedTransition";
-import {
-  rideLength, heliCorridor, HELI_LIMIT, PLANE_LIMIT, PLANE_OZ, PLANE_Y, BIKE_LIMIT, GAP_END, GAP_START, LEVEL_LENGTH, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
+import { entryZ,
+  rideLength, heliCorridor, HELI_LIMIT, PLANE_LIMIT, PLANE_OZ, PLANE_Y, BIKE_LIMIT, GAP_END, GAP_START, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
   buildCourse, buildHeliCourse, buildPlaneCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
 } from "./rideConfig";
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, posePunk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
@@ -583,7 +583,7 @@ export function RideStage() {
     stopSirens();
     curtain.value = curtain.target = 1; // telón echado mientras se monta el nivel
     const st = useArcadeGame.getState();
-    const z = LEVEL_LENGTH * from + 2;
+    const z = entryZ(from + 1);
     st.clearBattlefield();
     st.setPlayerPosition({ x: 0, y: 0.5, z });
     st.setScrollPosition(z);
