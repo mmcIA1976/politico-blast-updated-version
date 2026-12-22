@@ -1,3 +1,4 @@
+import { PowerGlow } from "./PowerGlow";
 import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls, Html } from "@react-three/drei";
@@ -6,7 +7,7 @@ import { blockadeZ, hasRide } from "./rideConfig";
 import { cityTheme } from "./cityThemes";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
-import { useArcadeGame, type Vec3, type ActivePowerUp } from "@/lib/stores/useArcadeGame";
+import { useArcadeGame, type Vec3 } from "@/lib/stores/useArcadeGame";
 import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerSlip } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 
@@ -24,22 +25,6 @@ enum Controls {
   right = "right",
   shoot = "shoot",
 }
-
-const POWER_UP_COLORS: Record<string, THREE.Color> = {
-  speedBoost: new THREE.Color(0x00ff00),
-  powerShot: new THREE.Color(0xff0000),
-  rapidFire: new THREE.Color(0xff8800),
-  tripleShot: new THREE.Color(0x0088ff),
-};
-
-const HALO_CONFIG: Record<string, { radius: number; speed: number; yOffset: number }> = {
-  speedBoost: { radius: 1.3, speed: 2, yOffset: -0.2 },
-  powerShot: { radius: 1.3, speed: -2.5, yOffset: -0.1 },
-  rapidFire: { radius: 1.3, speed: 3, yOffset: 0.0 },
-  tripleShot: { radius: 1.3, speed: -3.5, yOffset: 0.1 },
-};
-
-const DEFAULT_COLOR = new THREE.Color(0xffffff);
 
 function ArmorUpEffect({ playerMeshRef, amount }: { playerMeshRef: React.RefObject<THREE.Object3D>; amount: number }) {
   const groupRef = useRef<THREE.Group>(null);
@@ -141,67 +126,6 @@ function ArmorUpEffect({ playerMeshRef, amount }: { playerMeshRef: React.RefObje
           ARMOR UP X{amount}
         </div>
       </Html>
-    </group>
-  );
-}
-
-function PowerUpHalo({ powerUp, playerMeshRef }: { powerUp: ActivePowerUp; playerMeshRef: React.RefObject<THREE.Object3D> }) {
-  const groupRef = useRef<THREE.Group>(null);
-  const lightRef = useRef<THREE.PointLight>(null);
-  const ringRef = useRef<THREE.Mesh>(null);
-
-  const config = HALO_CONFIG[powerUp.type] || { radius: 1.0, speed: 2, yOffset: 0 };
-  const color = POWER_UP_COLORS[powerUp.type] || DEFAULT_COLOR;
-
-  useFrame((state, delta) => {
-    if (!groupRef.current || !ringRef.current) return;
-
-    if (playerMeshRef.current) {
-      groupRef.current.position.copy(playerMeshRef.current.position);
-    }
-
-    const now = state.clock.getElapsedTime();
-    const remaining = powerUp.expiresAt - now;
-    const total = powerUp.duration;
-    const ratio = Math.max(0, Math.min(1, remaining / total));
-
-    if (ratio <= 0) {
-      ringRef.current.visible = false;
-      return;
-    }
-
-    const blinkThreshold = total * 0.25;
-    let intensity = ratio;
-
-    if (remaining < blinkThreshold && remaining > 0) {
-      const blinkSpeed = remaining < blinkThreshold * 0.5 ? 12 : 6;
-      const blink = Math.sin(now * blinkSpeed * Math.PI) * 0.5 + 0.5;
-      intensity = ratio * blink;
-    }
-
-
-    const mat = ringRef.current.material as THREE.MeshStandardMaterial;
-    mat.emissive.copy(color);
-    mat.emissiveIntensity = intensity * 2.5;
-    mat.opacity = intensity * 0.7;
-    ringRef.current.visible = true;
-    ringRef.current.rotation.x = Math.PI / 2;
-    ringRef.current.rotation.z += delta * config.speed;
-  });
-
-  return (
-    <group ref={groupRef}>
-      <mesh ref={ringRef} position={[0, config.yOffset, 0]} visible={false}>
-        <torusGeometry args={[config.radius, 0.08, 8, 32]} />
-        <meshStandardMaterial
-          color="#000000"
-          emissive="#ffffff"
-          emissiveIntensity={2}
-          transparent
-          opacity={0.7}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
     </group>
   );
 }
@@ -408,8 +332,8 @@ export function Player() {
         </group>
       </group>
       
-      {activePowerUps.map((pu) => (
-        <PowerUpHalo key={pu.type} powerUp={pu} playerMeshRef={meshRef} />
+      {activePowerUps.map((pu, i) => (
+        <PowerGlow key={pu.type} powerUp={pu} slot={i} target={meshRef} />
       ))}
       
       {/* Armor effect desactivado - solo se muestra texto flotante */}
