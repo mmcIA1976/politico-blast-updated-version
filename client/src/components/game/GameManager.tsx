@@ -1,7 +1,7 @@
 import { say, sayTaunt } from "@/lib/voices";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
-import { inEntry, blockadeZ, hasRide } from "./rideConfig";
+import { entryZ, inEntry, blockadeZ, hasRide } from "./rideConfig";
 import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
@@ -56,6 +56,7 @@ const SCOOTER_INVULNERABILITY_DURATION = 1.5;
 
 const POWER_UP_TYPES: Array<"tripleShot" | "speedBoost" | "powerShot" | "rapidFire"> = ["tripleShot", "speedBoost", "powerShot", "rapidFire"];
 const BOSS_LEVELS = new Set([7, 14]);
+const SCOOTER_LEVELS = new Set([1, 2, 3, 5]); // niveles en los que sale el patinador
 
 const enemyPool: Enemy[] = [];
 
@@ -281,7 +282,8 @@ export function GameManager() {
   const frameCounter = useRef(0);
   const lastScrollUpdate = useRef(0);
   const levelEnemiesSpawned = useRef(0);
-  const scooterSpawnedForLevel = useRef(0);
+  // Patinador: en qué metro sale en este nivel (al azar en cada partida) y si ya ha salido
+  const scooterPlan = useRef({ level: 0, z: 0, done: false });
   const playerRun = useRef(0); // metros por segundo que avanza el jugador, suavizado
   const playerLastZ = useRef(0);
   const boothSpawnedLevels = useRef<Record<number, boolean>>({});
@@ -304,7 +306,7 @@ export function GameManager() {
     prevPhase.current = phase;
     if (phase === "playing" && level === 1 && !fromPause) {
       levelEnemiesSpawned.current = 0;
-      scooterSpawnedForLevel.current = 0;
+      scooterPlan.current.level = 0;
       boothSpawnedLevels.current = {};
       militantesSpawned.current = {};
       BARRENOS.forEach((b) => (b.on = false));
@@ -989,12 +991,14 @@ export function GameManager() {
       });
     }
 
-    // Spawn scooter when regular enemies are cleared (not on boss levels)
-    const isBossLevel = BOSS_LEVELS.has(level);
-    const scooterCount = enemies.filter(e => e.type === "scooter").length;
-    const enoughEnemiesSpawned = levelEnemiesSpawned.current >= 4;
-    if (!isBossLevel && (isPhase1 || isPhase2) && enoughEnemiesSpawned && currentEnemyCount === 0 && scooterSpawnedForLevel.current !== level) {
-      scooterSpawnedForLevel.current = level;
+    // Patinador: una vez por nivel, en un punto al azar del recorrido y haya o no más enemigos
+    const plan = scooterPlan.current;
+    if (plan.level !== level || (plan.done && playerPosition.z < entryZ(level) + 5)) {
+      const s0 = getLevelRangeStart(level);
+      scooterPlan.current = { level, z: s0 + levelLengthOf(level) * (0.12 + Math.random() * 0.6), done: false };
+    }
+    if (SCOOTER_LEVELS.has(level) && !scooterPlan.current.done && playerPosition.z >= scooterPlan.current.z) {
+      scooterPlan.current.done = true;
       bulletCounter++;
       // Entra patinando desde fuera de la pantalla: en unos niveles te adelanta desde atrás y en
       // otros baja desde el fondo de la calle. Por el lado contrario al tuyo, para no arrollarte
@@ -1018,7 +1022,6 @@ export function GameManager() {
       );
       
       say([27, 28]);
-      console.log(`SCOOTER SPAWNED level ${level}! Total scooters: ${scooterCount + 1}`);
     }
     
     const enemyBulletsToAdd: Array<{
