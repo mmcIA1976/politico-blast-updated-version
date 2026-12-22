@@ -15,6 +15,7 @@ import { giralda, santiago, scaled } from "./monuments";
 import { giralda2, plazaEspana2, torreOro2 } from "./sevilla2";
 import { sagradaFamilia2 } from "./sagrada";
 import { gardenRing } from "./plants";
+import { streetTree } from "./streetTrees";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 const SEG = 30; // largo de cada tramo de calle
@@ -263,28 +264,11 @@ function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?: Landm
         palm(b, s * 14.1, tz, 4.6 + rnd() * 1.2);
         continue;
       }
-      const tx = s * 14.1;
-      const size = 0.85 + rnd() * 0.3;
-      const greens = t.greens;
-      b.box([1.3, 0.03, 1.3], [tx, 0.01, tz], "#7a5f4a");
-      b.shape(trunkGeo, [tx, 0.8 * size, tz], [size, size, size], "#6b4430", 0.025);
-      b.shape(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size], pick(greens), 0.035);
-      b.shape(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size], "#66b355", 0.035);
-      b.shape(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size], "#72c25e", 0.035);
-      if (t.treeShadows) {
-        b.cast(trunkGeo, [tx, 0.8 * size, tz], [size * 1.15, size, size * 1.15]);
-        b.cast(leafGeo, [tx, 2.15 * size, tz], [1.05 * size, 0.95 * size, 1.05 * size]);
-        b.cast(leafGeo, [tx + 0.45 * size, 2.55 * size, tz - 0.25 * size], [0.7 * size, 0.65 * size, 0.7 * size]);
-        b.cast(leafGeo, [tx - 0.4 * size, 2.7 * size, tz + 0.3 * size], [0.6 * size, 0.55 * size, 0.6 * size]);
-      }
-      // Naranjos: naranjas asomando entre las hojas
-      if (t.oranges) {
-        for (let k = 0; k < 7; k++) {
-          const a = rnd() * Math.PI * 2;
-          const y = (1.9 + rnd() * 0.9) * size;
-          b.shape(leafGeo, [tx + Math.cos(a) * 0.95 * size, y, tz + Math.sin(a) * 0.95 * size], [0.13, 0.13, 0.13], "#ff8a1a", 0.015);
-        }
-      }
+      // (se gastan los mismos números al azar que antes para no cambiar los edificios)
+      rnd();
+      pick(t.greens);
+      if (t.oranges) for (let k = 0; k < 14; k++) rnd();
+      streetTree(b, s * 14.1, tz, seed + (s > 0 ? 7 : 0) + (base - 5) / 10, t.greens, { shadow: t.treeShadows, oranges: !!t.oranges });
     }
   }
   // Asfalto y aceras con textura (UV en metros / TILE para que empalmen entre tramos)
