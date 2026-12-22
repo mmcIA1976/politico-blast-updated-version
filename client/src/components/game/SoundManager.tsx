@@ -48,7 +48,7 @@ export function SoundManager() {
   const riding = useArcadeGame((s) => !!s.ride);
   const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);
   const launching = useArcadeGame((s) => !!s.launching);
-  // "Spring-Loaded Bounce": portada del juego y transiciones del helicóptero (4) y del avión (5)
+  // "Spring-Loaded Bounce": portada del juego y transición del helicóptero (4)
   const bounceMusic = useRef<HTMLAudioElement | null>(null);
   if (!bounceMusic.current && typeof Audio !== "undefined") {
     bounceMusic.current = new Audio("/sounds/spring_loaded_bounce.mp3");
@@ -56,7 +56,15 @@ export function SoundManager() {
     bounceMusic.current.loop = true;
     withBase(bounceMusic.current);
   }
-  // Música de las transiciones: "Salida de Emergencia" (mismo volumen percibido que el tema de los niveles)
+  // "16-Bit Chase": transición del avión (5). Mismo volumen percibido que tenía allí la anterior
+  const planeMusic = useRef<HTMLAudioElement | null>(null);
+  if (!planeMusic.current && typeof Audio !== "undefined") {
+    planeMusic.current = new Audio("/sounds/16_bit_chase.mp3");
+    planeMusic.current.volume = 0.257;
+    planeMusic.current.loop = true;
+    withBase(planeMusic.current);
+  }
+  // Música del resto de transiciones: "Salida de Emergencia" (mismo volumen percibido que el tema de los niveles)
   const rideMusic = useRef<HTMLAudioElement | null>(null);
   if (!rideMusic.current && typeof Audio !== "undefined") {
     rideMusic.current = new Audio("/sounds/salida_de_emergencia.mp3");
@@ -64,6 +72,8 @@ export function SoundManager() {
     rideMusic.current.loop = true;
     withBase(rideMusic.current);
   }
+  // La canción de cada transición
+  const songOf = (from: number) => (from === 5 ? planeMusic : from === 4 ? bounceMusic : rideMusic).current as FadeEl | null;
   const audioContextRef = useRef<AudioContext | null>(null);
   const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
   const playbackRateRef = useRef<number>(1.0);
@@ -119,7 +129,7 @@ export function SoundManager() {
       return;
     }
     const id = window.setInterval(() => {
-      const el = (rideFrom === 4 || rideFrom === 5 ? bounceMusic.current : rideMusic.current) as FadeEl | null;
+      const el = songOf(rideFrom);
       if (!el) return;
       const ending = rideInfo.phase === "go" && rideInfo.remain < 2.6;
       if (ending && !early.current) {
@@ -143,11 +153,12 @@ export function SoundManager() {
 
   // Las del helicóptero y el avión empiezan siempre desde el principio de la canción
   useEffect(() => {
-    if (riding && (rideFrom === 4 || rideFrom === 5) && bounceMusic.current) {
-      bounceMusic.current.pause();
-      bounceMusic.current.currentTime = 0;
+    const el = songOf(rideFrom);
+    if (riding && (rideFrom === 4 || rideFrom === 5) && el) {
+      el.pause();
+      el.currentTime = 0;
       // En el helicóptero los obuses y explosiones de los tanques la tapan más: algo más alta
-      (bounceMusic.current as FadeEl).__base = rideFrom === 4 ? 0.38 : 0.3;
+      if (rideFrom === 4) el.__base = 0.38;
     }
   }, [riding, rideFrom]);
 
@@ -166,9 +177,7 @@ export function SoundManager() {
     
     const isBossLevel = level === 7 || level === 14;
     const bounce = bounceMusic.current as FadeEl | null;
-    const useBounce = riding && (rideFrom === 4 || rideFrom === 5);
-    const ride = useBounce ? bounce : rideMusic.current;
-    const other = useBounce ? rideMusic.current : bounce;
+    const ride = songOf(rideFrom);
     
     // Portada: suena "Spring-Loaded Bounce" (el navegador no deja sonar nada hasta el primer
     // clic o tecla, así que se reintenta en ese momento)
@@ -177,6 +186,7 @@ export function SoundManager() {
       backgroundMusic2.pause();
       if (bossMusic) bossMusic.pause();
       rideMusic.current?.pause();
+      planeMusic.current?.pause();
       if (bounce && bounce.paused) {
         if (bounce.__fade) clearInterval(bounce.__fade);
         bounce.volume = 0.3; // al volver a la portada tras una partida no queda a cero
@@ -199,13 +209,14 @@ export function SoundManager() {
       fadeOut(backgroundMusic);
       fadeOut(backgroundMusic2);
       if (bossMusic) bossMusic.pause();
-      fadeOut(other);
+      for (const other of [rideMusic.current, bounce, planeMusic.current]) if (other !== ride) fadeOut(other);
       fadeIn(ride);
       return;
     }
     // Fuera de las transiciones, sus canciones se apagan poco a poco
     fadeOut(rideMusic.current);
     fadeOut(bounce);
+    fadeOut(planeMusic.current);
     
     if (phase === "playing" && !isMuted) {
       if (isBossLevel) {
