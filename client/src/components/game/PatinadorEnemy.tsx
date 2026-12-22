@@ -28,14 +28,15 @@ export function PatinadorEnemy({ id, look }: { id: string; look: PatinadorLook }
     if (Number.isNaN(S.x)) {
       S.x = e.position.x;
       S.z = e.position.z;
-      S.yaw = e.chargeDirX || e.chargeDirZ ? Math.atan2(e.chargeDirX || 0, e.chargeDirZ || 0) : Math.PI;
+      S.yaw = e.skate?.h ?? Math.PI;
     }
     const dx = e.position.x - S.x, dz = e.position.z - S.z, d = Math.hypot(dx, dz);
     S.x = e.position.x;
     S.z = e.position.z;
+    if (d > 6) S.yaw = e.skate?.h ?? S.yaw; // ha dado la vuelta fuera de la pantalla
     if (d / dt < 60) S.speed += (d / dt - S.speed) * Math.min(1, dt * 7);
     let rate = 0;
-    if (d > 0.004 && !e.dying) {
+    if (d > 0.004 && d < 6 && !e.dying) {
       const step = wrap(Math.atan2(dx, dz) - S.yaw) * Math.min(1, dt * 8);
       S.yaw += step;
       rate = step / dt;
@@ -45,8 +46,9 @@ export function PatinadorEnemy({ id, look }: { id: string; look: PatinadorLook }
     if (e.health < S.hp) S.hit = 1;
     S.hp = e.health;
     S.hit = Math.max(0, S.hit - dt / 0.35);
-    // Dispara cada 2,5 s: levanta la mano justo antes y la mantiene un instante después
-    const aim = !e.entry && !e.dying && (e.shootTimer < 0.4 || e.shootTimer > 2.2) ? 1 : 0;
+    // Suelta una mano mientras dispara
+    const ph = e.skate?.phase;
+    const aim = !e.dying && (ph === "circle" || (ph === "pass" && e.skate!.a > 0) || (e.lastShotTime !== undefined && t - e.lastShotTime < 0.35)) ? 1 : 0;
     S.shoot += (aim - S.shoot) * Math.min(1, dt * 14);
     S.crouch += ((e.charging ? 1 : 0) - S.crouch) * Math.min(1, dt * 8);
 

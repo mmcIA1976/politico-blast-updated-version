@@ -1,3 +1,4 @@
+import type { Skate } from "@/components/game/scooterMoves";
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import * as THREE from "three";
@@ -53,7 +54,7 @@ export interface Enemy {
   chargeDirX?: number;
   chargeDirZ?: number;
   charging?: boolean;
-  entry?: "behind" | "ahead" | "turn"; // patinete: cómo está entrando en pantalla
+  skate?: Skate; // patinete: en qué maniobra está (scooterMoves.ts)
   lastHitTime?: number;
   scooterPhraseTime?: number;
   lastShotTime?: number; // para la animación de disparo (AttackFx)

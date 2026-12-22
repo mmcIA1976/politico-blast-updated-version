@@ -1,3 +1,5 @@
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
 import { blockadeZ, hasRide } from "./rideConfig";
 import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
@@ -50,8 +52,6 @@ const HIT_RADIUS_SQ = 1.0;
 const BOSS_ENRAGE_INTERVAL = 10; // Cada 10 segundos (para pruebas)
 const BOSS_ENRAGE_DURATION = 2.5; // Duración del ataque especial
 const SCOOTER_INVULNERABILITY_DURATION = 1.5;
-const SCOOTER_FAR = 54; // de aquí para allá la niebla lo tapa
-const SCOOTER_ENTRY_SPEED = 18; // el jugador anda a unos 11 (14 con el turbo)
 
 const POWER_UP_TYPES: Array<"tripleShot" | "speedBoost" | "powerShot" | "rapidFire"> = ["tripleShot", "speedBoost", "powerShot", "rapidFire"];
 const BOSS_LEVELS = new Set([7, 14]);
@@ -77,7 +77,7 @@ interface EnemySpawnSeed {
   charging?: boolean;
   lastHitTime?: number;
   scooterPhraseTime?: number;
-  entry?: Enemy["entry"];
+  skate?: Enemy["skate"];
 }
 
 const createEmptyEnemy = (): Enemy => ({
@@ -106,7 +106,7 @@ const resetEnemyForPool = (enemy: Enemy) => {
   enemy.chargeDirX = undefined;
   enemy.chargeDirZ = undefined;
   enemy.charging = false;
-  enemy.entry = undefined;
+  enemy.skate = undefined;
   enemy.lastHitTime = undefined;
   enemy.scooterPhraseTime = undefined;
 };
@@ -136,7 +136,7 @@ const spawnEnemyFromSeed = (seed: EnemySpawnSeed): Enemy => {
   enemy.chargeDirX = seed.chargeDirX;
   enemy.chargeDirZ = seed.chargeDirZ;
   enemy.charging = seed.charging;
-  enemy.entry = seed.entry;
+  enemy.skate = seed.skate;
   enemy.lastHitTime = seed.lastHitTime;
   enemy.scooterPhraseTime = seed.scooterPhraseTime;
   enemy.dying = false;
@@ -281,6 +281,8 @@ export function GameManager() {
   const lastScrollUpdate = useRef(0);
   const levelEnemiesSpawned = useRef(0);
   const scooterSpawnedForLevel = useRef(0);
+  const playerRun = useRef(0); // metros por segundo que avanza el jugador, suavizado
+  const playerLastZ = useRef(0);
   const boothSpawnedLevels = useRef<Record<number, boolean>>({});
   const militantesSpawned = useRef<Record<string, boolean>>({});
   const lastPetardero = useRef(0);
@@ -1004,9 +1006,7 @@ export function GameManager() {
         spawnEnemyFromSeed({
           id: `scooter${bulletCounter}`,
           position: { x: startX, y: 0.5, z: playerPosition.z + (fromAhead ? SCOOTER_FAR : -14) },
-          entry: fromAhead ? "ahead" : "behind",
-          chargeDirX: 0,
-          chargeDirZ: fromAhead ? -1 : 1,
+          skate: newSkate(fromAhead, side),
           health: 2,
           maxHealth: 2,
           scooterPhraseTime: currentTime,
@@ -1074,6 +1074,10 @@ export function GameManager() {
       });
     }
     
+    // (en directo: la del almacén solo se actualiza cada 5 fotogramas)
+    const runNow = (playerWorldPosition.z - playerLastZ.current) / Math.max(rawDelta, 1e-3);
+    playerLastZ.current = playerWorldPosition.z;
+    if (Math.abs(runNow) < 40) playerRun.current += (runNow - playerRun.current) * Math.min(1, delta * 4);
     const monument = monumentZone(level);
     mutateEnemies((currentEnemies) => {
       let enemies = enemiesToSpawn.length > 0 ? [...currentEnemies, ...enemiesToSpawn] : currentEnemies;
@@ -1102,124 +1106,36 @@ export function GameManager() {
         let newX = enemy.position.x;
         let newZ = enemy.position.z;
         
-        // Scooter: traza dirección del jugador y carga en línea recta
-        if (enemy.type === "scooter" && enemy.entry) {
-          // Entrada patinando: serpentea por su carril y, ya delante de ti, se da la vuelta en curva
-          let entry: Enemy["entry"] = enemy.entry;
-          const lane = enemy.initialX;
-          const ahead = enemy.position.z - playerPosition.z;
-          if (entry === "behind" && ahead > 13) entry = "turn";
-          let dirX = enemy.chargeDirX || 0, dirZ = enemy.chargeDirZ || 1;
-          let speed = SCOOTER_ENTRY_SPEED, turnRate = 2.6;
-          let tx = lane + Math.sin(age * 4.2) * 2, tz = enemy.position.z + (entry === "ahead" ? -7 : 7);
-          // Rodea la plaza si está en medio de la calle
-          if (monument && Math.abs(monument.x) < 1 && Math.abs(tz - monument.z) < monument.r + 5) tx = Math.sign(lane) * (monument.r + 2);
-          if (entry === "turn") {
-            speed = 12;
-            turnRate = 4.2;
-            tx = 0;
-            tz = playerPosition.z + 6;
-          }
-          const want = Math.atan2(tx - enemy.position.x, tz - enemy.position.z);
-          const now = Math.atan2(dirX, dirZ);
-          const diff = Math.atan2(Math.sin(want - now), Math.cos(want - now));
-          const h = now + Math.max(-turnRate * delta, Math.min(turnRate * delta, diff));
-          dirX = Math.sin(h);
-          dirZ = Math.cos(h);
-          newX += dirX * speed * delta;
-          newZ += dirZ * speed * delta;
-          // Termina la entrada cuando ya viene de cara y lo tienes delante
-          const done = entry === "turn" ? Math.abs(diff) < 0.35 : entry === "ahead" && ahead < 13;
-          return { ...enemy, entry: done ? undefined : entry, chargeDirX: dirX, chargeDirZ: dirZ, position: { x: newX, y: enemy.position.y, z: newZ } };
-        }
+        // Patinete: entra, se coloca y ataca de cuatro maneras (ver scooterMoves.ts)
         if (enemy.type === "scooter") {
-          const chargeSpeed = 12;
-          const approachSpeed = 8;
-          const distToPlayerX = playerPosition.x - enemy.position.x;
-          const distToPlayerZ = playerPosition.z - enemy.position.z;
-          const distToPlayer = Math.sqrt(distToPlayerX * distToPlayerX + distToPlayerZ * distToPlayerZ);
-          
-          if (!enemy.charging) {
-            // Fase de aproximación: ir rápido hacia posición delante del jugador
-            const targetX = Math.sin(age * 1.5) * 5;
-            const targetZ = playerPosition.z + 10;
-            const dxTarget = targetX - enemy.position.x;
-            const dzTarget = targetZ - enemy.position.z;
-            const distTarget = Math.sqrt(dxTarget * dxTarget + dzTarget * dzTarget);
-            if (distTarget > 0.5) {
-              newX = enemy.position.x + (dxTarget / distTarget) * approachSpeed * delta;
-              newZ = enemy.position.z + (dzTarget / distTarget) * approachSpeed * delta;
-            } else {
-              newX = targetX;
-              newZ = targetZ;
-            }
-            
-            // Iniciar carga cuando: está cerca de su posición objetivo, delante del jugador, y visible
-            const nearTarget = distTarget < 3;
-            const aheadOfPlayer = enemy.position.z > playerPosition.z + 5;
-            const withinView = Math.abs(enemy.position.x) < 12;
-            if (nearTarget && aheadOfPlayer && withinView && age > 1.5) {
-              const dx = playerPosition.x - enemy.position.x;
-              const dz = playerPosition.z - enemy.position.z;
-              const mag = Math.sqrt(dx * dx + dz * dz);
-              console.log("SCOOTER CARGA! dirección fijada hacia jugador");
-              return {
-                ...enemy,
-                position: { x: newX, y: enemy.position.y, z: newZ },
-                charging: true,
-                chargeDirX: mag > 0.1 ? dx / mag : 0,
-                chargeDirZ: mag > 0.1 ? dz / mag : -1,
-                shootTimer: enemy.shootTimer - delta <= 0 ? 2.5 : enemy.shootTimer - delta,
-              };
-            }
-          } else {
-            // Fase de carga: seguir en LÍNEA RECTA con la dirección fijada
-            const dirX = enemy.chargeDirX || 0;
-            const dirZ = enemy.chargeDirZ || -1;
-            newX = enemy.position.x + dirX * chargeSpeed * delta;
-            newZ = enemy.position.z + dirZ * chargeSpeed * delta;
-            
-            // Si ya pasó de largo al jugador o se fue lejos, volver a aproximación
-            const passedPlayer = enemy.position.z < playerPosition.z - 8;
-            const tooFarSide = Math.abs(enemy.position.x) > 20;
-            const tooFarAhead = enemy.position.z > playerPosition.z + 25;
-            if (passedPlayer || tooFarSide || tooFarAhead) {
-              return {
-                ...enemy,
-                position: { x: newX, y: enemy.position.y, z: newZ },
-                charging: false,
-                chargeDirX: 0,
-                chargeDirZ: 0,
-                shootTimer: enemy.shootTimer - delta <= 0 ? 2.5 : enemy.shootTimer - delta,
-              };
-            }
-          }
-          
-          // Scooter dispara al jugador (cada 2.5 segundos)
-          const newShootTimer = enemy.shootTimer - delta;
-          if (newShootTimer <= 0 && enemyBulletCount < maxEnemyBullets) {
-            const dx = playerPosition.x - newX;
-            const dz = playerPosition.z - newZ;
-            const dist = Math.sqrt(dx * dx + dz * dz);
-            if (dist > 0.1) {
-              bulletCounter++;
-              sfxEnemyShot();
-              vfx("muzzle", newX, enemy.position.y + 1, newZ, dx / dist, dz / dist);
-              enemyBulletsToAdd.push({
-                id: `sb${bulletCounter}`,
-                position: { x: newX, y: enemy.position.y + 1, z: newZ },
-                direction: { x: dx / dist, y: 0, z: dz / dist },
-                speed: 16, // antes 8: iban demasiado lentas
-                fromPlayer: false,
-              });
-            }
+          const step = skateStep(enemy, { px: playerWorldPosition.x, pz: playerWorldPosition.z, pv: playerRun.current, dt: delta, time: currentTime, zMax: hasRide(level) ? blockadeZ(level) - 3 : Infinity, monument });
+          newX = step.x;
+          newZ = step.z;
+          const phase = step.skate.phase;
+          const entering = phase === "behind" || phase === "ahead" || phase === "turn";
+          const distToPlayer = Math.hypot(playerPosition.x - newX, playerPosition.z - newZ);
+          let shotTime = enemy.lastShotTime;
+          if (step.shoot && enemyBulletCount + enemyBulletsToAdd.length < maxEnemyBullets && distToPlayer > 2.5) {
+            const dx = (playerPosition.x - newX) / distToPlayer;
+            const dz = (playerPosition.z - newZ) / distToPlayer;
+            bulletCounter++;
+            shotTime = currentTime;
+            sfxEnemyShot();
+            vfx("muzzle", newX + dx * 0.9, enemy.position.y + 1, newZ + dz * 0.9, dx, dz);
+            enemyBulletsToAdd.push({
+              id: `sb${bulletCounter}`,
+              position: { x: newX + dx * 0.9, y: enemy.position.y + 1, z: newZ + dz * 0.9 },
+              direction: { x: dx, y: 0, z: dz },
+              speed: 16,
+              fromPlayer: false,
+            });
           }
           
           // Colisión con el jugador (atropello) - daña pero sigue su curso
           const lastHit = enemy.lastHitTime || 0;
           const hitCooldown = currentTime - lastHit > 2.0;
           let newLastHitTime = lastHit;
-          if (distToPlayer < 1.8 && (currentTime - enemy.spawnTime) > 1.5 && hitCooldown) {
+          if (distToPlayer < 1.8 && !entering && hitCooldown) {
             playPlayerDamage();
             if (!consumeArmorCharge()) {
               loseLife();
@@ -1228,31 +1144,13 @@ export function GameManager() {
             console.log("SCOOTER HIT PLAYER! daño absorbido?",);
           }
           
-          let newScooterPhraseTime = enemy.scooterPhraseTime || enemy.spawnTime;
-          if (currentTime - newScooterPhraseTime > 8) { // Aumentado de 5s a 8s
-            newScooterPhraseTime = currentTime;
-            // Optimización: Frases de scooter comentadas para mejor rendimiento
-            // const scooterPhrases = [
-            //   "¡¡Un segarro amego!!",
-            //   "¡¡De las pagas cobro más que tú pringao!!",
-            // ];
-            // const lastP = useAudio.getState().lastPhrase;
-            // const available = scooterPhrases.filter(p => p !== lastP);
-            // const chosen = available[Math.floor(Math.random() * available.length)] || scooterPhrases[0];
-            // useAudio.setState({ lastPhrase: chosen, lastPhraseTime: Date.now() });
-            // const utt = new SpeechSynthesisUtterance(chosen);
-            // utt.lang = "es-ES";
-            // utt.rate = 1.1;
-            // utt.pitch = 0.9;
-            // speechSynthesis.speak(utt);
-          }
-          
           return {
             ...enemy,
             position: { x: newX, y: enemy.position.y, z: newZ },
-            shootTimer: newShootTimer <= 0 ? 2.5 : newShootTimer,
+            skate: step.skate,
+            charging: phase === "aim" || phase === "charge" || phase === "zigzag",
+            lastShotTime: shotTime,
             lastHitTime: newLastHitTime,
-            scooterPhraseTime: newScooterPhraseTime,
           };
         }
         
