@@ -14,6 +14,7 @@ export type CityTheme = {
   oranges?: boolean; // naranjos de Sevilla
   treeShadows?: boolean; // los árboles de la acera y las casas dan sombra
   shadeTint?: [number, number, number]; // color de las sombras pintadas (azul frío si no se dice)
+  shadeOpacity?: number; // fuerza de las sombras pintadas (1 si no se dice)
   monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
   // Niveles de parque: paseo de arena entre jardines
   park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1; retiro?: boolean };
@@ -35,8 +36,8 @@ export type CityTheme = {
 export const CITY_THEMES: Record<number, CityTheme> = {
   1: {
     name: "Santiago de Compostela",
-    sky: "#c9d3dc",
-    fog: [26, 82],
+    sky: "#b9c3cd",
+    fog: [24, 78],
     road: "#565a72",
     sidewalk: "#b9b2a2",
     walls: ["#a9a393", "#b5ae9d", "#9c968a", "#c9c2b0", "#e9e4d8", "#d9b98a"],
@@ -44,9 +45,10 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     litWindows: 0.3,
     style: "galicia",
     trim: "#e9e4d8",
-    // Cielo azulado y sol cálido: la sombra queda fría y la luz resalta
-    hemi: ["#b4c9fb", "#5c668c", 1.3],
-    sun: { color: "#ffe8c2", intensity: 2.2, height: 13, z: 10.5 },
+    // Llueve: el sol llega velado por las nubes, casi sin color, y las sombras quedan suaves
+    hemi: ["#bccbea", "#656c86", 1.78],
+    sun: { color: "#ede6d8", intensity: 1.4, height: 13, z: 10.5 },
+    shadeOpacity: 0.65,
     greens: ["#4f9a4a", "#5aa84f", "#478f45"],
     treeShadows: true,
     monument: { kind: "santiago", side: -1, layout: "side" },

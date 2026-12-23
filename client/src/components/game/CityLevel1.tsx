@@ -391,7 +391,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   const glows = useRef<(THREE.Mesh | null)[]>([]);
   const casts = useRef<(THREE.Mesh | null)[]>([]);
   const shades = useRef<(THREE.Mesh | null)[]>([]);
-  const shadeMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), []);
+  const shadeMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: theme.shadeOpacity ?? 1 }), [theme]);
   // Invisible: solo cuenta para la sombra
   const castMat = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), []);
   const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), []);
