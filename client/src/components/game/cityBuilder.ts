@@ -30,6 +30,7 @@ export function builder() {
   const glow: THREE.BufferGeometry[] = [];
   const casts: THREE.BufferGeometry[] = [];
   const shadePos: number[] = [], shadeCol: number[] = [];
+  let tint: V3 = [0.012, 0.02, 0.085];
   // De noche estos colores (ventanas encendidas) pasan al canal de luz propia
   let glowColors: Set<string> | null = null;
   const shadeGeo = () => {
@@ -43,6 +44,9 @@ export function builder() {
   return {
     setGlowColors(colors: string[] | null) {
       glowColors = colors ? new Set(colors.map((c) => c.toLowerCase())) : null;
+    },
+    setShadeTint(c: V3) {
+      tint = c;
     },
     // Pieza que brilla por sí misma (farolillos, cristales iluminados)
     glow(geometry: THREE.BufferGeometry, pos: V3, scale: V3, color: string) {
@@ -101,7 +105,7 @@ export function builder() {
     shade([a, b, c, d]: [V3, V3, V3, V3], k: [number, number, number, number]) {
       const push = (p: V3, i: number) => {
         shadePos.push(...p);
-        shadeCol.push(0.012, 0.02, 0.085, k[i]);
+        shadeCol.push(...tint, k[i]);
       };
       push(a, 0), push(b, 1), push(c, 2), push(a, 0), push(c, 2), push(d, 3);
     },

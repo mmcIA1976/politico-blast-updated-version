@@ -13,7 +13,7 @@ import { castanera, farolillos, plazaEspana, torreDelOro } from "./sevilla";
 import { levelStart } from "./rideConfig";
 import { giralda, santiago, scaled } from "./monuments";
 import { giralda2, plazaEspana2, torreOro2 } from "./sevilla2";
-import { sagradaFamilia2 } from "./sagrada";
+import { sagradaFamilia2, sagradaShadow } from "./sagrada";
 import { gardenRing } from "./plants";
 import { streetTree } from "./streetTrees";
 import { setStreetTrees } from "./walkers";
@@ -79,6 +79,7 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
   const trees: { x: number; z: number }[] = []; // para que los paseantes los esquiven
   const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)];
   const b = builder();
+  if (t.shadeTint) b.setShadeTint(t.shadeTint);
   if (t.night) b.setGlowColors(["#ffe9a8", "#ffe08a"]);
   const mid = SEG / 2;
 
@@ -131,7 +132,7 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
         for (const zz of [CROSS_Z0, CROSS_Z1]) b.box([27, 0.14, 0.35], [s * 26.4, -0.02, zz], "#f2e6d0");
       }
     }
-    if (!plaza && seed % 4 === 0) flowerStall(b, rnd, 17.6, 22.5);
+    if (!plaza && seed % 4 === 0) flowerStall(b, rnd, 17.6, 22.5, t.treeShadows);
   }
 
   // Rotonda de verdad: isla ajardinada, marcas circulares, ceda el paso e isletas
@@ -149,7 +150,10 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
       b.box([0.9, 0.22, 2.4], [0, 0.11, zz + (zz < mid ? -1 : 1)], "#f2e6d0", 0.04);
     }
     const mb = scaled(b, 0, mid, 0.5, 0.3, 0.3);
-    if (t.monument?.kind === "sagrada") sagradaFamilia2(scaled(b, 0, mid, 0.5, 0.3, 0.3), 0, mid);
+    if (t.monument?.kind === "sagrada") {
+      sagradaFamilia2(mb, 0, mid);
+      if (t.treeShadows) sagradaShadow(mb, 0, mid);
+    }
     else if (t.monument?.kind === "giralda") giralda(mb, 1.5, mid + 3);
     else if (t.monument?.kind === "santiago") santiago(mb, 0, mid + 1);
   }
@@ -256,8 +260,8 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
       else if (landmark.kind === "plazaespana") plazaEspana2(b, rnd, s, mid);
       else {
         fill(s, 0, LM.z0);
-        if (landmark.kind === "batllo") casaBatllo(b, rnd, s, LM.z0, LM.len);
-        else laPedrera(b, rnd, s, LM.z0, LM.len);
+        if (landmark.kind === "batllo") casaBatllo(b, rnd, s, LM.z0, LM.len, t.treeShadows);
+        else laPedrera(b, rnd, s, LM.z0, LM.len, t.treeShadows);
         fill(s, LM.z0 + LM.len, SEG);
       }
     } else if (crossing) {
@@ -278,7 +282,7 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
         // Jardincillos con bancos y árboles
         for (const zz of [mid - 4, mid + 4]) {
           b.box([5, 0.25, 3], [s * 27, 0.12, zz], "#5aa84f", 0.04);
-          if (eixample) palm(b, s * 27, zz, 5.5);
+          if (eixample) palm(b, s * 27, zz, 5.5, t.treeShadows);
           else {
             b.shape(trunkGeo, [s * 27, 0.8, zz], [1, 1, 1], "#6b4430", 0.025);
             b.shape(leafGeo, [s * 27, 2.3, zz], [1.2, 1.1, 1.2], t.greens[0], 0.035);
@@ -323,7 +327,8 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
       if (landmark && LM && s === landmark.side && tz > LM.z0 - 1 && tz < LM.z0 + LM.len + 1) continue;
       if (crossing && tz > CROSS_Z0 - 1 && tz < CROSS_Z1 + 1) continue;
       if (eixample && base === 15 && rnd() < 0.6) {
-        palm(b, s * 14.1, tz, 4.6 + rnd() * 1.2);
+        palm(b, s * 14.1, tz, 4.6 + rnd() * 1.2, t.treeShadows);
+        if (t.treeShadows) b.blob(s * 14.1, tz, 0.6, 0.6);
         continue;
       }
       // (se gastan los mismos números al azar que antes para no cambiar los edificios)

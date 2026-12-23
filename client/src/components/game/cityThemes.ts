@@ -12,7 +12,8 @@ export type CityTheme = {
   sun: { color: string; intensity: number; height: number; z?: number }; // z: de dónde viene el sol a lo largo de la calle
   greens: string[];
   oranges?: boolean; // naranjos de Sevilla
-  treeShadows?: boolean; // los árboles de la acera dan sombra
+  treeShadows?: boolean; // los árboles de la acera y las casas dan sombra
+  shadeTint?: [number, number, number]; // color de las sombras pintadas (azul frío si no se dice)
   monument?: { kind: "sagrada" | "giralda" | "santiago" | "alcala" | "serranos" | "vizcaya"; side: -1 | 1; layout: "side" | "roundabout" };
   // Niveles de parque: paseo de arena entre jardines
   park?: { path: string; lawn: string; lawnDark: string; flowers: string[]; palms?: boolean; river?: boolean; lake?: -1 | 1; alameda?: boolean; life?: boolean; turia?: boolean; ria?: -1 | 1; retiro?: boolean };
@@ -63,8 +64,11 @@ export const CITY_THEMES: Record<number, CityTheme> = {
     litWindows: 0.45,
     style: "eixample",
     trim: "#f7ead0",
-    hemi: ["#ffe2c2", "#7a4a5a", 1.3],
-    sun: { color: "#ffc08a", intensity: 1.75, height: 11 },
+    // Cielo malva y sol bajo dorado: las sombras quedan violetas y algo alargadas
+    hemi: ["#e2bfe6", "#74465a", 1.12],
+    sun: { color: "#ffbf6e", intensity: 2.75, height: 10, z: 12 },
+    treeShadows: true,
+    shadeTint: [0.06, 0.012, 0.09],
     greens: ["#3f8a52", "#4a9a5c", "#367a48"],
     monument: { kind: "sagrada", side: -1, layout: "roundabout" },
     landmarks: [

@@ -20,6 +20,7 @@ export function scaled(b: Builder, cx: number, cz: number, k: number, ky = k, ba
     // El contorno de las piezas redondeadas es relativo a su tamaño: se reduce con la escala
     shape: (geo, pos, scale, color, outline) => b.shape(geo, at(pos), [scale[0] * k, scale[1] * ky, scale[2] * k], color, outline ? outline * Math.min(k, ky) * 0.6 : 0),
     glow: b.glow ? (geo, pos, scale, color) => b.glow!(geo, at(pos), [scale[0] * k, scale[1] * ky, scale[2] * k], color) : undefined,
+    cast: b.cast ? (geo, pos, scale) => b.cast!(geo, at(pos), [scale[0] * k, scale[1] * ky, scale[2] * k]) : undefined,
     piece: b.piece ? (name, pos, rotY, scale, rc, outline) => b.piece!(name, at(pos), rotY, [scale[0] * k, scale[1] * ky, scale[2] * k], rc, outline !== undefined ? outline * Math.min(k, ky) * 1.6 : undefined) : undefined,
   };
 }

@@ -172,3 +172,29 @@ export function sagradaFamilia2(b: Builder, x: number, z: number) {
   b.box([0.06, 6, 0.06], [kx - 6, 23.2, kz], "#222222", 0);
   b.box([0.7, 0.45, 0.7], [kx - 6, 20.1, kz], "#5b5f6b", 0.03);
 }
+
+// Lo que da sombra del templo: sus volúmenes simplificados (nave, transepto, torres y cimborrio)
+const UNIT = new THREE.BoxGeometry(1, 1, 1);
+// Las torres van más altas que las de verdad: con el sol bajo, su sombra cruza la calle y llega a la
+// plaza clara, donde se recorta bien
+const TALL = 1.55;
+export function sagradaShadow(b: Builder, x: number, z: number) {
+  const cz = z + 1, fz = cz - 9.5, pz = cz + 14.1;
+  const box = (dx: number, y0: number, y1: number, zc: number, w: number, l: number) => b.cast?.(UNIT, [x + dx, (y0 + y1) / 2, zc], [w, y1 - y0, l]);
+  box(0, 0, 12, cz, 10, 19);
+  box(0, 0, 10, cz, 16, 5);
+  box(0, 12, 16, cz, 8, 17);
+  box(0, 0, 9, fz - 0.2, 12, 1.4);
+  box(0, 0, 8, pz - 0.6, 12, 1.2);
+  [-4.3, -1.6, 1.6, 4.3].forEach((dx, i) => {
+    const mid = i === 1 || i === 2;
+    b.cast?.(spire(1.15, mid ? 22 : 19.5), [x + dx, 0, fz - 0.2], [1, 1.05 * TALL, 1]);
+    b.cast?.(spire(1.05, mid ? 20 : 18), [x + dx, 0, pz - 0.6], [1, 1.05, 1]);
+  });
+  for (const [dx, dz] of [[-3.2, -2.6], [3.2, -2.6], [-3.2, 4.6], [3.2, 4.6]]) b.cast?.(spire(1.5, 25.5), [x + dx, 0, cz + dz], [1, 1.05 * TALL, 1]);
+  b.cast?.(spire(1.7, 30), [x, 0, cz + 6.2], [1, 1.05 * TALL, 1]);
+  b.cast?.(spire(2.4, 34), [x, 0, cz], [1, 1.05 * TALL, 1]);
+  box(0, 33.5 * TALL, 38 * TALL, cz, 0.6, 0.6);
+  box(0, 35.8 * TALL, 36.5 * TALL, cz, 3, 0.6);
+  box(0, 35.8 * TALL, 36.5 * TALL, cz, 0.6, 3);
+}

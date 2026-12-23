@@ -16,6 +16,9 @@ export const umbrellaSpots: { x: number; z: number }[] = [];
 export const nearTerrace = (x: number, z: number, r = 4.5) => umbrellaSpots.some((u) => Math.sign(u.x) === Math.sign(x) && Math.abs(u.z - z) < r);
 // Los peatones se arriman al bordillo al pasar junto a una terraza, sin cruzar entre las mesas
 export const walkX = (baseX: number, z: number) => (nearTerrace(baseX, z) ? Math.sign(baseX) * Math.min(16.1, Math.abs(baseX)) : baseX);
+// La lona de la sombrilla es una sola capa: sin esto solo daba sombra su borde
+const furnitureMat = mat.clone();
+furnitureMat.shadowSide = THREE.DoubleSide;
 export const UMB_R = 1.38;
 export const UMB_Y = 2.75;
 
@@ -560,7 +563,7 @@ export function Terraces({ spots, level }: { spots: TerraceSpot[]; level: number
         const side = Math.sign(s.x), f = sets[s.k % 4];
         return (
           <group key={s.k} position={[s.x, 0, s.z]}>
-            <mesh geometry={f.solid} material={mat} castShadow receiveShadow layers={NO_REFLECT} />
+            <mesh geometry={f.solid} material={furnitureMat} castShadow receiveShadow layers={NO_REFLECT} />
             <mesh geometry={f.ink} material={inkMat} layers={NO_REFLECT} />
             <group position={[BOARD[0] * side, 0, BOARD[2]]} rotation={[0, Math.PI + side * 0.45, 0]}>
               <mesh geometry={boardGeo} material={board} position={[0, 0.575, 0.153]} rotation={[-0.22, 0, 0]} layers={NO_REFLECT} />

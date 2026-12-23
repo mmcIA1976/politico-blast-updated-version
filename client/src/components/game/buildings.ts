@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { Builder } from "./monuments";
 import type { CityTheme } from "./cityThemes";
 import { andaluzFacade } from "./sevilla";
+import { footShade } from "./gaudi";
 const ball = new THREE.IcosahedronGeometry(1, 1);
 
 // Edificios de cómic con detalles según la ciudad.
@@ -435,6 +436,31 @@ function eixampleHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number
   const blind = pick(rnd, EIX_BLINDS);
   const glassCols = ["#7fc4d8", "#f2c14e", "#d96a5a", "#8fd0a8"];
 
+  // Sombras de la casa (solo si el tema las pide), como en Santiago
+  const shady = !!t.treeShadows && !!b.shade;
+  const kh = s < 0 ? (3.1 + (h - 5) * 0.45) / h : 1, hs = h * kh; // la silueta cabe entera en la acera
+  const quad = (d: number, y0: number, y1: number, a: number, e: number, k: [number, number, number, number]) => b.shade!([[out(d), y0, a], [out(d), y0, e], [out(d), y1, e], [out(d), y1, a]], k);
+  if (shady) {
+    const za = z0 + 0.15, zb = z0 + len - 0.15;
+    footShade(b, s, front, z0, len, s < 0 ? 0.65 : 1);
+    quad(0.02, 0.9, 0, za, zb, [0, 0, 0.35, 0.35]);
+    quad(0.05, G - 0.25, G - 0.85, za, zb, [0.5, 0.5, 0, 0]); // bajo la imposta
+    quad(0.1, h, h - 0.9, za, zb, [0.55, 0.55, 0, 0]); // bajo la cornisa
+    if (s < 0) {
+      // Muro, cornisa, balaustrada con jarrones y algún casetón: su perfil se dibuja en la acera
+      b.cast?.(SHADE_BOX, [s * (front + 0.6), hs / 2, zc], [0.3, hs * 1.05, L * 1.05]);
+      b.cast?.(SHADE_BOX, [out(0.05), hs + 0.1, zc], [0.8, 0.3, (L + 0.3) * 1.05]);
+      b.cast?.(SHADE_BOX, [out(-0.1), hs + 1.0, zc], [0.34, 0.16, L * 1.05]);
+      const m = Math.max(4, Math.round(L / 0.85));
+      for (let i = 0; i <= m; i++) b.cast?.(SHADE_BOX, [out(-0.1), hs + 0.6, z0 + 0.35 + (i * (len - 0.7)) / m], [0.26, 0.8, 0.26]);
+      for (const z of [z0 + 0.5, zc, z0 + len - 0.5]) b.cast?.(VASE, [out(-0.1), hs + 1.36, z], [0.27, 0.42, 0.27]);
+      const k = Math.abs(Math.sin(z0 * 12.9 + h * 7.7));
+      if (k > 0.4) b.cast?.(SHADE_BOX, [out(-0.5), hs + 1.0, z0 + len * (0.25 + k * 0.4)], [0.5, 2.0, 1.8]);
+    } else {
+      b.cast?.(SHADE_BOX, [out(0.12), h + 0.2, zc], [0.62, 0.4, L + 0.2]);
+    }
+  }
+
   // Bajos de piedra: escaparates altos con arco rebajado, portal de madera con montante
   for (let i = 0; i < n; i++) piece("wall", [px, 0, cellZ(i)], rot, [S, G, cw], stone, 0);
   const portal = Math.floor(rnd() * n);
@@ -448,8 +474,17 @@ function eixampleHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number
     b.box([0.12, 2.6, cw * 0.8], [out(0.06), 1.45, z], DARK, 0.04);
     b.box([0.14, 1.9, cw * 0.68], [out(0.1), 1.4, z], rnd() < 0.7 ? "#ffd98a" : "#9fd8ff", 0);
     b.box([0.2, 0.22, cw * 0.86], [out(0.12), 2.85, z], trim, 0.03);
+    if (shady) quad(0.18, 2.35, 1.7, z - cw * 0.34, z + cw * 0.34, [0.55, 0.55, 0, 0]);
   }
-  if (rnd() < 0.7) b.box([1.1, 0.2, Math.min(L - 1, 4.5)], [out(0.55), 2.95, zc], pick(rnd, t.awnings), 0.08);
+  if (rnd() < 0.7) {
+    const aw = Math.min(L - 1, 4.5);
+    b.box([1.1, 0.2, aw], [out(0.55), 2.95, zc], pick(rnd, t.awnings), 0.08);
+    if (shady) {
+      quad(0.19, 2.85, 1.3, zc - aw / 2, zc + aw / 2, [0.6, 0.6, 0, 0]);
+      if (s > 0) b.cast?.(SHADE_BOX, [out(0.6), 2.95, zc], [1.1, 0.14, aw]);
+      else b.shade!([[out(0), 0.016, zc - aw / 2], [out(0), 0.016, zc + aw / 2], [out(1.5), 0.016, zc + aw / 2], [out(1.5), 0.016, zc - aw / 2]], [0.35, 0.35, 0, 0]);
+    }
+  }
   b.box([0.34, 0.26, L], [out(0.14), G - 0.12, zc], trim, 0.05);
 
   // Plantas
@@ -472,6 +507,13 @@ function eixampleHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number
         for (const d of [-cw * 0.25, 0, cw * 0.25]) b.box([0.06, wh, 0.06], [out(0.99), wy, wz + d], trim, 0);
         b.box([1.05, 0.22, cw * 0.96], [out(0.5), y + fh * 0.93, wz], trim, 0.04);
         b.shape(new THREE.CylinderGeometry(0.5, 0.5, cw * 0.9, 16, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2 * s), [out(0.47), y + fh * 0.98, wz], [1, 0.7, 1], wall, 0.04);
+        if (shady) {
+          const a = wz - cw * 0.45, e = wz + cw * 0.45;
+          quad(0.1, G - 0.25, G - 1.2, a, e, [0.6, 0.6, 0, 0]); // debajo del mirador
+          for (const [q, dir] of [[a, -1], [e, 1]] as const) b.shade!([[out(0.05), y + fh * 0.9, q], [out(0.05), y + fh * 0.9, q + dir * 0.4], [out(0.05), y, q + dir * 0.4], [out(0.05), y, q]], [0.5, 0, 0, 0.5]);
+          quad(1.035, wy + wh / 2, wy + wh / 2 - 0.45, a, e, [0.42, 0.42, 0, 0]);
+          b.cast?.(SHADE_BOX, [out(0.47), (y + fh * 0.47) * kh, wz], [0.95, fh * 0.95 * kh, cw * 0.9]);
+        }
         continue;
       }
       const lit = rnd() < t.litWindows;
@@ -485,6 +527,19 @@ function eixampleHouse(b: Builder, rnd: Rnd, t: CityTheme, s: number, z0: number
       // Balcón de piedra con ménsulas y barandilla de forja ondulada
       const by = wy - wh / 2;
       const bw = principal ? cw * 0.96 : 1.35;
+      if (shady) {
+        const yt = wy + wh / 2, yp = yt - wh * drop;
+        quad(0.135, yp, yp - 0.28, wz - 0.39, wz + 0.39, [0.6, 0.6, 0, 0]); // bajo la persiana
+        quad(0.135, yt, by, wz + 0.39, wz + 0.22, [0.45, 0, 0, 0.45]);
+        quad(0.02, yt + 0.15, by, wz - 0.55, wz - 0.76, [0.42, 0, 0, 0.42]); // el recercado sobre el muro
+        quad(0.025, by - 0.12, by - 0.62, wz - bw / 2, wz + bw / 2, [0.6, 0.6, 0, 0]); // bajo el balcón
+        b.cast?.(SHADE_BOX, [out(0.3), (by - 0.06) * kh, wz], [0.6, 0.14, bw]);
+        if (s > 0) {
+          b.cast?.(SHADE_BOX, [out(0.58), by + 0.62, wz], [0.07, 0.08, bw]);
+          const m = Math.round(bw / 0.34);
+          for (let k = 0; k <= m; k++) b.cast?.(SHADE_BOX, [out(0.58), by + 0.32, wz - bw / 2 + (k * bw) / m], [0.06, 0.6, 0.055]);
+        }
+      }
       b.box([0.6, 0.13, bw], [out(0.3), by - 0.06, wz], trim, 0.04);
       for (const d of [-bw / 2 + 0.15, bw / 2 - 0.15]) b.box([0.4, 0.25, 0.12], [out(0.2), by - 0.25, wz + d], trim, 0.02);
       b.box([0.05, 0.05, bw], [out(0.58), by + 0.62, wz], IRON, 0);

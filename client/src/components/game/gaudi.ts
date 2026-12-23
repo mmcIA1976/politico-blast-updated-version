@@ -29,7 +29,17 @@ const mask = (() => {
   return new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.03, bevelSegments: 2 });
 })();
 const disc = new THREE.CylinderGeometry(1, 1, 1, 14).rotateZ(Math.PI / 2);
-export function casaBatllo(b: Builder, rnd: Rnd, s: number, z0: number, len: number, front = 20) {
+const UNIT = new THREE.BoxGeometry(1, 1, 1);
+const CONE = new THREE.CylinderGeometry(0.45, 1, 1, 8);
+// Pie de la fachada: la acera se oscurece al acercarse
+export function footShade(b: Builder, s: number, front: number, z0: number, len: number, k: number) {
+  const fx = s * front;
+  const q = (d0: number, d1: number, k0: number, k1: number) => b.shade?.([[fx - s * d0, 0.014, z0], [fx - s * d0, 0.014, z0 + len], [fx - s * d1, 0.014, z0 + len], [fx - s * d1, 0.014, z0]], [k0 * k, k0 * k, k1 * k, k1 * k]);
+  q(0, 0.9, 0.6, 0.32);
+  q(0.9, 2.6, 0.32, 0);
+}
+
+export function casaBatllo(b: Builder, rnd: Rnd, s: number, z0: number, len: number, shadow = false, front = 20) {
   const depth = 8;
   const h = 12.5;
   const zc = z0 + len / 2;
@@ -40,6 +50,7 @@ export function casaBatllo(b: Builder, rnd: Rnd, s: number, z0: number, len: num
   const sand = "#d9c6a0";
   const bone = "#f0e8d6";
 
+  if (shadow) footShade(b, s, front, z0, len, 1);
   // Cuerpo con fondo claro y trencadís: más azul arriba, más verde abajo, con toques ocre
   b.box([depth, h, L], [cx, h / 2, zc], "#a9cfd6", 0.14);
   const blues = ["#3d8fd1", "#5aa6dc", "#8fd0e8", "#2f6fb0"];
@@ -118,7 +129,7 @@ const lumpG = new THREE.DodecahedronGeometry(1, 0);
 // Fachada de piedra que ondula como el mar (franjas continuas por planta), ventanales oscuros,
 // balcones de hierro retorcido como algas y azotea con escaleras de trencadís y las chimeneas
 // "guerreros" con casco.
-export function laPedrera(b: Builder, rnd: Rnd, s: number, z0: number, len: number, front = 20) {
+export function laPedrera(b: Builder, rnd: Rnd, s: number, z0: number, len: number, shadow = false, front = 20) {
   const depth = 9;
   const h = 11.5;
   const zc = z0 + len / 2;
@@ -132,6 +143,16 @@ export function laPedrera(b: Builder, rnd: Rnd, s: number, z0: number, len: numb
 
   b.box([depth, h, L], [cx, h / 2, zc], stoneDark, 0.14);
   b.box([0.1, h - 0.6, L - 0.2], [out(0.02), h / 2, zc], "#2b2438", 0); // huecos al fondo
+  if (shadow) {
+    footShade(b, s, front, z0, len, 0.65);
+    // Azotea ondulada y chimeneas "guerreros", a la altura que cabe en la acera
+    const H = 6;
+    for (let z = z0 + 0.5; z < z0 + len; z += 0.7) {
+      const top = H + Math.sin(z * 0.55) * 0.45;
+      b.cast?.(UNIT, [s * (front + 0.5), top / 2, z], [0.4, top * 1.05, 0.78]);
+    }
+    for (const [dz, r, t] of [[2.2, 1.0, 1.3], [5.2, 0.36, 1.5], [6.6, 0.36, 1.2], [len - 5, 0.36, 1.5], [len - 2.2, 1.0, 1.3]]) b.cast?.(CONE, [s * (front + 0.5), H + t / 2, z0 + dz], [r, t, r]);
+  }
   // Franjas onduladas continuas (tubos aplanados que avanzan y retroceden)
   const wave = (z: number, f: number) => 0.45 + 0.4 * Math.sin(z * 0.62 + f * 1.3);
   for (let y = 0.5, f = 0; y < h; y += 2.15, f++) {
@@ -195,8 +216,17 @@ export function trencadisBench(b: Builder, rnd: Rnd, x: number, z: number, len =
 }
 
 // ---------- Quiosco de flores de la Rambla ----------
-export function flowerStall(b: Builder, rnd: Rnd, x: number, z: number) {
+export function flowerStall(b: Builder, rnd: Rnd, x: number, z: number, shadow = false) {
   const s = Math.sign(x) || 1;
+  if (shadow) {
+    b.cast?.(UNIT, [x, 1.1, z], [2, 2.2, 3]);
+    b.cast?.(UNIT, [x, 2.35, z], [2.6, 0.18, 3.6]);
+    b.cast?.(UNIT, [x - s * 1.4, 2.15, z], [0.6, 0.12, 3.8]);
+    // Suelo oscuro alrededor y bajo los cubos de flores
+    const q = (x0: number, x1: number, k0: number, k1: number) => b.shade?.([[x0, 0.014, z - 1.6], [x0, 0.014, z + 1.6], [x1, 0.014, z + 1.6], [x1, 0.014, z - 1.6]], [k0, k0, k1, k1]);
+    q(x - s * 1, x - s * 1.9, 0.6, 0.4);
+    q(x - s * 1.9, x - s * 2.4, 0.4, 0);
+  }
   b.box([2, 2.2, 3], [x, 1.1, z], "#2f6a4a", 0.06);
   b.box([2.6, 0.18, 3.6], [x, 2.35, z], "#1f4a34", 0.05);
   b.box([0.6, 0.12, 3.8], [x - s * 1.4, 2.15, z], "#e8392f", 0.04);
@@ -217,7 +247,11 @@ export function flowerStall(b: Builder, rnd: Rnd, x: number, z: number) {
 // ---------- Palmera ----------
 const palmLeaf = (a: number) => new THREE.BoxGeometry(0.35, 0.06, 1.9).translate(0, 0, 0.95).rotateX(0.45).rotateY(a);
 const LEAVES = Array.from({ length: 7 }, (_, i) => palmLeaf((i / 7) * Math.PI * 2));
-export function palm(b: Builder, x: number, z: number, h = 5) {
+export function palm(b: Builder, x: number, z: number, h = 5, shadow = false) {
+  if (shadow) {
+    b.cast?.(UNIT, [x + Math.sin(h * 0.15) * 0.2, h / 2, z], [0.34, h, 0.34]);
+    LEAVES.forEach((g) => b.cast?.(g, [x + Math.sin(h * 0.3) * 0.2, h + 0.1, z], [1.15, 1, 1.15]));
+  }
   for (let y = 0; y < h; y += 0.5) b.box([0.32, 0.52, 0.32], [x + Math.sin(y * 0.3) * 0.2, y + 0.25, z], (y * 2) % 2 ? "#a87a4a" : "#8f6538", 0.03);
   LEAVES.forEach((g, i) => b.shape(g, [x + Math.sin(h * 0.3) * 0.2, h + 0.1, z], [1, 1, 1], i % 2 ? "#3a9a44" : "#2f8a3a", 0.03));
 }
