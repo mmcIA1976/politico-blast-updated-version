@@ -470,8 +470,14 @@ function BarcelonaLife() {
     });
 
     const st = statue.current;
-    if (st.z < pz - 16) st.z += 75;
-    while (inSideStreet(3, st.z, 2.5) || clearance(st.x, st.z) < 1.9) st.z += 3; // nunca en la boca de una calle lateral ni pegada a una terraza o un quiosco
+    // Se recoloca más adelante solo si queda acera antes de la barricada, y con intentos contados
+    // (nunca en la boca de una calle lateral ni pegada a una terraza o un quiosco)
+    const bad = (z: number) => inSideStreet(3, z, 2.5) || clearance(st.x, z) < 1.9;
+    if (st.z < pz - 16 || bad(st.z)) {
+      let z = st.z < pz - 16 ? st.z + 75 : st.z;
+      for (let n = 0; n < 15 && bad(z); n++) z += 3;
+      if (!bad(z)) st.z = z;
+    }
     if (statueRef.current) statueRef.current.position.set(st.x, 0, st.z);
     if (statueBody.current) {
       const near = Math.hypot(playerWorldPosition.x - st.x, pz - st.z) < 6;
@@ -793,7 +799,7 @@ function SevillaLife() {
     });
     for (const [st, ref] of [[seller.current, sellerRef], [guitar.current, guitarRef]] as const) {
       if (st.z < pz - 16) st.z += 80;
-      while (nearTerrace(st.x, st.z, 3.5)) st.z += 5;
+      for (let n = 0; n < 15 && nearTerrace(st.x, st.z, 3.5); n++) st.z += 5;
       ref.current?.position.set(st.x, 0, st.z);
     }
     // La vendedora ofrece un clavel cuando pasas cerca; el guitarrista rasguea sin parar

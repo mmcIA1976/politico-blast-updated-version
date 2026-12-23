@@ -240,7 +240,7 @@ export function Player() {
     }
     prevLR.current = { left, right };
     dg.cooldown = Math.max(0, dg.cooldown - dt);
-    if (dg.request && !dg.active && dg.cooldown <= 0) {
+    if (dg.request && !dg.active && dg.cooldown <= 0 && !arrival.run) {
       dg.active = true;
       dg.t = 0;
       dg.dir = dg.request;
@@ -248,6 +248,7 @@ export function Player() {
       playDodge();
     }
     dg.request = 0;
+    if (arrival.run) dg.active = false; // en la llegada no hay voltereta (ni la que venga a medias)
     if (dg.active) {
       dg.t += dt / ROLL_TIME;
       if (dg.t >= 1) {
@@ -255,7 +256,7 @@ export function Player() {
         dg.cooldown = ROLL_COOLDOWN;
       }
       // Durante la voltereta se desplaza de lado a toda velocidad (y conserva el avance)
-      dx = dg.dir * (ROLL_DIST / ROLL_TIME) / speed;
+      dx = dg.dir * (ROLL_DIST / ROLL_TIME) / Math.max(speed, 1);
     }
     if (rollRef.current) {
       const p = dg.active ? dg.t : 0;
@@ -312,7 +313,8 @@ export function Player() {
       
       const testPos: Vec3 = { x: newX, y: localPos.current.y, z: newZ };
       
-      if (!checkCollision(testPos, obstacles)) {
+      // Nunca una posición imposible: dejaría el juego colgado
+      if (Number.isFinite(newX) && Number.isFinite(newZ) && !checkCollision(testPos, obstacles)) {
         localPos.current.x = newX;
         localPos.current.z = newZ;
       }
