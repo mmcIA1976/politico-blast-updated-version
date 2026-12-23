@@ -1298,9 +1298,9 @@ export function GameManager() {
             newZ -= delta * 2.5;
         }
         
-        // Santiago, Barcelona y Bilbao: pulpos y cangrejos van por la calzada (o el paseo), sin
+        // En las seis ciudades, pulpos y cangrejos van por la calzada (o el paseo), sin
         // subirse a la acera ni al césped, y se abren con tiempo para rodear coches y puestos
-        if (enemy.type === "politician" && (level === 1 || level === 3 || level === 6)) {
+        if (enemy.type === "politician" && level <= 6) {
           newX = roadX(enemy.movePattern, enemy.initialX, newX, newZ, useArcadeGame.getState().obstacles);
         }
         
