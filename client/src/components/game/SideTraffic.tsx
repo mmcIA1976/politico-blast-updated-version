@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -8,6 +8,8 @@ import { BCN_TRAFFIC, KenneyCar } from "./KenneyCar";
 import { CROSS_MID, sideStreetSeg } from "./CityLevel1";
 import { cityTheme } from "./cityThemes";
 import { inEntry } from "./rideConfig";
+import { SIGHT, angryCars, calm, enrage, onCar, ploughEnemies, shiver, shotAt, stepRage, type Rage } from "./angry";
+import { AngryMark } from "./AngryMark";
 import { CAR_L, canStop, crossers, roomToStop, sideCars } from "./walkers";
 
 // Tráfico de las calles laterales del Eixample: coches que cruzan la calle principal de lado a
@@ -23,8 +25,9 @@ const JOIN = 8; // carril de la principal al que se incorporan
 const L1 = START - (JOIN + R);
 const ARC = (Math.PI / 2) * R;
 const HIT_COOLDOWN = 1.6;
+const W = 1.25, L = 2.2; // medio ancho y medio largo de un coche
 
-export type SideCar = { on: boolean; kind: "cross" | "turn"; side: 1 | -1; base: number; s: number; speed: number; v: number; x: number; z: number; yaw: number };
+export type SideCar = { on: boolean; kind: "cross" | "turn"; side: 1 | -1; base: number; s: number; speed: number; v: number; x: number; z: number; yaw: number; rage?: Rage | null; ox?: number; oz?: number };
 
 // Velocidad a la que puede ir para no arrollar a un peatón que cruza ni al coche de delante
 export function yieldSpeed(c: SideCar, all: SideCar[]) {
@@ -41,7 +44,7 @@ export function yieldSpeed(c: SideCar, all: SideCar[]) {
     if (!inLane && (p.hold || dz * p.hz >= 0 || Math.abs(dz) > 4.4 || !canStop(room, c.v))) continue; // no viene a mi carril, o me espera
     stopIn(room);
   }
-  for (const o of all) if (o !== c && o.on && o.base === c.base && o.side === c.side && o.s > c.s) stopIn(o.s - c.s - CAR_L * 2 - 1);
+  for (const o of all) if (o !== c && o.on && !o.rage && o.base === c.base && o.side === c.side && o.s > c.s) stopIn(o.s - c.s - CAR_L * 2 - 1);
   return v;
 }
 
@@ -86,6 +89,7 @@ export function SideTraffic() {
   const timer = useRef(1.5);
   const lastHit = useRef(-9);
   const n = useRef(0);
+  useEffect(() => () => cars.current.forEach((c) => calm(c.rage)), []);
 
   useFrame((state, delta) => {
     if (!active) return;
@@ -121,7 +125,7 @@ export function SideTraffic() {
           const side = (Math.random() < 0.5 ? 1 : -1) as 1 | -1;
           const kind = Math.random() < 0.55 ? "cross" : "turn";
           const busy = cars.current.some((c) => c.on && c.base === k * SEG + CROSS_MID && c.side === side && c.s < 22);
-          if (!busy) Object.assign(slot, { on: true, kind, side, base: k * SEG + CROSS_MID, s: 0, speed: 7.5 + Math.random() * 2.5, v: 8 });
+          if (!busy) Object.assign(slot, { on: true, rage: null, ox: 0, oz: 0, kind, side, base: k * SEG + CROSS_MID, s: 0, speed: 7.5 + Math.random() * 2.5, v: 8 });
           n.current++;
         }
       }
@@ -129,19 +133,47 @@ export function SideTraffic() {
 
     // Los peatones miran esto antes de cruzar
     cars.current.forEach((c, i) => {
-      sideCars[i] = { on: c.on, x: c.x, z: c.z, base: c.base, mx: -c.side, v: c.v, turning: c.kind === "turn" && c.s > L1 };
+      sideCars[i] = { on: c.on, x: c.x, z: c.z, base: c.base, mx: -c.side, v: c.v, turning: !!c.rage || (c.kind === "turn" && c.s > L1) };
     });
     cars.current.forEach((c, i) => {
       const g = groups.current[i];
       if (!c.on) {
+        if (c.rage) {
+          calm(c.rage);
+          c.rage = null;
+        }
         if (g) g.visible = false;
         return;
       }
-      const v = yieldSpeed(c, cars.current);
-      c.v = v < c.v ? Math.max(v, c.v - 11 * dt) : Math.min(v, c.v + 5 * dt);
-      c.s += c.v * dt;
-      place(c);
-      const gone = c.kind === "cross" ? c.s > START * 2 : c.s > L1 + ARC && (c.z < pz - 20 || c.z > pz + 70);
+      // Un tiro tuyo: se enfada (una sola vez). Fuera de la calzada no, que ahí cruzan peatones
+      if (shotAt(c.x, c.z, c.yaw, W, L) && !c.rage && Math.abs(c.x) < 15.5 && c.z - pz < SIGHT)
+        c.rage = enrage("car", c.x, c.z, c.yaw, c.v, W, L, Math.abs(c.x) > 9 ? c.z : null);
+      const r = c.rage;
+      if (r) {
+        stepRage(r, px, pz, dt, level, 8);
+        c.x = r.x;
+        c.z = r.z;
+        c.yaw = r.h;
+        ploughEnemies(r, dt);
+      } else {
+        const v = yieldSpeed(c, cars.current);
+        c.v = v < c.v ? Math.max(v, c.v - 11 * dt) : Math.min(v, c.v + 5 * dt);
+        c.s += c.v * dt;
+        place(c);
+        // Si otro que viene enfadado lo embiste, se aparta y vuelve a su carril
+        angryCars.forEach((a) => {
+          const dx = c.x + c.ox! - a.x, dz = c.z + c.oz! - a.z, d = Math.hypot(dx, dz) || 1;
+          if (d > 3.4 || Math.abs(c.x) > 11) return;
+          c.ox! += (dx / d) * (3.4 - d) * Math.min(1, dt * 14);
+          c.oz! += (dz / d) * (3.4 - d) * Math.min(1, dt * 14);
+        });
+        const back = Math.exp(-dt * 1.6);
+        c.ox! *= back;
+        c.oz! *= back;
+        c.x += c.ox!;
+        c.z += c.oz!;
+      }
+      const gone = r ? c.z > pz + 62 : c.kind === "cross" ? c.s > START * 2 : c.s > L1 + ARC && (c.z < pz - 20 || c.z > pz + 70);
       if (gone || c.z < pz - 25) {
         c.on = false;
         if (g) g.visible = false;
@@ -150,11 +182,12 @@ export function SideTraffic() {
       if (g) {
         g.visible = true;
         g.position.set(c.x, 0, c.z);
-        g.rotation.y = c.yaw;
+        g.rotation.set(0, c.yaw, r ? shiver(r) : 0);
       }
       // Atropello
-      if (st.phase === "playing" && !playerDodge.active && t - lastHit.current > HIT_COOLDOWN && Math.hypot(px - c.x, pz - c.z) < 1.9) {
+      if (st.phase === "playing" && !playerDodge.active && t - lastHit.current > HIT_COOLDOWN && (r ? onCar(c.x, c.z, r.h, W, L, px, pz, 0.35) : Math.hypot(px - c.x, pz - c.z) < 1.9)) {
         lastHit.current = t;
+        if (r) r.mode = "pass";
         playPlayerDamage();
         if (!st.consumeArmorCharge()) st.loseLife();
       }
@@ -167,6 +200,7 @@ export function SideTraffic() {
       {cars.current.map((_, i) => (
         <group key={i} ref={(el) => (groups.current[i] = el)} visible={false}>
           <KenneyCar model={BCN_TRAFFIC[(i * 2 + 1) % BCN_TRAFFIC.length]} />
+          <AngryMark of={() => cars.current[i].rage} />
         </group>
       ))}
     </>

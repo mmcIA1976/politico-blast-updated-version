@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
 import * as THREE from "three";
@@ -14,8 +14,11 @@ import { cityTheme, monumentZone } from "./cityThemes";
 import { hasRide, inEntry, parkedBike } from "./rideConfig";
 import { furgoInfo } from "./furgoMoves";
 import { downArrow } from "./BoothIndicator";
+import { SIGHT, angryCars, calm, enrage, onCar, ploughEnemies, shiver, shotAt, stepRage, type Rage } from "./angry";
+import { AngryMark } from "./AngryMark";
 
 // Tráfico en las ciudades asfaltadas: unos pocos coches y motos circulan por la calle.
+// Si les das un tiro se enfadan y vienen a por ti (angry.ts).
 // Si te atropellan pierdes una vida (o una carga de armadura). Si chocan con un enemigo,
 // el vehículo da un volantazo y sigue, pero el enemigo no muere.
 const SLOTS = 3;
@@ -29,7 +32,7 @@ type Kind = "sedan" | "taxi" | "van" | "moto" | "carriage";
 
 type Car = {
   on: boolean; kind: Kind; color: string; lane: number; x: number; z: number; dir: 1 | -1; speed: number;
-  vx: number; yaw: number; bumpT: number; bonk: number;
+  vx: number; yaw: number; bumpT: number; bonk: number; rage?: Rage | null;
 };
 
 const SIZE: Record<Kind, { w: number; l: number }> = {
@@ -120,9 +123,11 @@ export function Traffic() {
   const pending = useRef<{ t: number; lane: number; kind: Kind; color: string } | null>(null);
   const lastHit = useRef(-9);
 
+  useEffect(() => () => cars.current.forEach((c) => calm(c.rage)), []);
   const spawn = (slot: number, c: Partial<Car>) => {
     const car = cars.current[slot];
-    Object.assign(car, { on: true, vx: 0, yaw: 0, bumpT: -9, bonk: 0 }, c);
+    calm(car.rage);
+    Object.assign(car, { on: true, rage: null, vx: 0, yaw: 0, bumpT: -9, bonk: 0 }, c);
     car.x = car.lane;
     setLooks((l) => l.map((v, i) => (i === slot ? { kind: car.kind, color: car.color } : v)));
   };
@@ -199,25 +204,48 @@ export function Traffic() {
     cars.current.forEach((c, i) => {
       const g = groups.current[i];
       if (!c.on) {
+        if (c.rage) {
+          calm(c.rage);
+          c.rage = null;
+        }
         if (g) g.visible = false;
         return;
       }
-      c.z += c.dir * c.speed * dt;
-      // Carril, rodeando la rotonda del monumento si la hay
-      let target = c.lane;
-      if (zone && zone.x === 0) {
-        const dz = c.z - zone.z;
-        const R = zone.r + 2.2;
-        if (Math.abs(dz) < R) target = Math.sign(c.lane) * Math.max(Math.abs(c.lane), Math.sqrt(R * R - dz * dz));
+      const size = SIZE[c.kind];
+      // Un tiro tuyo: se enfada (una sola vez)
+      const heading = c.rage ? c.rage.h : (c.dir > 0 ? 0 : Math.PI) + c.yaw;
+      if (shotAt(c.x, c.z, heading, size.w, size.l) && !c.rage && c.z - pz < SIGHT)
+        c.rage = enrage(c.kind === "moto" || c.kind === "carriage" ? c.kind : "car", c.x, c.z, heading, c.speed, size.w, size.l);
+      const r = c.rage;
+      if (r) {
+        r.x = c.x;
+        r.z = c.z;
+        r.vx = c.vx;
+        stepRage(r, px, pz, dt, level, level === 3 ? 8 : 9.2); // en Barcelona, sin pisar el carril bici
+        c.x = r.x;
+        c.z = r.z;
+        c.vx = r.vx;
+        if (ploughEnemies(r, dt) && t - c.bumpT > 0.5) {
+          c.bumpT = t;
+          playHit();
+        }
+      } else {
+        c.z += c.dir * c.speed * dt;
+        // Carril, rodeando la rotonda del monumento si la hay
+        let target = c.lane;
+        if (zone && zone.x === 0) {
+          const dz = c.z - zone.z;
+          const R = zone.r + 2.2;
+          if (Math.abs(dz) < R) target = Math.sign(c.lane) * Math.max(Math.abs(c.lane), Math.sqrt(R * R - dz * dz));
+        }
+        c.x += (target - c.x) * Math.min(1, dt * 2.5) + c.vx * dt;
       }
-      c.x += (target - c.x) * Math.min(1, dt * 2.5) + c.vx * dt;
       c.vx *= Math.pow(0.08, dt);
       c.yaw *= Math.pow(0.05, dt);
       c.bonk = Math.max(0, c.bonk - dt);
-      const size = SIZE[c.kind];
 
       // Contra un enemigo: volantazo, el enemigo sigue vivo
-      if (t - c.bumpT > 0.8) {
+      if (!r && t - c.bumpT > 0.8) {
         for (const e of enemies) {
           if (e.dying || e.type === "booth" || e.type === "boss") continue;
           if (Math.abs(e.position.x - c.x) < size.w + 0.6 && Math.abs(e.position.z - c.z) < size.l + 0.5) {
@@ -242,14 +270,27 @@ export function Traffic() {
         playHit();
       }
 
+      // Un vehículo enfadado aparta a los demás
+      if (!r && t - c.bumpT > 0.8)
+        angryCars.forEach((a) => {
+          if (Math.abs(c.x - a.x) > size.w + a.w + 0.2 || Math.abs(c.z - a.z) > size.l + a.l + 0.4) return;
+          const side = Math.sign(c.x - a.x) || 1;
+          c.vx = side * 10;
+          c.yaw = side * 0.6 * c.dir;
+          c.bumpT = t;
+          c.bonk = 0.7;
+          playHit();
+        });
+
       // Atropello
-      if (!playerDodge.active && t - lastHit.current > HIT_COOLDOWN && Math.abs(px - c.x) < size.w + 0.4 && Math.abs(pz - c.z) < size.l + 0.4) {
+      if (!playerDodge.active && t - lastHit.current > HIT_COOLDOWN && (r ? onCar(c.x, c.z, r.h, size.w, size.l, px, pz, 0.35) : Math.abs(px - c.x) < size.w + 0.4 && Math.abs(pz - c.z) < size.l + 0.4)) {
         lastHit.current = t;
         playPlayerDamage();
         if (!st.consumeArmorCharge()) st.loseLife();
         c.vx = (Math.sign(c.x - px) || 1) * 5;
         c.yaw = 0.4;
         c.bonk = 0.7;
+        if (r) r.mode = "pass";
       }
 
       if (Math.abs(c.z - pz) > 62 || c.z > parkedBike(level).z - 8) c.on = false;
@@ -257,12 +298,12 @@ export function Traffic() {
       if (g) {
         g.visible = c.on;
         g.position.set(c.x, 0, c.z);
-        g.rotation.y = (c.dir > 0 ? 0 : Math.PI) + c.yaw;
+        g.rotation.y = r ? r.h : (c.dir > 0 ? 0 : Math.PI) + c.yaw;
       }
       const y = yaws.current[i];
-      if (y) y.rotation.z = c.kind === "moto" ? -c.vx * 0.04 : Math.sin(t * 40) * c.bonk * 0.05;
-      wheels.current[i].forEach((w) => w && (w.rotation.x += (c.speed * dt) / 0.46));
-      horseLegs.current[i].forEach((l, k) => l && (l.rotation.x = c.kind === "carriage" ? Math.sin(t * 8 + (k % 2 ? Math.PI : 0) + (k > 1 ? 1.5 : 0)) * 0.5 : 0));
+      if (y) y.rotation.z = c.kind === "moto" ? -c.vx * 0.04 : Math.sin(t * 40) * c.bonk * 0.05 + (r ? shiver(r) : 0);
+      wheels.current[i].forEach((w) => w && (w.rotation.x += ((r ? r.v : c.speed) * dt) / 0.46));
+      horseLegs.current[i].forEach((l, k) => l && (l.rotation.x = c.kind === "carriage" ? Math.sin(t * (r ? 17 : 8) + (k % 2 ? Math.PI : 0) + (k > 1 ? 1.5 : 0)) * 0.5 : 0));
       const b = bonks.current[i];
       if (b) {
         b.visible = c.bonk > 0;
@@ -292,6 +333,7 @@ export function Traffic() {
               )
             )}
           </group>
+          <AngryMark of={() => cars.current[i].rage} moto={l.kind === "moto"} />
           <group ref={(el) => (bonks.current[i] = el)} visible={false}>
             <Billboard position={[0, 3.2, 0]}>
               <Text font={scoreFont} fontSize={0.8} color="#ffd23a" outlineWidth={0.08} outlineColor="#140d12" anchorX="center" anchorY="middle">

@@ -404,3 +404,18 @@ export function sfxSplash() {
   noise(c, crunch!, 0.75, 0.3, 2600, 380, 0.08);
   for (let i = 0; i < 6; i++) sweep(c, "sine", 520 + Math.random() * 500, 980 + Math.random() * 600, 0.05, 0.1, 0.3 + i * 0.08 + Math.random() * 0.04);
 }
+
+// Bala contra la chapa de un coche
+let lastClank = -1;
+export function sfxClank() {
+  const c = audio();
+  if (!c || c.currentTime - lastClank < 0.06) return;
+  lastClank = c.currentTime;
+  sample(["impactMetal_light_000", "impactMetal_light_001"], { vol: 0.3, rate: 1.1 });
+}
+// El conductor se enfada: dos pitidos cortos y uno largo (la moto, más agudos)
+export function sfxBeep(moto = false) {
+  const c = audio();
+  if (!c) return;
+  for (const [at, len] of [[0, 0.09], [0.14, 0.09], [0.28, 0.4]]) for (const f of moto ? [620, 780] : [415, 523]) sweep(c, "square", f, f * 0.99, len, 0.07, at);
+}
