@@ -1,3 +1,4 @@
+import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";
 import { furgoInfo } from "./furgoMoves";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
@@ -1295,6 +1296,12 @@ export function GameManager() {
             break;
           default:
             newZ -= delta * 2.5;
+        }
+        
+        // Santiago: los pulpos van por la calzada, sin subirse a la acera (papeleras, bolardos,
+        // árboles) y abriéndose con tiempo para rodear los coches aparcados
+        if (enemy.type === "politician" && level === 1) {
+          newX = roadX(enemy.movePattern, enemy.initialX, newX, newZ, useArcadeGame.getState().obstacles);
         }
         
         // Políticos que aún están lejos (recién salidos por arriba): bajan más deprisa hasta
