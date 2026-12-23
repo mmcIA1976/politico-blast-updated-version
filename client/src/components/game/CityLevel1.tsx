@@ -1,3 +1,4 @@
+import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -378,6 +379,14 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     return out;
   }, [theme, level, plazaIndex]);
   useMemo(() => setStreetTrees(level, (k) => (plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4]).trees), [level, segments, plaza, plazaIndex, specials]);
+  // Mapa de choques del jugador, sacado de los mismos tramos (de momento, Santiago)
+  useMemo(() => {
+    if (level !== 1) return;
+    const grids = new Map<object, SolidGrid>();
+    const all = [...segments, ...(plaza ? [plaza] : []), ...Array.from(specials.values())];
+    for (const s of all) grids.set(s, makeSolidGrid(s.fill, SEG));
+    setSolidMap(level, (k) => grids.get(plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4]));
+  }, [level, segments, plaza, plazaIndex, specials]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);

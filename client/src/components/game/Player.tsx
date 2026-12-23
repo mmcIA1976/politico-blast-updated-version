@@ -1,3 +1,4 @@
+import { hasSolidMap, playerBump, slideMove } from "./solidMap";
 import { arrival, stepArrival } from "./arrival";
 import { PowerGlow } from "./PowerGlow";
 import React, { useRef, useEffect, useMemo, useState } from "react";
@@ -221,7 +222,9 @@ export function Player() {
     const pressed = [forward, back, left, right, keys.shoot || touchControls.shooting, keys.grenade || touchControls.throwingGrenade, playerDodge.request !== 0]
       .reduce((m, on, i) => (on ? m | (1 << i) : m), 0);
     const auto = arrival.on ? stepArrival(dt, pressed) : 0;
-    const speed = arrival.run ? auto : normalSpeed;
+    // Al apartar a alguien pierde ritmo un instante
+    playerBump.slow = Math.max(0, playerBump.slow - dt);
+    const speed = arrival.run ? auto : normalSpeed * (playerBump.slow > 0 ? 0.65 : 1);
     if (arrival.run) {
       dx = 0;
       dz = auto > 0 ? 1 : 0;
@@ -311,10 +314,17 @@ export function Player() {
         if (hasRide(level)) newZ = Math.min(blockadeZ(level) - 1.2, newZ);
       }
       
+      if (hasSolidMap(level) && Number.isFinite(newX) && Number.isFinite(newZ)) {
+        // Choca con lo que se ve y se desliza por el borde
+        slideMove(localPos.current, newX - localPos.current.x, newZ - localPos.current.z, obstacles, playerBump.jammed);
+        localPos.current.x = Math.max(-18, Math.min(18, localPos.current.x));
+        newX = localPos.current.x;
+        newZ = localPos.current.z;
+      }
       const testPos: Vec3 = { x: newX, y: localPos.current.y, z: newZ };
       
       // Nunca una posición imposible: dejaría el juego colgado
-      if (Number.isFinite(newX) && Number.isFinite(newZ) && !checkCollision(testPos, obstacles)) {
+      if (Number.isFinite(newX) && Number.isFinite(newZ) && !hasSolidMap(level) && !checkCollision(testPos, obstacles)) {
         localPos.current.x = newX;
         localPos.current.z = newZ;
       }

@@ -9,7 +9,7 @@ import { Pigeons } from "./Pigeons";
 import { nearTerrace, UMB_R, UMB_Y, umbrellaSpots, walkX } from "./Terraces";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
-import { clearance, stepWalkers, type Stroller } from "./walkers";
+import { clearance, hitOf, stepWalkers, type Stroller } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 import { cityTheme } from "./cityThemes";
@@ -244,6 +244,40 @@ export function poseRig(r: Rig, p: Person, t: number) {
   r.foreR!.rotation.x = fx;
   // El bordón y el paraguas siguen verticales
   if (r.prop) r.prop.rotation.x = -(rx + fx) - r.torso.rotation.x;
+  poseHit(r, p);
+}
+
+// Empujón del soldado: se va de lado con los brazos abiertos, da unos pasitos para no caerse y se rehace
+function poseHit(r: Rig, p: Person) {
+  const h = hitOf(p);
+  const root = r.root!;
+  if (!h || h.t > 1.1) {
+    root.rotation.x = root.rotation.z = 0;
+    r.armL!.rotation.z = -0.08;
+    r.armR!.rotation.z = 0.08;
+    return;
+  }
+  const yaw = p.yaw ?? 0, c = Math.cos(yaw), s = Math.sin(yaw), n = Math.hypot(h.x, h.z) || 1;
+  const lx = (h.x * c - h.z * s) / n, lz = (h.x * s + h.z * c) / n; // hacia dónde, visto desde su cuerpo
+  const up = Math.min(1, h.t / 0.07), k = up * Math.exp(-h.t * 2.6);
+  const sway = k * (0.55 + 0.45 * Math.cos(h.t * 8.5));
+  root.rotation.z = -lx * 0.5 * sway;
+  root.rotation.x = lz * 0.4 * sway;
+  root.position.y = Math.max(0, Math.sin(h.t * 13)) * 0.09 * k;
+  const st = Math.sin(h.t * 19) * k;
+  r.thighL!.rotation.x = st * 0.8;
+  r.thighR!.rotation.x = -st * 0.8;
+  r.shinL!.rotation.x = 0.15 + Math.max(0, -st) * 0.9;
+  r.shinR!.rotation.x = 0.15 + Math.max(0, st) * 0.9;
+  r.armL!.rotation.z = -0.08 - 1.25 * k;
+  r.armL!.rotation.x *= 1 - k;
+  r.foreL!.rotation.x = -0.3 - 0.5 * k;
+  if (!r.prop) {
+    r.armR!.rotation.z = 0.08 + 1.25 * k;
+    r.armR!.rotation.x *= 1 - k;
+  }
+  r.head!.rotation.z = lx * 0.35 * sway;
+  if (r.phone && h.t < 0.9) r.phone.visible = false;
 }
 
 const RAIN = 520;
@@ -654,7 +688,7 @@ function SantiagoLife() {
     me.x = p.x;
     me.z = p.z;
     const others = game.enemies.filter((e) => Math.abs(e.position.x) > 11.5 && e.position.y < 2.2).map((e) => ({ x: e.position.x, z: e.position.z, vx: 0, vz: 0, r: 0.6 }));
-    if (dt > 0) stepWalkers(walkers, dt, { pz, player: me, others, threat });
+    if (dt > 0) stepWalkers(walkers, dt, { pz, player: me, others, threat, shove: true });
     walkers.forEach((w, i) => {
       const g = holders.current[i];
       if (g) {

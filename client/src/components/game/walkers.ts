@@ -1,5 +1,7 @@
 import { blockadeZ, levelStart } from "./rideConfig";
 import { cityTheme, monumentZone } from "./cityThemes";
+import { playerDodge } from "@/lib/stores/playerPositionRef";
+import { BODY_R, playerBump } from "./solidMap";
 import { CROSS_MID, CROSS_Z0, CROSS_Z1, sideStreetSeg } from "./CityLevel1";
 
 // Cómo se mueven los paseantes de Santiago (1) y Barcelona (3): un mapa con el tamaño real de lo que hay en la acera,
@@ -185,7 +187,7 @@ export type Stroller = {
   x: number; z: number; baseX: number; dir: 1 | -1; speed: number; kind: string; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
   yaw?: number; step?: number; run?: number; nav?: Nav;
 };
-type Nav = { v: number; path: { x: number; z: number }[]; plan: number; goal: { x: number; z: number; face: number; visit: boolean; left: number } | null; stuck: number; ox: number; oz: number; r: number; statue?: number };
+type Nav = { v: number; path: { x: number; z: number }[]; plan: number; goal: { x: number; z: number; face: number; visit: boolean; left: number } | null; stuck: number; ox: number; oz: number; r: number; statue?: number; hit?: number; hx?: number; hz?: number; hs?: number };
 
 const R_PLAN = 0.42; // holgura con la que se busca el camino
 const R_HARD = 0.3;
@@ -340,7 +342,54 @@ function pickStop(w: Stroller, all: Stroller[]) {
 }
 
 // fixed: cosas quietas que cambian de sitio con la partida (la estatua humana)
-export type Env = { pz: number; player: Body; others: Body[]; fixed?: Body[]; threat: (x: number, z: number) => number | null };
+export type Env = { pz: number; player: Body; others: Body[]; fixed?: Body[]; threat: (x: number, z: number) => number | null; shove?: boolean };
+const HIT = 1.5; // segundos del empujón: traspié, se rehace y te mira
+
+// El soldado se lleva a alguien por delante: sale hacia un lado dando un traspié
+function shoved(w: Stroller, me: Body, p: Body, dt: number) {
+  const nav = w.nav!;
+  const pv = Math.hypot(p.vx, p.vz), R = me.r + BODY_R;
+  const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
+  nav.hit = Math.max(0, (nav.hit ?? 0) - dt);
+  if (d < R && pv > 2 && (dx * p.vx + dz * p.vz) / pv > -0.25) {
+    const fx = p.vx / pv, fz = p.vz / pv, lat = dx * fz - dz * fx;
+    // Hacia el lado en el que ya está; si viene de frente, hacia donde haya más sitio
+    const room = (s: number) => clearance(w.x + fz * s * 1.1, w.z - fx * s * 1.1);
+    let side = nav.hit > HIT - 0.4 ? nav.hs! : Math.abs(lat) > 0.3 ? Math.sign(lat) : room(1) >= room(-1) ? 1 : -1;
+    if (nav.hit <= HIT - 0.4) {
+      if (room(side) < 0.32 && room(-side) > 0.45 && Math.abs(lat) < 0.5) side = -side;
+      const power = playerDodge.active ? 7.5 : 5;
+      nav.hs = side;
+      nav.hx = (fz * side * 0.9 + fx * 0.45) * power;
+      nav.hz = (-fx * side * 0.9 + fz * 0.45) * power;
+      nav.hit = HIT;
+      nav.goal = null;
+      nav.path = [];
+      nav.plan = 0;
+      nav.v = 0;
+      if (w.state !== "flee") {
+        w.state = "pause";
+        w.t = HIT;
+      }
+      if (!playerDodge.active) playerBump.slow = 0.22;
+      playerBump.twist = side * (fz >= 0 ? 0.55 : -0.55);
+    }
+    // Y no se quedan uno dentro del otro
+    const ux = (d ? dx / d : 0) + fz * side * 0.8, uz = (d ? dz / d : 0) - fx * side * 0.8, u = Math.hypot(ux, uz) || 1;
+    w.x += (ux / u) * (R - d) * 1.15;
+    w.z += (uz / u) * (R - d) * 1.15;
+  }
+  if (nav.hit > 0) {
+    const k = Math.exp(-(HIT - nav.hit) * 5);
+    w.x += nav.hx! * k * dt;
+    w.z += nav.hz! * k * dt;
+  }
+}
+// Para la postura: cuánto hace del empujón (s) y hacia dónde fue; null si no lo hay
+export function hitOf(w: Stroller) {
+  const n = w.nav;
+  return n?.hit ? { t: HIT - n.hit, x: n.hx!, z: n.hz! } : null;
+}
 
 export function stepWalkers(all: Stroller[], dt: number, env: Env) {
   const bodies: Body[] = all.map((w) => {
@@ -359,6 +408,7 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
   let turnOf: Stroller | null = null;
   for (const w of all) if (w.nav!.plan - dt <= 0 && (w.state === "walk" || w.state === "flee") && (!turnOf || w.nav!.plan < turnOf.nav!.plan)) turnOf = w;
   crossers.length = 0;
+  if (env.shove) playerBump.jammed.length = 0;
   all.forEach((w, i) => {
     const nav = w.nav!, me = bodies[i], side = Math.sign(w.baseX);
     // Los que quedan lejos se reciclan delante o detrás, siempre fuera de la vista y en hueco libre
@@ -488,6 +538,7 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
         }
       }
     } else if (nav.goal) face = nav.goal.face;
+    else if ((nav.hit ?? 0) > 0 && nav.hit! < HIT - 0.45) face = Math.atan2(env.player.x - w.x, env.player.z - w.z); // se vuelve a mirarte
     const hold = street !== null && mustHold(w.x, w.z, Math.cos(w.yaw!), street + CROSS_MID);
     if (hold) {
       nav.v = Math.min(nav.v, 0.4);
@@ -504,11 +555,12 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
     const turn = wrap(face - w.yaw!), rate = (w.state === "flee" ? 8 : 3.4) * dt;
     w.yaw = wrap(w.yaw! + Math.max(-rate, Math.min(rate, turn * Math.min(1, dt * 9))));
     const px = w.x, pzz = w.z;
+    if (env.shove) shoved(w, me, env.player, dt);
     w.x += Math.sin(w.yaw) * nav.v * dt;
     w.z += Math.cos(w.yaw) * nav.v * dt;
     // Nadie se mete dentro de nadie: se apartan los dos (y del jugador se aparta el paseante)
     for (const o of seen) {
-      if (o === me || env.others.includes(o)) continue;
+      if (o === me || env.others.includes(o) || (env.shove && o === env.player && (nav.hit ?? 0) > HIT - 0.5)) continue;
       const dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz), m = o.r + me.r - d;
       if (m <= 0) continue;
       const q = fixed.includes(o) ? m : Math.min(m, dt * (o === env.player ? 3.2 : 1.6));
@@ -516,6 +568,11 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
       w.z += (d ? dz / d : 0) * q;
     }
     pushOut(w, R_HARD);
+    if (env.shove) {
+      // Contra la pared y sin sitio: es él quien frena al soldado
+      const d = Math.hypot(w.x - env.player.x, w.z - env.player.z);
+      if (d < me.r + BODY_R - 0.12) playerBump.jammed.push({ x: w.x, z: w.z, r: me.r - 0.12 });
+    }
     me.x = w.x;
     me.z = w.z;
     // Atascado (dos que no se deciden): nuevo intento, y si no, media vuelta

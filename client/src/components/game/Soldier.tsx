@@ -1,3 +1,4 @@
+import { playerBump } from "./solidMap";
 import { arrival } from "./arrival";
 import { kinded } from "./surface";
 import { useEffect, useMemo, useRef } from "react";
@@ -143,7 +144,10 @@ export function Soldier({ riding = false, standing = false, noFlag = false }: { 
     // Mira siempre al frente (las balas salen hacia delante); al ir de lado gira un poco
     const side = moving ? Math.sign(dx) * (Math.abs(dx) > Math.abs(dz) * 0.3 ? 1 : 0) : 0;
     tilt.current += (side * 0.35 - tilt.current) * Math.min(1, dt * 10);
-    if (lean.current) lean.current.rotation.y = tilt.current;
+    if (lean.current) {
+      playerBump.twist *= Math.exp(-dt * 7);
+      lean.current.rotation.y = tilt.current + playerBump.twist;
+    }
 
     // Boca del fusil: el extremo más adelantado del arma
     if (gun) {
