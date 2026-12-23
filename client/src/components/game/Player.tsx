@@ -1,4 +1,4 @@
-import { hasSolidMap, playerBump, slideMove } from "./solidMap";
+import { hasSolidMap, playerBump, slideMove, trackPlayer } from "./solidMap";
 import { arrival, stepArrival } from "./arrival";
 import { PowerGlow } from "./PowerGlow";
 import React, { useRef, useEffect, useMemo, useState } from "react";
@@ -335,6 +335,8 @@ export function Player() {
     meshRef.current.position.z = localPos.current.z;
     
     updatePlayerWorldPosition(localPos.current.x, localPos.current.y, localPos.current.z);
+    trackPlayer(localPos.current.x, localPos.current.z, dt);
+    playerBump.jammed.length = 0; // la gente lo vuelve a llenar en este fotograma
     
     frameCount.current++;
     if (frameCount.current % 5 === 0) {

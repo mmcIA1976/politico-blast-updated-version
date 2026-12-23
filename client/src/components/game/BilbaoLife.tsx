@@ -1,6 +1,8 @@
-import { useMemo, useRef } from "react";
+import { placeLane, solidSlots, stepLane } from "./push";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { Part, PersonFigure, newRig, poseRig, SKINS, type Person, type Rig } from "./CityLife";
 import { cityTheme, monumentZone } from "./cityThemes";
@@ -149,6 +151,8 @@ export function BilbaoLife() {
   const chestnut = useMemo(() => [mk({ jacket: "#5a3a26", hat: true, umbrella: "#1e1e24" }), mk({ kind: "umbrella" }), mk()], []);
   const cuadrilla = useMemo(() => [mk(), mk({ jacket: "#8e3b3b" }), mk({ jacket: "#3a5a8a" }), mk({ jacket: "#5f7a4a" })], []);
 
+  const solids = useMemo(() => solidSlots("bilbao", [[1.1, 4.2], [1, 1.3], [1, 1.3], [1, 1.3], [1, 1.2], [2.8, 1.5], [0.9, 2.5], [2.1, 2.1], ...sights.map((): [number, number] => [1.5, 1.1])]), [sights]);
+  useEffect(() => solids.mount(), [solids]);
   const jogRigs = useMemo(() => joggers.map(() => newRig()), [joggers]);
   const jogRefs = useRef<(THREE.Group | null)[]>([]);
   const stopRef = useRef<THREE.Group>(null);
@@ -173,6 +177,7 @@ export function BilbaoLife() {
     // Parada del tranvía: cuando pasa, la gente sube; al rato llega gente nueva
     const sz = place(30);
     stopRef.current?.position.set(17.4, 0, sz);
+    solids.set(0, 17.2, sz - 0.3);
     if (Math.abs(tramInfo.z - sz) < 4) boarded.current = t;
     if (waitRef.current) waitRef.current.visible = t - boarded.current > 14;
     // Pescadores repartidos por la barandilla, con algún pez que salta
@@ -180,6 +185,7 @@ export function BilbaoLife() {
       let z = place(z0);
       for (const m of riaMids) if (Math.abs(z - m) < 10) z = m + (z < m ? -10 : 10);
       fishRefs.current[k]?.position.set(-12.7, 0, z);
+      solids.set(1 + k, -12.6, z + 0.25);
       const f = jumpRefs.current[k];
       if (f) {
         const u = ((t + k * 3.1) % 6) / 1.1; // salta ~1 s de cada 6
@@ -190,19 +196,33 @@ export function BilbaoLife() {
     });
     // Corredores por el paseo, en los dos sentidos
     joggers.forEach((j, i) => {
-      j.z += j.dir * j.speed * dt;
-      if (j.z < pz - 18) j.z += 84;
-      if (j.z > pz + 66) j.z -= 84;
+      stepLane(j, j.baseX, j.dir * j.speed, dt);
+      if (j.z < pz - 18) placeLane(j, j.z + 84);
+      if (j.z > pz + 66) placeLane(j, j.z - 84);
       const g = jogRefs.current[i];
       if (g) {
         g.position.set(j.x, 0, j.z);
-        g.rotation.y = j.dir > 0 ? 0 : Math.PI;
+        g.rotation.y = j.yaw ?? 0;
       }
       poseRig(jogRigs[i], j, t);
     });
-    musRef.current?.position.set(11.6, 0, place(64));
-    casRef.current?.position.set(-11.2, 0, place(40));
-    barRef.current?.position.set(11.0, 0, place(18));
+    // Sin plantarse encima de un banco del paseo
+    const obstacles = useArcadeGame.getState().obstacles;
+    const spot = (z0: number, side: number, half: number) => {
+      let z = place(z0);
+      for (const o of obstacles) if (o.position.x * side > 8 && o.size.x < 10 && Math.abs(o.position.z - z) < half + o.size.z / 2) z = o.position.z + half + o.size.z / 2;
+      return z;
+    };
+    const mz = spot(64, 1, 1.6), cz = spot(40, -1, 1.8), bz = spot(18, 1, 2.2);
+    musRef.current?.position.set(11.6, 0, mz);
+    casRef.current?.position.set(-11.2, 0, cz);
+    barRef.current?.position.set(11.0, 0, bz);
+    // Todos ellos frenan al que pasa
+    solids.set(4, 11.6, mz);
+    solids.set(5, -11.1, cz);
+    solids.set(6, 12.65, bz);
+    solids.set(7, 9.8, bz);
+    sights.forEach((s, k) => solids.set(8 + k, s.x + 0.45, s.z + 0.25));
     // Humo de las castañas
     smoke.current.forEach((m, k) => {
       if (!m) return;

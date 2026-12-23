@@ -45,7 +45,8 @@ function edt(mark: Uint8Array, want: number) {
   return d;
 }
 
-export function makeSolidGrid(geo: THREE.BufferGeometry, segLength: number): SolidGrid {
+// extra: zonas [x0, x1, z0, z1] por las que no se pasa aunque no tengan altura (agua)
+export function makeSolidGrid(geo: THREE.BufferGeometry, segLength: number, extra: number[][] = []): SolidGrid {
   seg = segLength;
   nz = Math.round((seg + PAD * 2) / CELL);
   const mark = new Uint8Array(NX * nz);
@@ -68,7 +69,14 @@ export function makeSolidGrid(geo: THREE.BufferGeometry, segLength: number): Sol
         if (ix >= 0 && ix < NX && iz >= 0 && iz < nz) mark[iz * NX + ix] = 1;
       }
   }
-  // Por dónde cabe el cuerpo viniendo de la calzada. Lo demás (dentro de los edificios, rendijas)
+  for (const [x0, x1, z0, z1] of extra)
+    for (let iz = 0; iz < nz; iz++)
+      for (let ix = 0; ix < NX; ix++) {
+        const x = X0 + (ix + 0.5) * CELL, z = (iz + 0.5) * CELL - PAD;
+        if (x > x0 && x < x1 && z > z0 && z < z1) mark[iz * NX + ix] = 1;
+      }
+  // Por dónde cabe el cuerpo viniendo de la calzada (se entra por los dos extremos del tramo:
+  // así el jardín de una glorieta, cerrado por su seto, no cuenta como sitio al que llegar). Lo demás (dentro de los edificios, rendijas)
   // cuenta como macizo: así no hay sitio donde quedarse encajado
   const r2 = (BODY_R / CELL) ** 2;
   const d = edt(mark, 1);
@@ -76,7 +84,7 @@ export function makeSolidGrid(geo: THREE.BufferGeometry, segLength: number): Sol
   const stack: number[] = [];
   for (let iz = 0; iz < nz; iz++)
     for (let ix = 0; ix < NX; ix++)
-      if (Math.abs(X0 + (ix + 0.5) * CELL) < 9 && d[iz * NX + ix] >= r2) {
+      if (Math.abs(X0 + (ix + 0.5) * CELL) < 9 && (iz < 8 || iz >= nz - 8) && d[iz * NX + ix] >= r2) {
         reach[iz * NX + ix] = 1;
         stack.push(iz * NX + ix);
       }
@@ -132,16 +140,35 @@ export function gapAt(x: number, z: number, boxes: Box[], discs: Disc[]) {
 
 const near: Box[] = [];
 // Mueve al personaje (dx, dz) deslizándose por lo que toque. Cambia pos
-export function slideMove(pos: { x: number; z: number }, dx: number, dz: number, obstacles: Box[], discs: Disc[]) {
-  const len = Math.hypot(dx, dz);
-  if (!len) return;
+export const slideMove = (pos: { x: number; z: number }, dx: number, dz: number, obstacles: Box[], discs: Disc[]) => moveBody(pos, dx, dz, obstacles, discs, BODY_R, 11);
+
+// Puestos, corrillos y estatuas, que se recolocan por el camino
+export const movingSolids = new Map<string, Box[]>();
+function gather(x: number, z: number, reach: number, obstacles: Box[]) {
   near.length = 0;
   // La plaza del monumento va en el mapa con su forma de verdad: su caja grande no cuenta
-  for (const o of obstacles) if (o.size.x < 10 && Math.abs(o.position.z - pos.z) < 5 + len && Math.abs(o.position.x - pos.x) < 5 + len) {
+  for (const o of obstacles) if (o.size.x < 10 && Math.abs(o.position.z - z) < reach && Math.abs(o.position.x - x) < reach) {
     // Entre un coche aparcado y el bordillo no se pasa: ahí solo se quedaría encajado
     const kerb = o.size.z === 4.4 && Math.abs(o.position.x) > 11 ? 0.6 : 0;
     near.push(kerb ? { position: { x: o.position.x + (Math.sign(o.position.x) * kerb) / 2, z: o.position.z }, size: { x: o.size.x + kerb, z: o.size.z } } : o);
   }
+  movingSolids.forEach((list) => {
+    for (const o of list) if (Math.abs(o.position.z - z) < reach && Math.abs(o.position.x - x) < reach) near.push(o);
+  });
+}
+// Hueco libre en un punto cualquiera
+export function gapHere(x: number, z: number, obstacles: Box[]) {
+  gather(x, z, 4, obstacles);
+  return gapAt(x, z, near, NONE);
+}
+const NONE: Disc[] = [];
+let bodyR = BODY_R;
+// Lo mismo para cualquiera: r es lo que ocupa y detour cuántos pasos de 15 cm da para rodear algo
+export function moveBody(pos: { x: number; z: number }, dx: number, dz: number, obstacles: Box[], discs: Disc[], r: number, detour: number) {
+  const len = Math.hypot(dx, dz);
+  if (!len) return;
+  bodyR = r;
+  gather(pos.x, pos.z, 5 + len, obstacles);
   const steps = Math.ceil(len / 0.15), sx = dx / steps, sz = dz / steps, fx = dx / len, fz = dz / len;
   for (let s = 0; s < steps; s++) {
     const ox = pos.x, oz = pos.z, was = gapAt(ox, oz, near, discs);
@@ -151,11 +178,17 @@ export function slideMove(pos: { x: number; z: number }, dx: number, dz: number,
       pos.x = ox;
       pos.z = oz;
     }
+    // Si algo le aparece encima, sale poco a poco y no de golpe
+    const mx = pos.x - ox, mz = pos.z - oz, m = Math.hypot(mx, mz), top = len / steps + 0.12;
+    if (m > top) {
+      pos.x = ox + (mx / m) * top;
+      pos.z = oz + (mz / m) * top;
+    }
     // Parado contra algo pequeño (un poste, un árbol, el hueco entre dos bolardos): lo rodea por
     // el lado más corto. Contra una pared o de frente a un coche no hay rodeo corto: se para
-    if ((pos.x - ox) * fx + (pos.z - oz) * fz < 0.35 * (len / steps)) {
-      const l = around(ox, oz, fx, fz, 1, discs), r = around(ox, oz, fx, fz, -1, discs);
-      const best = l.n <= r.n ? l : r;
+    if (detour && (pos.x - ox) * fx + (pos.z - oz) * fz < 0.35 * (len / steps)) {
+      const a = around(ox, oz, fx, fz, 1, discs, detour), b = around(ox, oz, fx, fz, -1, discs, detour);
+      const best = a.n <= b.n ? a : b;
       if (best.n < 99) {
         const q = Math.min(1, ((len / steps) * 0.9) / 0.15);
         pos.x = ox + (best.x - ox) * q;
@@ -169,11 +202,11 @@ export function slideMove(pos: { x: number; z: number }, dx: number, dz: number,
 // Sigue el borde hacia un lado, a pasos de 15 cm y como mucho metro y medio, hasta poder seguir
 // hacia (fx, fz). Devuelve cuántos pasos cuesta y adónde lleva el primero
 const probe = { x: 0, z: 0 };
-function around(x: number, z: number, fx: number, fz: number, side: number, discs: Disc[]) {
+function around(x: number, z: number, fx: number, fz: number, side: number, discs: Disc[], detour: number) {
   probe.x = x;
   probe.z = z;
   let x1 = x, z1 = z;
-  for (let n = 0; n < 11; n++) {
+  for (let n = 0; n < detour; n++) {
     const px = probe.x, pz = probe.z;
     probe.x += fx * 0.15;
     probe.z += fz * 0.15;
@@ -201,20 +234,32 @@ function around(x: number, z: number, fx: number, fz: number, side: number, disc
 function settle(pos: { x: number; z: number }, discs: Disc[]) {
   for (let n = 0; n < 4; n++) {
     const d = gapAt(pos.x, pos.z, near, discs);
-    if (d >= BODY_R - 0.005) return true;
+    if (d >= bodyR - 0.005) return true;
     const e = 0.08;
     const gx = gapAt(pos.x + e, pos.z, near, discs) - gapAt(pos.x - e, pos.z, near, discs);
     const gz = gapAt(pos.x, pos.z + e, near, discs) - gapAt(pos.x, pos.z - e, near, discs);
     const g = Math.hypot(gx, gz);
     if (g < 1e-4) return false;
-    const m = Math.min(0.3, BODY_R - d);
+    const m = Math.min(0.3, bodyR - d);
     pos.x += (gx / g) * m;
     pos.z += (gz / g) * m;
   }
-  return gapAt(pos.x, pos.z, near, discs) >= BODY_R - 0.12;
+  return gapAt(pos.x, pos.z, near, discs) >= bodyR - 0.12;
 }
 
 // ---------- Contacto con la gente ----------
 // slow: el soldado pierde ritmo un instante; twist: gira el hombro hacia donde empuja;
 // jammed: los que no se pueden apartar (contra una pared) le frenan a él
 export const playerBump = { slow: 0, twist: 0, jammed: [] as Disc[] };
+
+// El soldado, con su velocidad de verdad (lo actualiza Player)
+export const playerBody = { x: 0, z: 0, vx: 0, vz: 0 };
+export function trackPlayer(x: number, z: number, dt: number) {
+  const p = playerBody, lim = (v: number) => Math.max(-12, Math.min(12, v));
+  if (dt > 0) {
+    p.vx = lim((x - p.x) / dt);
+    p.vz = lim((z - p.z) / dt);
+  }
+  p.x = x;
+  p.z = z;
+}

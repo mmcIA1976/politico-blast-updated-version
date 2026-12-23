@@ -1,5 +1,6 @@
+import { hitOf, placeLane, solidSlots, stepLane } from "./push";
 import { walkX } from "./Terraces";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -258,6 +259,9 @@ export function FeriaLife() {
     [],
   );
   const vendorRefs = useRef<(THREE.Group | null)[]>([]);
+  // Casetas, parejas bailando, corrillos y vendedores también frenan
+  const solids = useMemo(() => solidSlots("feria", [[0.5, 5], [1.5, 1.5], [1.6, 1.6], [0.5, 5], [1.5, 1.5], [1.6, 1.6], [2.0, 1.2], [0.8, 0.8], [1.8, 1.8]]), []);
+  useEffect(() => solids.mount(), [solids]);
   const sellerP = useMemo(
     () => [
       mk(40, false, { state: "pause", blend: 0, jacket: "#ffffff", trousers: "#2d3e5c" }),
@@ -278,6 +282,7 @@ export function FeriaLife() {
     };
     walkers.forEach((w, i) => {
       w.t -= dt;
+      let v = 0;
       const tz = w.state === "flee" ? null : threat(w.x, w.z);
       if (tz !== null) {
         w.state = "flee";
@@ -285,13 +290,13 @@ export function FeriaLife() {
         w.dir = w.z >= tz ? 1 : -1;
       }
       if (w.state === "walk") {
-        w.z += w.dir * w.speed * dt;
+        v = w.dir * w.speed;
         if (w.t <= 0) {
           w.state = "pause";
           w.t = 1.5 + Math.random() * 2;
         }
       } else if (w.state === "flee") {
-        w.z += w.dir * 4.5 * dt;
+        v = w.dir * 4.5;
         if (w.t <= 0) {
           w.state = "walk";
           w.t = 6 + Math.random() * 5;
@@ -303,25 +308,38 @@ export function FeriaLife() {
       // La pareja va junta: el segundo sigue al primero
       if (i % 2 === 1) {
         const lead = walkers[i - 1];
-        w.z = lead.z + 0.25;
         w.dir = lead.dir;
         w.state = lead.state;
+        // Si uno se retrasa (un empujón, un rodeo), aprieta el paso hasta volver a su lado
+        const gap = lead.z + 0.25 - w.z, top = lead.state === "flee" ? 5.6 : 1.9;
+        v = Math.abs(gap) < 0.06 && lead.state === "pause" ? 0 : Math.max(-top, Math.min(top, (lead.state === "pause" ? 0 : lead.dir * (lead.state === "flee" ? 4.5 : lead.speed)) + gap * 2.5));
+        if (hitOf(lead)) v = 0; // empujan a uno y se paran los dos
       }
       const target = w.state === "walk" || w.state === "flee" ? 1 : 0;
       w.blend += (target - w.blend) * Math.min(1, dt * 6);
-      if (w.z < pz - 16) w.z += 80;
-      if (w.z > pz + 64) w.z -= 80;
       // Las parejas van de lado: cada uno conserva su sitio
       const nx = walkX(w.baseX, w.z);
-      w.x += ((nx === w.baseX ? nx : Math.sign(w.baseX) * (i % 2 === (w.baseX > 0 ? 1 : 0) ? 16.2 : 15.45)) - w.x) * Math.min(1, dt * 2);
+      const lane = nx === w.baseX ? nx : Math.sign(w.baseX) * (i % 2 === (w.baseX > 0 ? 1 : 0) ? 16.2 : 15.45);
+      if (i % 2 === 0 && hitOf(walkers[i + 1])) v = 0;
+      const dir = w.dir;
+      if (stepLane(w, lane, v, dt) && w.state !== "flee") {
+        w.state = "pause";
+        w.t = Math.max(w.t, 0.2);
+      }
+      if (i % 2 === 1) w.dir = dir; // media vuelta solo la decide el que guía
+      if (i % 2 === 0 && (w.z < pz - 16 || w.z > pz + 64)) {
+        const jump = w.z < pz ? 80 : -80, mate = walkers[i + 1];
+        placeLane(w, w.z + jump);
+        placeLane(mate, w.z + 0.25);
+      }
       const g = holders.current[i];
       if (g) {
         g.position.set(w.x, 0, w.z);
-        g.rotation.y = w.dir > 0 ? 0 : Math.PI;
+        g.rotation.y = w.yaw ?? 0;
       }
       poseRig(rigs[i], w, t);
       // Ella se recoge la falda con una mano al andar
-      if (w.flamenca && w.state !== "flee") {
+      if (w.flamenca && w.state !== "flee" && !hitOf(w)) {
         rigs[i].armL!.rotation.x = -0.3;
         rigs[i].armL!.rotation.z = 0.35;
       }
@@ -335,6 +353,9 @@ export function FeriaLife() {
     };
     casetas.forEach((c, k) => {
       const z = place(c.z0);
+      solids.set(k * 3, c.side * 19.4, z);
+      solids.set(k * 3 + 1, c.side * 16.9, z);
+      solids.set(k * 3 + 2, c.side * 17.6, z + 2.6);
       casetaRefs.current[k]?.position.set(c.side * 19.4, 0, z);
       const pr = pairRefs.current[k];
       if (pr) {
@@ -348,7 +369,10 @@ export function FeriaLife() {
         poseToast(r, t, k * 3 + j * 1.9);
       }
     });
-    vendors.forEach((v, k) => vendorRefs.current[k]?.position.set(v.side * 14.6, 0, place(v.z0)));
+    vendors.forEach((v, k) => {
+      vendorRefs.current[k]?.position.set(v.side * 14.6, 0, place(v.z0));
+      solids.set(6 + k, v.side * 14.6, place(v.z0));
+    });
   });
 
   return (

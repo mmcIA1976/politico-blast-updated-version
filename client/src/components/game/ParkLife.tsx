@@ -1,4 +1,5 @@
-import { useMemo, useRef } from "react";
+import { placeLane, solidSlots, stepBike, stepLane, type Bike as BikeStep } from "./push";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { Billboard } from "@react-three/drei";
@@ -8,6 +9,7 @@ import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { G, HAIR, JACKETS, Part, PersonFigure, SKINS, TROUSERS, m, newRig, poseRig, type Kind as PKind, type Person, type Rig } from "./CityLife";
 import { levelStart } from "./rideConfig";
+import { AT } from "./TuriaBridges";
 import { Accordionist, BalloonSeller, Barquillero, IceCreamCart } from "./RetiroStalls";
 import { cityTheme, lakeZone, type CityTheme } from "./cityThemes";
 
@@ -220,6 +222,13 @@ export function ParkLife() {
   return <Park theme={theme} level={level} />;
 }
 
+const DOG = { x: 0.55, z: 1.25 }; // el perro, respecto a su dueño
+// Lo que ocupa cada puesto en el suelo: desplazamiento en x, ancho y largo
+const STALL_BOX: Record<string, [number, number, number]> = {
+  icecream: [0, 1, 1.7], barquillero: [0, 0.9, 0.9], balloons: [0, 0.8, 0.8], accordion: [0, 1.1, 1.1],
+  horchata: [0, 1, 1.8], paella: [0.3, 2.2, 1.7], pintxos: [0.3, 1.5, 2.3],
+};
+
 function Park({ theme, level }: { theme: CityTheme; level: number }) {
   const life = !!theme.park?.life;
   const lake = lakeZone(level);
@@ -256,6 +265,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
     });
   }, [life]); // eslint-disable-line react-hooks/exhaustive-deps
   const rigs = useMemo<Rig[]>(() => agents.map(() => newRig()), [agents]);
+  const bikes = useMemo<BikeStep[]>(() => [], [agents]); // eslint-disable-line react-hooks/exhaustive-deps
   const turn = useRef<(THREE.Group | null)[]>([]);
   const wheelRefs = useRef<(THREE.Group | null)[][]>([]);
   const holders = useRef<(THREE.Group | null)[]>([]);
@@ -270,6 +280,8 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   );
   const stallState = useRef(stallBase.map((s) => ({ ...s })));
   const stallRefs = useRef<(THREE.Group | null)[]>([]);
+  const stallSolid = useMemo(() => solidSlots("puestos", stallBase.map((s) => [STALL_BOX[s.kind][1], STALL_BOX[s.kind][2]])), [stallBase]);
+  useEffect(() => stallSolid.mount(), [stallSolid]);
 
   // Barcas de remo en el estanque
   const boats = useMemo(() => (lake ? [0, 1, 2].map((i) => ({ r: 0, speed: 0.11, phase: i * 2.1, color: ["#e8392f", "#2d5c9e", "#3cb371"][i] })) : []), [lake]);
@@ -339,6 +351,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
     agents.forEach((a, i) => {
       a.t -= dt;
       const ride = a.kind === "cyclist";
+      let v = 0;
       if (!ride && a.state !== "flee") {
         const tz = threat(a.x, a.z);
         if (tz !== null) {
@@ -348,13 +361,13 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         }
       }
       if (a.state === "walk") {
-        a.z += a.dir * a.speed * dt;
+        v = a.dir * a.speed;
         if (!ride && a.kind !== "jogger" && a.t <= 0) {
           a.state = "pause";
           a.t = 1.8 + Math.random() * 2.6;
         }
       } else if (a.state === "flee") {
-        a.z += a.dir * 4.8 * dt;
+        v = a.dir * 4.8;
         if (a.t <= 0) {
           a.state = "walk";
           a.t = 6 + Math.random() * 6;
@@ -365,11 +378,25 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
       }
       const target = a.state === "pause" ? 0 : 1;
       a.blend += (target - a.blend) * Math.min(1, dt * 6);
-      a.z = wrap(a.z);
+      if (ride) {
+        const b = (bikes[i] ??= { z: a.z, dir: a.dir, speed: a.speed });
+        stepBike(b, a.baseX, dt);
+        b.z = a.z = wrap(b.z);
+        a.x = a.baseX + (b.off ?? 0);
+        a.yaw = a.dir > 0 ? 0 : Math.PI;
+      } else {
+        // Va por su carril rodeando bancos y puestos; si el soldado lo empuja, se rehace y sigue
+        if (stepLane(a, a.baseX, v, dt, a.dog ? DOG : undefined) && a.state !== "flee" && a.kind !== "jogger") {
+          a.state = "pause";
+          a.t = Math.max(a.t, 0.2);
+        }
+        const nz = wrap(a.z);
+        if (nz !== a.z) placeLane(a, nz);
+      }
       const g = holders.current[i];
       if (g) g.position.set(a.x, 0, a.z);
       const tg = turn.current[i];
-      if (tg) tg.rotation.y = a.dir > 0 ? 0 : Math.PI;
+      if (tg) tg.rotation.set(0, a.yaw ?? 0, (bikes[i]?.lean ?? 0) * a.dir);
       poseRig(rigs[i], a, t);
       const p = parts.current[i];
       if (p) {
@@ -392,7 +419,9 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
       const g = stallRefs.current[i];
       if (g) {
         g.position.z = s.z - stallBase[i].z;
-        g.visible = !landmarkMids.some((mz) => Math.abs(s.z - mz) < 13);
+        g.visible = !landmarkMids.some((mz) => Math.abs(s.z - mz) < 13) && !(theme.park?.turia && AT.some((at) => Math.abs(s.z - levelStart(level) - at) < 5)); // ni dentro de la pila de un puente
+        const [ox] = STALL_BOX[s.kind];
+        stallSolid.set(i, s.x + ox, g.visible ? s.z : -999);
       }
     });
 

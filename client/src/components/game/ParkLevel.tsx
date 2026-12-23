@@ -1,3 +1,4 @@
+import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -311,6 +312,15 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
     });
     return out;
   }, [theme, level, plazaIndex, lakeIndex]);
+  // Mapa de choques del jugador, sacado de los mismos tramos
+  useMemo(() => {
+    const grids = new Map<object, SolidGrid>();
+    const all = [...segments, ...(plaza ? [plaza] : []), ...(lakeSeg ? [lakeSeg] : []), ...Array.from(specials.values())];
+    // El agua que cruza el parque no se pisa: se pasa por el puente
+    const water = theme.park?.river ? [[13.1, 21, SEG / 2 - 4.1, SEG / 2 + 4.1], [-21, -13.1, SEG / 2 - 4.1, SEG / 2 + 4.1]] : [];
+    for (const s of all) grids.set(s, makeSolidGrid(s.fill, SEG, s === plaza ? water : []));
+    setSolidMap(level, (k) => grids.get(plaza && k === plazaIndex ? plaza : lakeSeg && k === lakeIndex ? lakeSeg : specials.get(k) ?? segments[((k % 4) + 4) % 4]));
+  }, [level, theme, segments, plaza, plazaIndex, lakeSeg, lakeIndex, specials]);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const grassMat = useMemo(() => new THREE.MeshToonMaterial({ map: grassTexture(theme.park!.lawn, theme.park!.lawnDark), gradientMap: toonRamp }), [theme]);

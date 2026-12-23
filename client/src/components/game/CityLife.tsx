@@ -1,6 +1,6 @@
 import { kinded } from "./surface";
 import type React from "react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useNoReflect } from "./noReflect";
@@ -9,7 +9,8 @@ import { Pigeons } from "./Pigeons";
 import { nearTerrace, UMB_R, UMB_Y, umbrellaSpots, walkX } from "./Terraces";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
-import { clearance, hitOf, stepWalkers, type Stroller } from "./walkers";
+import { hitOf, solidSlots, stepBike, type Bike, type LaneWalker } from "./push";
+import { clearance, stepWalkers, type Stroller } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 import { cityTheme } from "./cityThemes";
@@ -58,6 +59,7 @@ export type Person = {
   x: number; z: number; baseX: number; dir: 1 | -1; speed: number; jacket: string; skin: string; trousers: string; hat: boolean; hair: string;
   kind: Kind; umbrella: string; phase: number; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
   yaw?: number; step?: number; run?: number; nav?: Stroller["nav"]; // los que esquivan (walkers.ts)
+  push?: LaneWalker["push"]; // los de carril fijo (push.ts)
 };
 export type Rig = {
   root: THREE.Group | null; hips: THREE.Group | null; torso: THREE.Group | null; head: THREE.Group | null;
@@ -394,6 +396,7 @@ function CityBike({ color, wheels }: { color: string; wheels: (el: THREE.Group |
   );
 }
 
+type BikeAt = Bike & { x: number; color: string };
 function BarcelonaLife() {
   // Turistas con cámara, mochila y gorra, vecinos que miran el móvil y gente que pasea.
   // Se paran a hacer fotos, y echan a correr si hay tiros cerca.
@@ -420,7 +423,7 @@ function BarcelonaLife() {
   const cams = useRef<(THREE.Group | null)[]>([]);
 
   // Ciclistas por el carril bici pintado de verde, cada uno en su sentido
-  const bikes = useMemo(() => [0, 1, 2, 3].map((i) => ({ x: i % 2 ? 9.6 : -9.6, z: i * 18, dir: i % 2 ? -1 : 1, speed: 4.5 + i * 0.4, color: TSHIRTS[(i * 2) % TSHIRTS.length] })), []);
+  const bikes = useMemo(() => [0, 1, 2, 3].map((i): BikeAt => ({ x: i % 2 ? 9.6 : -9.6, z: i * 18, dir: i % 2 ? -1 : 1, speed: 4.5 + i * 0.4, color: TSHIRTS[(i * 2) % TSHIRTS.length] })), []);
   const bikeRefs = useRef<(THREE.Group | null)[]>([]);
   const riders = useMemo<Person[]>(
     () =>
@@ -435,6 +438,8 @@ function BarcelonaLife() {
 
   // Estatua humana dorada: saluda con una reverencia cuando pasas cerca
   const statue = useRef({ x: 17.2, z: 40 });
+  const statueSolid = useMemo(() => solidSlots("estatua", [[1.1, 1.1]]), []);
+  useEffect(() => statueSolid.mount(), [statueSolid]);
   const statueRef = useRef<THREE.Group>(null);
   const statueBody = useRef<THREE.Group>(null);
 
@@ -466,7 +471,7 @@ function BarcelonaLife() {
     const others = game.enemies.filter((e) => Math.abs(e.position.x) > 11.5 && e.position.y < 2.2).map((e) => ({ x: e.position.x, z: e.position.z, vx: 0, vz: 0, r: 0.6 }));
     fixed[0].x = statue.current.x;
     fixed[0].z = statue.current.z;
-    if (dt > 0) stepWalkers(walkers, dt, { pz, player: me, others, fixed, threat });
+    if (dt > 0) stepWalkers(walkers, dt, { pz, player: me, others, fixed, threat, shove: true });
     walkers.forEach((w, i) => {
       const g = holders.current[i];
       if (g) {
@@ -475,7 +480,7 @@ function BarcelonaLife() {
       }
       poseRig(rigs[i], w, t);
       const r = rigs[i];
-      const photo = w.kind === "tourist" && w.state === "pause";
+      const photo = w.kind === "tourist" && w.state === "pause" && !hitOf(w);
       if (photo && r.armR && r.armL && r.foreR && r.foreL && r.head) {
         // Cámara a la cara con las dos manos
         r.armR.rotation.x = -1.25;
@@ -491,13 +496,14 @@ function BarcelonaLife() {
     });
 
     bikes.forEach((c, i) => {
-      c.z += c.dir * c.speed * dt;
+      stepBike(c, c.x, dt);
       if (c.z < pz - 18) c.z += 76;
       if (c.z > pz + 58) c.z -= 76;
       const g = bikeRefs.current[i];
       if (g) {
-        g.position.set(c.x, 0, c.z);
-        g.rotation.set(0, c.dir > 0 ? 0 : Math.PI, Math.sin(t * 3 + i) * 0.04);
+        g.position.set(c.x + (c.off ?? 0), 0, c.z);
+        // Al abrirse o dar el bandazo se inclina hacia ese lado
+        g.rotation.set(0, c.dir > 0 ? 0 : Math.PI, Math.sin(t * 3 + i) * 0.04 + (c.lean ?? 0) * c.dir);
       }
       poseRig(riderRigs[i], riders[i], t);
       (bikeWheels.current[i] || []).forEach((wh) => wh && (wh.rotation.x -= dt * c.speed * 3));
@@ -512,6 +518,7 @@ function BarcelonaLife() {
       for (let n = 0; n < 15 && bad(z); n++) z += 3;
       if (!bad(z)) st.z = z;
     }
+    statueSolid.set(0, st.x, st.z);
     if (statueRef.current) statueRef.current.position.set(st.x, 0, st.z);
     if (statueBody.current) {
       const near = Math.hypot(playerWorldPosition.x - st.x, pz - st.z) < 6;
@@ -811,6 +818,8 @@ function SevillaLife() {
   const sellerRef = useRef<THREE.Group>(null);
   const sellerArm = useRef<THREE.Group>(null);
   const guitar = useRef({ x: -17.0, z: 60 });
+  const solids = useMemo(() => solidSlots("feria-fijos", [[0.9, 0.9], [1.0, 0.9]]), []);
+  useEffect(() => solids.mount(), [solids]);
   const guitarRef = useRef<THREE.Group>(null);
   const strum = useRef<THREE.Group>(null);
 
@@ -835,6 +844,7 @@ function SevillaLife() {
       if (st.z < pz - 16) st.z += 80;
       for (let n = 0; n < 15 && nearTerrace(st.x, st.z, 3.5); n++) st.z += 5;
       ref.current?.position.set(st.x, 0, st.z);
+      solids.set(st === seller.current ? 0 : 1, st.x, st.z);
     }
     // La vendedora ofrece un clavel cuando pasas cerca; el guitarrista rasguea sin parar
     if (sellerArm.current) {

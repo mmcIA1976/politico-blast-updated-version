@@ -1,6 +1,6 @@
 import { blockadeZ, levelStart } from "./rideConfig";
 import { cityTheme, monumentZone } from "./cityThemes";
-import { playerDodge } from "@/lib/stores/playerPositionRef";
+import { HIT, shoved } from "./push";
 import { BODY_R, playerBump } from "./solidMap";
 import { CROSS_MID, CROSS_Z0, CROSS_Z1, sideStreetSeg } from "./CityLevel1";
 
@@ -343,52 +343,19 @@ function pickStop(w: Stroller, all: Stroller[]) {
 
 // fixed: cosas quietas que cambian de sitio con la partida (la estatua humana)
 export type Env = { pz: number; player: Body; others: Body[]; fixed?: Body[]; threat: (x: number, z: number) => number | null; shove?: boolean };
-const HIT = 1.5; // segundos del empujón: traspié, se rehace y te mira
 
-// El soldado se lleva a alguien por delante: sale hacia un lado dando un traspié
-function shoved(w: Stroller, me: Body, p: Body, dt: number) {
+// Tras el empujón se queda parado, te mira y luego busca camino de nuevo
+function pushed(w: Stroller, r: number, p: Body, dt: number) {
   const nav = w.nav!;
-  const pv = Math.hypot(p.vx, p.vz), R = me.r + BODY_R;
-  const dx = w.x - p.x, dz = w.z - p.z, d = Math.hypot(dx, dz);
-  nav.hit = Math.max(0, (nav.hit ?? 0) - dt);
-  if (d < R && pv > 2 && (dx * p.vx + dz * p.vz) / pv > -0.25) {
-    const fx = p.vx / pv, fz = p.vz / pv, lat = dx * fz - dz * fx;
-    // Hacia el lado en el que ya está; si viene de frente, hacia donde haya más sitio
-    const room = (s: number) => clearance(w.x + fz * s * 1.1, w.z - fx * s * 1.1);
-    let side = nav.hit > HIT - 0.4 ? nav.hs! : Math.abs(lat) > 0.3 ? Math.sign(lat) : room(1) >= room(-1) ? 1 : -1;
-    if (nav.hit <= HIT - 0.4) {
-      if (room(side) < 0.32 && room(-side) > 0.45 && Math.abs(lat) < 0.5) side = -side;
-      const power = playerDodge.active ? 7.5 : 5;
-      nav.hs = side;
-      nav.hx = (fz * side * 0.9 + fx * 0.45) * power;
-      nav.hz = (-fx * side * 0.9 + fz * 0.45) * power;
-      nav.hit = HIT;
-      nav.goal = null;
-      nav.path = [];
-      nav.plan = 0;
-      nav.v = 0;
-      if (w.state !== "flee") {
-        w.state = "pause";
-        w.t = HIT;
-      }
-      if (!playerDodge.active) playerBump.slow = 0.22;
-      playerBump.twist = side * (fz >= 0 ? 0.55 : -0.55);
-    }
-    // Y no se quedan uno dentro del otro
-    const ux = (d ? dx / d : 0) + fz * side * 0.8, uz = (d ? dz / d : 0) - fx * side * 0.8, u = Math.hypot(ux, uz) || 1;
-    w.x += (ux / u) * (R - d) * 1.15;
-    w.z += (uz / u) * (R - d) * 1.15;
+  if (!shoved(w, nav, r, p, dt, clearance)) return;
+  nav.goal = null;
+  nav.path = [];
+  nav.plan = 0;
+  nav.v = 0;
+  if (w.state !== "flee") {
+    w.state = "pause";
+    w.t = HIT;
   }
-  if (nav.hit > 0) {
-    const k = Math.exp(-(HIT - nav.hit) * 5);
-    w.x += nav.hx! * k * dt;
-    w.z += nav.hz! * k * dt;
-  }
-}
-// Para la postura: cuánto hace del empujón (s) y hacia dónde fue; null si no lo hay
-export function hitOf(w: Stroller) {
-  const n = w.nav;
-  return n?.hit ? { t: HIT - n.hit, x: n.hx!, z: n.hz! } : null;
 }
 
 export function stepWalkers(all: Stroller[], dt: number, env: Env) {
@@ -555,7 +522,7 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
     const turn = wrap(face - w.yaw!), rate = (w.state === "flee" ? 8 : 3.4) * dt;
     w.yaw = wrap(w.yaw! + Math.max(-rate, Math.min(rate, turn * Math.min(1, dt * 9))));
     const px = w.x, pzz = w.z;
-    if (env.shove) shoved(w, me, env.player, dt);
+    if (env.shove) pushed(w, me.r, env.player, dt);
     w.x += Math.sin(w.yaw) * nav.v * dt;
     w.z += Math.cos(w.yaw) * nav.v * dt;
     // Nadie se mete dentro de nadie: se apartan los dos (y del jugador se aparta el paseante)

@@ -379,9 +379,8 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     return out;
   }, [theme, level, plazaIndex]);
   useMemo(() => setStreetTrees(level, (k) => (plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4]).trees), [level, segments, plaza, plazaIndex, specials]);
-  // Mapa de choques del jugador, sacado de los mismos tramos (de momento, Santiago)
+  // Mapa de choques del jugador, sacado de los mismos tramos
   useMemo(() => {
-    if (level !== 1) return;
     const grids = new Map<object, SolidGrid>();
     const all = [...segments, ...(plaza ? [plaza] : []), ...Array.from(specials.values())];
     for (const s of all) grids.set(s, makeSolidGrid(s.fill, SEG));

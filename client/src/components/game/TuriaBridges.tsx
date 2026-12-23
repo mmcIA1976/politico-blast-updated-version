@@ -1,16 +1,17 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { toonRamp } from "./comic";
 import { builder } from "./cityBuilder";
 import { levelStart } from "./rideConfig";
+import { solidSlots } from "./push";
 
 // Puentes de piedra que cruzan el antiguo cauce del Turia por encima del paseo.
 // Cuando pasas por debajo se vuelven casi transparentes para no taparte.
 const SPAN = 54;
 const DECK_Y = 5.6;
-const AT = [55, 128, 200]; // metros desde el inicio del nivel
+export const AT = [55, 128, 200]; // metros desde el inicio del nivel
 
 function bridgeGeometry() {
   const b = builder();
@@ -53,6 +54,12 @@ function bridgeGeometry() {
 export function TuriaBridges({ level }: { level: number }) {
   const geo = useMemo(() => bridgeGeometry(), []);
   const zs = useMemo(() => AT.map((a) => levelStart(level) + a), [level]);
+  // Las pilas junto al paseo frenan
+  useEffect(() => {
+    const piers = solidSlots("puentes", zs.flatMap((): [number, number][] => [[1.4, 7], [1.4, 7]]));
+    zs.forEach((z, i) => [-13.9, 13.9].forEach((x, j) => piers.set(i * 2 + j, x, z)));
+    return piers.mount();
+  }, [zs]);
   const mats = useMemo(
     () =>
       zs.map(() => ({
