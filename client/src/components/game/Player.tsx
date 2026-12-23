@@ -1,3 +1,4 @@
+import { arrival, stepArrival } from "./arrival";
 import { PowerGlow } from "./PowerGlow";
 import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -24,6 +25,7 @@ enum Controls {
   left = "left",
   right = "right",
   shoot = "shoot",
+  grenade = "grenade",
 }
 
 function ArmorUpEffect({ playerMeshRef, amount }: { playerMeshRef: React.RefObject<THREE.Object3D>; amount: number }) {
@@ -195,7 +197,7 @@ export function Player() {
     
     const baseSpeed = 10.8; // más ágil (antes 8,6; al principio 7)
     const speedMultiplier = hasActivePowerUp("speedBoost") ? 1.3 : 1; // con la poción 14 (antes 12)
-    const speed = baseSpeed * speedMultiplier;
+    const normalSpeed = baseSpeed * speedMultiplier;
     
     let dx = 0;
     let dz = 0;
@@ -214,6 +216,16 @@ export function Player() {
     if (forward && right) { dx = -1; dz = 1; }
     if (back && left) { dx = 1; dz = -1; }
     if (back && right) { dx = -1; dz = -1; }
+    
+    // Llegada a la ciudad: entra corriendo solo hasta que el jugador pulse algo
+    const pressed = [forward, back, left, right, keys.shoot || touchControls.shooting, keys.grenade || touchControls.throwingGrenade, playerDodge.request !== 0]
+      .reduce((m, on, i) => (on ? m | (1 << i) : m), 0);
+    const auto = arrival.on ? stepArrival(dt, pressed) : 0;
+    const speed = arrival.run ? auto : normalSpeed;
+    if (arrival.run) {
+      dx = 0;
+      dz = auto > 0 ? 1 : 0;
+    }
     
     // ----- Voltereta lateral: doble toque a izquierda o derecha (o LB/RB en el mando) -----
     const now = state.clock.elapsedTime;

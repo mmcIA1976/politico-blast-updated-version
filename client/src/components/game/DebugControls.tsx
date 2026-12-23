@@ -1,3 +1,4 @@
+import { arrival, startArrival } from "./arrival";
 import { entryZ } from "./rideConfig";
 import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import React, { useEffect } from "react";
@@ -56,12 +57,14 @@ export function DebugControls() {
         setScrollPosition(scroll);
         setPlayerPosition({ x: 0, y: 0.5, z: playerZ });
         setLevel(level);
+        startArrival(level);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     // Solo para pruebas automáticas: colocar al jugador en un punto de la calle
     (window as unknown as { __st?: unknown }).__st = useArcadeGame;
+    (window as unknown as { __arr?: unknown }).__arr = arrival;
     (window as unknown as { __pz?: () => number }).__pz = () => playerWorldPosition.z;
     (window as unknown as { __dodge?: (d: number) => void }).__dodge = (d) => {
       playerDodge.request = d;

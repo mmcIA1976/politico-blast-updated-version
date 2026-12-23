@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -20,17 +20,18 @@ export function LevelSky() {
   const startColor = cityTheme(level)?.sky ?? SKY_SEQUENCE[0];
   const currentColor = useRef(new THREE.Color(startColor));
   const targetColor = useRef(new THREE.Color(startColor));
-  const attachColor = useMemo(() => currentColor.current.clone(), []);
+  const sky = useRef<THREE.Color>(null);
   const bandMaterials = useRef<THREE.MeshStandardMaterial[]>([]);
 
   useEffect(() => {
     const idx = ((level - 1) % SKY_SEQUENCE.length + SKY_SEQUENCE.length) % SKY_SEQUENCE.length;
     targetColor.current.set(cityTheme(level)?.sky ?? SKY_SEQUENCE[idx]);
+    if (cityTheme(level)) currentColor.current.copy(targetColor.current); // al llegar a una ciudad, su cielo desde el principio
   }, [level]);
 
   useFrame(() => {
     currentColor.current.lerp(targetColor.current, 0.02);
-    attachColor.copy(currentColor.current);
+    sky.current?.copy(currentColor.current); // el de la escena (antes se actualizaba una copia y no cambiaba nunca)
     bandMaterials.current.forEach((mat) => {
       mat.color.copy(currentColor.current);
       mat.emissive.copy(currentColor.current);
@@ -39,7 +40,7 @@ export function LevelSky() {
 
   return (
     <>
-      <color attach="background" args={[attachColor]} />
+      <color ref={sky} attach="background" args={[startColor]} />
       {!cityTheme(level) && BAND_POSITIONS.map((x, idx) => (
         <mesh key={idx} position={[x, 20, 60]} rotation={[0, x > 0 ? -Math.PI / 2 : Math.PI / 2, 0]}> 
           <planeGeometry args={BAND_SIZE} />

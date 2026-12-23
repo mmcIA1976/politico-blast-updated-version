@@ -1,3 +1,4 @@
+import { startArrival } from "./arrival";
 import { sfxGrenade, sfxSplash } from "@/lib/retroSfx";
 import { Fire } from "./FireFx";
 import { ModelMesh, archModel, signModel } from "./Police";
@@ -590,6 +591,7 @@ export function RideStage() {
     updatePlayerWorldPosition(0, 0.5, z);
     st.setLevel(from + 1);
     st.setRide(null);
+    startArrival(from + 1);
   };
 
   useFrame((state, delta) => {

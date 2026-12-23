@@ -1,8 +1,13 @@
+import { lowCamera } from "./arrival";
 import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
+
+// Vista baja de la llegada, respecto al personaje
+const LOW_CAM = { y: 3.4, z: -7.5 };
+const LOW_LOOK = { y: 3, z: 12 };
 
 export function Camera() {
   const { camera } = useThree();
@@ -10,6 +15,7 @@ export function Camera() {
   
   const smoothCamPos = useRef(new THREE.Vector3(0, 16, -11));
   const smoothLookAt = useRef(new THREE.Vector3(0, 0, 0));
+  const look = useRef(new THREE.Vector3());
   const initialized = useRef(false);
   
   useFrame((_, delta) => {
@@ -48,8 +54,17 @@ export function Camera() {
     smoothLookAt.current.y += (targetLookY - smoothLookAt.current.y) * smoothFactor;
     smoothLookAt.current.z += (targetLookZ - smoothLookAt.current.z) * smoothFactor;
     
+    // Llegada a la ciudad: se suma lo que falta para la vista baja y se va quitando
+    const low = lowCamera();
     camera.position.copy(smoothCamPos.current);
-    camera.lookAt(smoothLookAt.current);
+    look.current.copy(smoothLookAt.current);
+    if (low > 0) {
+      camera.position.y += (LOW_CAM.y - 16) * low;
+      camera.position.z += (LOW_CAM.z + 11) * low;
+      look.current.y += LOW_LOOK.y * low;
+      look.current.z += (LOW_LOOK.z - 5) * low;
+    }
+    camera.lookAt(look.current);
   });
   
   return null;
