@@ -1,12 +1,12 @@
-import { blockadeZ } from "./rideConfig";
-import { monumentZone } from "./cityThemes";
+import { blockadeZ, levelStart } from "./rideConfig";
+import { cityTheme, monumentZone } from "./cityThemes";
+import { CROSS_MID, CROSS_Z0, CROSS_Z1, sideStreetSeg } from "./CityLevel1";
 
-// Cómo se mueven los paseantes de Santiago: un mapa con el tamaño real de lo que hay en la acera,
+// Cómo se mueven los paseantes de Santiago (1) y Barcelona (3): un mapa con el tamaño real de lo que hay en la acera,
 // una búsqueda de camino corta (unos 9 metros) que rodea obstáculos y personas, y un cuerpo que
 // gira poco a poco y anda hacia donde mira. No depende de React para poder simularlo aparte.
 
 const SEG = 30;
-const LEVEL = 1;
 type Box = [x0: number, x1: number, z0: number, z1: number];
 type Disc = [x: number, z: number, r: number];
 type Solids = { boxes: Box[]; discs: Disc[] };
@@ -17,28 +17,64 @@ type Trees = { x: number; z: number }[];
 let treesOf: (k: number) => Trees = () => [];
 const solidCache = new Map<number, Solids>();
 const rowCache = new Map<number, Float32Array>();
-export function setStreetTrees(f: (k: number) => Trees) {
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+// Datos de la ciudad en la que estamos
+function cityOf(level: number) {
+  const zone = monumentZone(level) ?? { x: 99, z: -999, r: 0 };
+  return { level, bcn: level === 3, zone, plazaK: Math.floor(zone.z / SEG), plazaSide: Math.sign(zone.x), end: blockadeZ(level) - 5 }; // hasta la barricada del final
+}
+let city = cityOf(1);
+export function setStreetTrees(level: number, f: (k: number) => Trees) {
   treesOf = f;
+  city = cityOf(level);
   solidCache.clear();
   rowCache.clear();
 }
-const mod = (a: number, n: number) => ((a % n) + n) % n;
-const zone = monumentZone(LEVEL)!;
-const PLAZA_K = Math.floor(zone.z / SEG);
-const PLAZA_SIDE = Math.sign(zone.x);
-const END_Z = blockadeZ(LEVEL) - 5; // delante de la barricada del final
-const inPlaza = (x: number, z: number) => Math.sign(x) === PLAZA_SIDE && z > PLAZA_K * SEG + 3.4 && z < PLAZA_K * SEG + 26.6;
+// En la plaza no se paran a descansar (en Barcelona la rotonda abre las dos aceras)
+const inPlaza = (x: number, z: number) => (city.bcn || Math.sign(x) === city.plazaSide) && z > city.plazaK * SEG + 3.4 && z < city.plazaK * SEG + 26.6;
+
+// ---------- Calles laterales de Barcelona ----------
+// Tramo de calle lateral que toca este z (o null) y los coches que hay en ellas (los pone SideTraffic)
+const streetAt = (z: number, margin = 0) => {
+  const k = Math.floor(z / SEG), o = k * SEG;
+  return city.bcn && z > o + CROSS_Z0 - margin && z < o + CROSS_Z1 + margin && sideStreetSeg(city.level, k) ? o : null;
+};
+export type SideCarInfo = { on: boolean; x: number; z: number; base: number; mx: number; v: number; turning: boolean };
+export const sideCars: SideCarInfo[] = [];
+export const CAR_L = 2.3;
+// Peatones que hay ahora en la calzada de una lateral: los coches les ceden el paso
+export const crossers: { x: number; z: number; hz: number; base: number; hold: boolean }[] = [];
+// Metros que le quedan al coche hasta pararse delante de alguien en x, y si le da tiempo
+export const roomToStop = (carX: number, mx: number, x: number) => (x - carX) * mx - CAR_L - 0.9;
+export const canStop = (room: number, v: number) => room > (v * v) / 22 + 0.3;
+// Ya cruzando, a punto de pisar el carril de un coche que no puede parar (o que está encima del paso)
+function mustHold(x: number, z: number, hz: number, base: number) {
+  return sideCars.some((c) => {
+    if (!c.on || c.turning || c.base !== base) return false;
+    const dz = Math.abs(c.z - z), room = roomToStop(c.x, c.mx, x);
+    return (c.z - z) * hz > 0 && dz > 1.45 && dz < 2.5 && room > -CAR_L * 2 - 1.8 && !canStop(room, c.v);
+  });
+}
+// ¿Hay un coche tan encima del paso que ya no le da tiempo a parar?
+function carTooClose(x: number, base: number) {
+  return sideCars.some((c) => {
+    if (!c.on || c.turning || c.base !== base) return false;
+    const d = (x - c.x) * c.mx; // lo que le falta para llegar a mi altura
+    return d > -CAR_L - 1.2 && d < 13;
+  });
+}
 
 // Lo que ocupa cada tramo de 30 m (medidas de CityLevel1, StreetProps y Terraces)
 function solids(k: number): Solids {
   let s = solidCache.get(k);
   if (s) return s;
-  const o = k * SEG, plaza = k === PLAZA_K, i = mod(k, 4);
+  const { bcn } = city;
+  const o = k * SEG, plaza = k === city.plazaK, i = mod(k, 4);
   const boxes: Box[] = [], discs: Disc[] = [];
-  for (const t of treesOf(k)) discs.push([t.x, o + t.z, 0.27]);
+  for (const t of treesOf(k)) discs.push([t.x, o + t.z, 0.45]); // el tronco se inclina
   for (const side of [-1, 1]) {
     const box = (a: number, b: number, z0: number, z1: number) => boxes.push([Math.min(side * a, side * b), Math.max(side * a, side * b), o + z0, o + z1]);
-    const cathedral = plaza && side === PLAZA_SIDE;
+    const cathedral = plaza && side === city.plazaSide;
     // Fachadas (en la plaza se abren) y papeleras y bolardos
     if (cathedral) {
       box(19.95, 40, 0, 3);
@@ -48,33 +84,47 @@ function solids(k: number): Solids {
       box(16, 40, 11.3, 25.4); // nave
       for (const z of [5, 25]) box(16.3, 16.9, z - 1.2, z + 1.2);
     } else {
-      box(19.95, 40, 0, 30);
+      if (bcn && plaza) {
+        box(19.95, 40, 0, 5.5);
+        box(19.95, 40, 24.5, 30);
+      } else if (streetAt(o + CROSS_MID) !== null) {
+        box(19.95, 40, 0, 3.4);
+        box(19.95, 40, 12.6, 30);
+      } else box(19.95, 40, 0, 30);
       if (mod(k, 2) === (side > 0 ? 0 : 1)) {
         box(16.95, 40, 11.95, 18.1); // terraza
         discs.push([side * 17.65, o + 11.8, 0.42]); // pizarra
       }
     }
-    for (const z of [2.5, 17.5]) discs.push([side * 13.8, o + z, 0.36]);
-    for (let z = 5.5; z <= 10.5; z += 1.25) discs.push([side * 13.5, o + z, 0.17]);
+    if (!bcn) {
+      for (const z of [2.5, 17.5]) discs.push([side * 13.8, o + z, 0.36]);
+      for (let z = 5.5; z <= 10.5; z += 1.25) discs.push([side * 13.5, o + z, 0.17]);
+    } else {
+      if (side > 0 && streetAt(o + CROSS_MID) !== null) box(15.55, 40, 20.9, 24.1); // quiosco de flores
+      // Bajos que sobresalen: columnas de la Casa Batlló y curvas de la Pedrera
+      const lm = landmarkAt(k);
+      if (lm?.side === side) lm.kind === "batllo" ? box(18.95, 40, 8, 20) : box(18.65, 40, 6, 22);
+    }
     // Farolas cada 20 m en z = -10, 10, 30...
     for (let z = Math.ceil((o - 10) / 20) * 20 + 10; z < o + SEG; z += 20)
-      if (z >= o && !(side === PLAZA_SIDE && Math.abs(z - zone.z) < 12)) discs.push([side * 15, z, 0.2]);
+      if (z >= o && !(side === city.plazaSide && Math.abs(z - city.zone.z) < 12) && streetAt(z, 2) === null) discs.push([side * 15, z, 0.2]);
   }
-  if (!plaza && i === 1) {
+  if (!plaza && i === 1 && (!bcn || streetAt(o + CROSS_MID) !== null)) {
     boxes.push([-18.4, -16.4, o + 20.5, o + 24.5]); // marquesina
     discs.push([-13.9, o + 20.5, 0.12]);
   }
-  if (!plaza && i === 2) boxes.push([-19.55, -17.65, o + 11.55, o + 13.45]); // cruceiro
+  if (!plaza && !bcn && i === 2) boxes.push([-19.55, -17.65, o + 11.55, o + 13.45]); // cruceiro
   // Coches aparcados
-  for (let z = Math.ceil((o - 5) / 40) * 40 - 5; z < o + SEG + 3; z += 40) if (z > o - 3) boxes.push([10.3, 12.75, z - 2.4, z + 2.4]);
+  for (let z = Math.ceil((o - 5) / 40) * 40 - 5; z < o + SEG + 3; z += 40) if (z > o - 3 && streetAt(z, 3.5) === null) boxes.push([10.3, 12.75, z - 2.4, z + 2.4]);
   solidCache.set(k, (s = { boxes, discs }));
   return s;
 }
+const landmarkAt = (k: number) => cityTheme(city.level)?.landmarks?.find((l) => Math.floor((levelStart(city.level) + l.at) / SEG) === k);
 const near = (z: number) => [solids(Math.floor((z - 2) / SEG)), solids(Math.floor((z + 2) / SEG))];
 
 // Distancia hasta lo más cercano (negativa si está dentro)
 export function clearance(x: number, z: number) {
-  let d = Math.min(3, END_Z - z, Math.abs(x) - 10.6);
+  let d = Math.min(3, city.end - z, Math.abs(x) - 10.6);
   const [a, b] = near(z);
   for (const s of a === b ? [a] : [a, b]) {
     for (const [cx, cz, r] of s.discs) d = Math.min(d, Math.hypot(x - cx, z - cz) - r);
@@ -135,7 +185,7 @@ export type Stroller = {
   x: number; z: number; baseX: number; dir: 1 | -1; speed: number; kind: string; state: "walk" | "pause" | "cheer" | "flee"; t: number; cheered: boolean; blend: number;
   yaw?: number; step?: number; run?: number; nav?: Nav;
 };
-type Nav = { v: number; path: { x: number; z: number }[]; plan: number; goal: { x: number; z: number; face: number; visit: boolean; left: number } | null; stuck: number; ox: number; oz: number; r: number };
+type Nav = { v: number; path: { x: number; z: number }[]; plan: number; goal: { x: number; z: number; face: number; visit: boolean; left: number } | null; stuck: number; ox: number; oz: number; r: number; statue?: number };
 
 const R_PLAN = 0.42; // holgura con la que se busca el camino
 const R_HARD = 0.3;
@@ -184,6 +234,7 @@ function findPath(w: Stroller, bodies: Body[], self: Body, speed: number): { x: 
   const side = Math.sign(w.baseX), dir = w.dir, goal = w.nav!.goal;
   const iz0 = Math.round(w.z / C), ix0 = Math.min(NX - 1, Math.max(0, Math.round((w.x * side - X0) / C)));
   const base = Math.abs(w.baseX);
+  const zebra = Array.from({ length: ROWS }, (_, j) => streetAt((iz0 + dir * (j - BACK)) * C) !== null);
   const rows = Array.from({ length: ROWS }, (_, j) => row(side, iz0 + dir * (j - BACK)));
   let gi = -1;
   if (goal) {
@@ -222,8 +273,8 @@ function findPath(w: Stroller, bodies: Body[], self: Body, speed: number): { x: 
         if (free < 0 && !(len[n] < 0.7 && rows[b][a] > rows[j][i])) continue;
         const d = di && dj ? C * 1.414 : C;
         const x = X0 + a * C;
-        let k = 1 + (free < 0.3 ? (0.3 - free) * 2.5 : 0) + (x < 13.2 ? 3.2 : 0);
-        if (gi < 0) k += Math.abs(x - base) * 0.22;
+        let k = 1 + (free < 0.3 ? (0.3 - free) * 2.5 : 0) + (x < 13.2 ? 3.2 : 0) + (zebra[b] && (x < 17.3 || x > 19.1) ? 4 : 0);
+        if (gi < 0 && !zebra[b]) k += Math.abs(x - base) * 0.22;
         const T = Math.min(3, (len[n] + d) / speed);
         const wz = (iz0 + dir * (b - BACK)) * C;
         for (const o of close) {
@@ -262,7 +313,7 @@ function place(w: Stroller, z: number, all: Stroller[]) {
     const zz = z + (n % 2 ? 1 : -1) * Math.ceil(n / 2) * 0.5;
     for (let k = 0; k < 14; k++) {
       const x = Math.abs(w.baseX) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.3;
-      if (x < 13.6 || x > 19.3 || clearance(side * x, zz) < 0.5) continue;
+      if (x < 13.6 || x > 19.3 || clearance(side * x, zz) < 0.5 || streetAt(zz, 1.2) !== null) continue;
       if (all.some((o) => o !== w && Math.hypot(o.x - side * x, o.z - zz) < 1.4)) continue;
       w.x = side * x;
       w.z = zz;
@@ -281,14 +332,15 @@ function pickStop(w: Stroller, all: Stroller[]) {
   const side = Math.sign(w.baseX);
   for (let n = 0; n < 10; n++) {
     const x = side * rand(18.7, 19.3), z = w.z + w.dir * rand(2.5, 7);
-    if (inPlaza(x, z) || clearance(x, z) < 0.6) continue;
+    if (inPlaza(x, z) || clearance(x, z) < 0.6 || streetAt(z, 1.5) !== null) continue;
     if (all.some((o) => o !== w && Math.hypot((o.nav?.goal?.x ?? o.x) - x, (o.nav?.goal?.z ?? o.z) - z) < 1.8)) continue;
     return { x, z, face: -side * (Math.PI / 2) + rand(-0.6, 0.6), visit: false, left: 14 };
   }
   return null;
 }
 
-export type Env = { pz: number; player: Body; others: Body[]; threat: (x: number, z: number) => number | null };
+// fixed: cosas quietas que cambian de sitio con la partida (la estatua humana)
+export type Env = { pz: number; player: Body; others: Body[]; fixed?: Body[]; threat: (x: number, z: number) => number | null };
 
 export function stepWalkers(all: Stroller[], dt: number, env: Env) {
   const bodies: Body[] = all.map((w) => {
@@ -301,17 +353,23 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
     const y = w.yaw ?? 0;
     return { x: w.x, z: w.z, vx: Math.sin(y) * w.nav.v, vz: Math.cos(y) * w.nav.v, r: w.nav.r };
   });
-  const seen = [...bodies, env.player, ...env.others];
+  const fixed = env.fixed ?? [];
+  const seen = [...bodies, env.player, ...fixed, ...env.others];
   // Se busca un solo camino por fotograma, el del que más lleva esperando, para no dar tirones
   let turnOf: Stroller | null = null;
   for (const w of all) if (w.nav!.plan - dt <= 0 && (w.state === "walk" || w.state === "flee") && (!turnOf || w.nav!.plan < turnOf.nav!.plan)) turnOf = w;
+  crossers.length = 0;
   all.forEach((w, i) => {
     const nav = w.nav!, me = bodies[i], side = Math.sign(w.baseX);
     // Los que quedan lejos se reciclan delante o detrás, siempre fuera de la vista y en hueco libre
-    if (w.z < env.pz - 16 && w.z + 70 < END_Z - 4) {
+    if (w.z < env.pz - 16 && w.z + 66 < city.end - 4) {
       w.cheered = false;
-      place(w, w.z + 70, all);
-    } else if (w.z > env.pz + 54) place(w, w.z - 70, all);
+      if (Math.random() < 0.6) w.dir = -1; // la mayoría viene de cara
+      place(w, w.z + 66, all);
+    } else if (w.z > env.pz + 54) {
+      w.dir = 1;
+      place(w, w.z - 68, all);
+    }
 
     w.t -= dt;
     const tz = w.state === "flee" ? null : env.threat(w.x, w.z);
@@ -332,20 +390,37 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
       nav.plan = 0;
     } else if (w.state === "pause" && w.t <= 0) {
       const visit = nav.goal?.visit;
-      w.state = visit ? "cheer" : "walk";
-      w.t = visit ? 2.6 : rand(7, 15);
-      if (!visit) nav.goal = null;
+      const cheer = visit && w.kind === "pilgrim";
+      w.state = cheer ? "cheer" : "walk";
+      w.t = cheer ? 2.6 : rand(7, 15);
+      if (!cheer) nav.goal = null;
       nav.plan = 0;
     } else if (w.state === "walk" && !nav.goal) {
-      // El peregrino que llega a la plaza entra a ver la catedral
-      const pz = PLAZA_K * SEG;
+      const pz = city.plazaK * SEG;
+      const free = (x: number, z: number, m: number) => clearance(x, z) > 0.6 && streetAt(z, 1) === null && !all.some((o) => o !== w && Math.hypot((o.nav?.goal?.x ?? o.x) - x, (o.nav?.goal?.z ?? o.z) - z) < m);
       const arriving = w.dir > 0 ? w.z > pz - 3 && w.z < pz + 6 : w.z < pz + 11 && w.z > pz + 4;
-      if (w.kind === "pilgrim" && !w.cheered && side === PLAZA_SIDE && arriving) {
+      const st = w.kind === "tourist" ? fixed.find((f) => Math.sign(f.x) === side && (f.z - w.z) * w.dir > 1 && (f.z - w.z) * w.dir < 8) : undefined;
+      if (w.kind === "pilgrim" && !w.cheered && side === city.plazaSide && arriving) {
+        // El peregrino que llega a la plaza entra a ver la catedral
         for (let n = 0; n < 8 && !nav.goal; n++) {
           const g = { x: side * rand(17.6, 21), z: pz + rand(4.3, 6.2) };
-          if (clearance(g.x, g.z) > 0.6 && !all.some((o) => o !== w && Math.hypot((o.nav?.goal?.x ?? o.x) - g.x, (o.nav?.goal?.z ?? o.z) - g.z) < 1.4)) nav.goal = { ...g, face: rand(-0.15, 0.15), visit: true, left: 20 };
+          if (free(g.x, g.z, 1.4)) nav.goal = { ...g, face: rand(-0.15, 0.15), visit: true, left: 20 };
         }
         if (nav.goal) w.cheered = true;
+        nav.plan = 0;
+      } else if (w.kind === "tourist" && !w.cheered && Math.abs(w.z - city.zone.z) < 13) {
+        // El turista se planta junto a la rotonda y le hace la foto a la Sagrada Familia
+        for (let n = 0; n < 8 && !nav.goal; n++) {
+          const x = side * rand(13.9, 16.4), z = w.z + w.dir * rand(1.5, 7);
+          if (Math.abs(z - city.zone.z) < 12 && free(x, z, 1.4)) nav.goal = { x, z, face: Math.atan2(city.zone.x - x, city.zone.z - z), visit: true, left: 16 };
+        }
+        w.cheered = true;
+        nav.plan = 0;
+      } else if (st && nav.statue !== st.z && !all.some((o) => o.nav?.goal && Math.hypot(o.nav.goal.x - st.x, o.nav.goal.z - st.z) < 3)) {
+        // ...o se para delante de la estatua humana
+        nav.statue = st.z;
+        const x = st.x - side * 2.1, z = st.z + rand(-0.5, 0.5);
+        if (free(x, z, 1.2)) nav.goal = { x, z, face: Math.atan2(st.x - x, st.z - z), visit: true, left: 14 };
         nav.plan = 0;
       } else if (w.t <= 0) {
         nav.goal = pickStop(w, all);
@@ -355,7 +430,16 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
     }
 
     const moving = w.state === "walk" || w.state === "flee";
-    const cruise = w.state === "flee" ? FLEE : w.speed;
+    // En la calzada de una lateral: si viene coche, aligera
+    const street = moving ? streetAt(w.z) : null;
+    const hurry = street !== null && sideCars.some((c) => c.on && !c.turning && c.base === street + CROSS_MID && (w.x - c.x) * c.mx > -2 && (w.x - c.x) * c.mx < 34);
+    const cruise = w.state === "flee" ? FLEE : hurry ? Math.max(2.3, w.speed * 1.6) : w.speed;
+    // En el bordillo: si el coche ya está encima del paso, espera
+    let wait = false;
+    if (moving && street === null) {
+      const edge = streetAt(w.z + w.dir * (w.state === "flee" ? 1.9 : 0.75));
+      wait = edge !== null && carTooClose(w.x, edge + CROSS_MID);
+    }
     let want = 0, face = w.yaw!;
     if (moving) {
       nav.plan -= dt;
@@ -397,14 +481,25 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
         want = Math.min(want, 0.25 + d * 1.6);
         if (d < 0.3) {
           w.state = "pause";
-          w.t = nav.goal.visit ? 2.2 : rand(3, 6.5);
+          w.t = nav.goal.visit ? (w.kind === "pilgrim" ? 2.2 : rand(3.5, 5.5)) : rand(3, 6.5);
         } else if (nav.goal.left < 0) {
           nav.goal = null;
           w.t = rand(5, 10);
         }
       }
     } else if (nav.goal) face = nav.goal.face;
-    nav.v += Math.max(-dt * 7, Math.min(dt * (w.state === "flee" ? 9 : 2.6), want - nav.v));
+    const hold = street !== null && mustHold(w.x, w.z, Math.cos(w.yaw!), street + CROSS_MID);
+    if (hold) {
+      nav.v = Math.min(nav.v, 0.4);
+      want = 0;
+      nav.stuck = 0;
+    }
+    if (wait) {
+      want = 0;
+      nav.stuck = 0;
+      face = w.dir > 0 ? 0 : Math.PI;
+    }
+    nav.v += Math.max(-dt * 7, Math.min(dt * (w.state === "flee" ? 9 : hurry ? 5 : 2.6), want - nav.v));
     // Gira el cuerpo poco a poco y anda hacia donde mira
     const turn = wrap(face - w.yaw!), rate = (w.state === "flee" ? 8 : 3.4) * dt;
     w.yaw = wrap(w.yaw! + Math.max(-rate, Math.min(rate, turn * Math.min(1, dt * 9))));
@@ -416,7 +511,7 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
       if (o === me || env.others.includes(o)) continue;
       const dx = w.x - o.x, dz = w.z - o.z, d = Math.hypot(dx, dz), m = o.r + me.r - d;
       if (m <= 0) continue;
-      const q = Math.min(m, dt * (o === env.player ? 3.2 : 1.6));
+      const q = fixed.includes(o) ? m : Math.min(m, dt * (o === env.player ? 3.2 : 1.6));
       w.x += (d ? dx / d : side) * q;
       w.z += (d ? dz / d : 0) * q;
     }
@@ -435,6 +530,8 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
         nav.plan = 0;
       }
     } else nav.stuck = 0;
+    const on = streetAt(w.z, 0.3);
+    if (on !== null) crossers.push({ x: w.x, z: w.z, hz: Math.cos(w.yaw!), base: on + CROSS_MID, hold });
     // El paso va con lo que de verdad ha avanzado
     const went = Math.hypot(w.x - px, w.z - pzz);
     w.run! += ((nav.v > 2.6 ? 1 : 0) - w.run!) * Math.min(1, dt * 6);

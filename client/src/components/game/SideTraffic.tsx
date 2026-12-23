@@ -8,6 +8,7 @@ import { BCN_TRAFFIC, KenneyCar } from "./KenneyCar";
 import { CROSS_MID, sideStreetSeg } from "./CityLevel1";
 import { cityTheme } from "./cityThemes";
 import { inEntry } from "./rideConfig";
+import { CAR_L, canStop, crossers, roomToStop, sideCars } from "./walkers";
 
 // Tráfico de las calles laterales del Eixample: coches que cruzan la calle principal de lado a
 // lado y coches que salen de la lateral y se incorporan girando a la derecha (los de la derecha
@@ -23,10 +24,29 @@ const L1 = START - (JOIN + R);
 const ARC = (Math.PI / 2) * R;
 const HIT_COOLDOWN = 1.6;
 
-type SideCar = { on: boolean; kind: "cross" | "turn"; side: 1 | -1; base: number; s: number; speed: number; x: number; z: number; yaw: number };
+export type SideCar = { on: boolean; kind: "cross" | "turn"; side: 1 | -1; base: number; s: number; speed: number; v: number; x: number; z: number; yaw: number };
+
+// Velocidad a la que puede ir para no arrollar a un peatón que cruza ni al coche de delante
+export function yieldSpeed(c: SideCar, all: SideCar[]) {
+  let v = c.speed;
+  const stopIn = (d: number) => {
+    if (d < 16) v = Math.min(v, Math.sqrt(2 * 7 * Math.max(0, d)));
+  };
+  if (c.kind === "turn" && c.s > L1) return v; // ya ha doblado hacia la principal
+  const lane = c.base - c.side * LANE, mx = -c.side;
+  for (const p of crossers) {
+    if (p.base !== c.base || (c.kind === "turn" && Math.sign(p.x) !== c.side)) continue;
+    const dz = p.z - lane, room = roomToStop(c.x, mx, p.x), inLane = Math.abs(dz) < 1.45;
+    if (room < -CAR_L - 0.9) continue; // ya lo he pasado
+    if (!inLane && (p.hold || dz * p.hz >= 0 || Math.abs(dz) > 4.4 || !canStop(room, c.v))) continue; // no viene a mi carril, o me espera
+    stopIn(room);
+  }
+  for (const o of all) if (o !== c && o.on && o.base === c.base && o.side === c.side && o.s > c.s) stopIn(o.s - c.s - CAR_L * 2 - 1);
+  return v;
+}
 
 // Posición y rumbo a lo largo del recorrido
-function place(c: SideCar) {
+export function place(c: SideCar) {
   const sd = c.side;
   if (c.kind === "cross") {
     // Sale por el lado sd y cruza hasta el otro (rumbo -sd en x), por su carril
@@ -61,7 +81,7 @@ export function SideTraffic() {
   const ride = useArcadeGame((s) => s.ride);
   const active = cityTheme(level)?.style === "eixample" && !ride;
   const { playPlayerDamage } = useAudio();
-  const cars = useRef<SideCar[]>(Array.from({ length: SLOTS }, () => ({ on: false, kind: "cross", side: 1, base: 0, s: 0, speed: 8, x: 0, z: 0, yaw: 0 })));
+  const cars = useRef<SideCar[]>(Array.from({ length: SLOTS }, () => ({ on: false, kind: "cross", side: 1, base: 0, s: 0, speed: 8, v: 8, x: 0, z: 0, yaw: 0 })));
   const groups = useRef<(THREE.Group | null)[]>([]);
   const timer = useRef(1.5);
   const lastHit = useRef(-9);
@@ -79,6 +99,7 @@ export function SideTraffic() {
     if (inEntry(level, pz)) {
       cars.current.forEach((c, i) => {
         c.on = false;
+        if (sideCars[i]) sideCars[i].on = false;
         if (groups.current[i]) groups.current[i]!.visible = false;
       });
       return;
@@ -100,19 +121,25 @@ export function SideTraffic() {
           const side = (Math.random() < 0.5 ? 1 : -1) as 1 | -1;
           const kind = Math.random() < 0.55 ? "cross" : "turn";
           const busy = cars.current.some((c) => c.on && c.base === k * SEG + CROSS_MID && c.side === side && c.s < 22);
-          if (!busy) Object.assign(slot, { on: true, kind, side, base: k * SEG + CROSS_MID, s: 0, speed: 7.5 + Math.random() * 2.5 });
+          if (!busy) Object.assign(slot, { on: true, kind, side, base: k * SEG + CROSS_MID, s: 0, speed: 7.5 + Math.random() * 2.5, v: 8 });
           n.current++;
         }
       }
     }
 
+    // Los peatones miran esto antes de cruzar
+    cars.current.forEach((c, i) => {
+      sideCars[i] = { on: c.on, x: c.x, z: c.z, base: c.base, mx: -c.side, v: c.v, turning: c.kind === "turn" && c.s > L1 };
+    });
     cars.current.forEach((c, i) => {
       const g = groups.current[i];
       if (!c.on) {
         if (g) g.visible = false;
         return;
       }
-      c.s += c.speed * dt;
+      const v = yieldSpeed(c, cars.current);
+      c.v = v < c.v ? Math.max(v, c.v - 11 * dt) : Math.min(v, c.v + 5 * dt);
+      c.s += c.v * dt;
       place(c);
       const gone = c.kind === "cross" ? c.s > START * 2 : c.s > L1 + ARC && (c.z < pz - 20 || c.z > pz + 70);
       if (gone || c.z < pz - 25) {

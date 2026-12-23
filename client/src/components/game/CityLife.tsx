@@ -9,7 +9,7 @@ import { Pigeons } from "./Pigeons";
 import { nearTerrace, UMB_R, UMB_Y, umbrellaSpots, walkX } from "./Terraces";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { inSideStreet } from "./CityLevel1";
-import { stepWalkers, type Stroller } from "./walkers";
+import { clearance, stepWalkers, type Stroller } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 import { cityTheme } from "./cityThemes";
@@ -374,12 +374,14 @@ function BarcelonaLife() {
         jacket: kind === "tourist" ? TSHIRTS[i % TSHIRTS.length] : JACKETS[i % JACKETS.length], skin: SKINS[(i + 1) % SKINS.length],
         trousers: kind === "tourist" ? ["#d9c9a0", "#3a3a48", "#2d3e5c", "#8a7f6a"][i % 4] : TROUSERS[i % TROUSERS.length],
         hat: kind === "tourist" && i % 2 === 0, hair: HAIR[i % HAIR.length], kind, umbrella: ["#e8392f", "#2d5c9e", "#ffffff", "#ffd34d"][i % 4],
-        phase: i * 1.3, state: "walk", t: 3 + (i % 5) * 1.7, cheered: false, blend: 1,
+        phase: i * 1.3, state: "walk", t: 5 + (i % 5) * 2.4, cheered: false, blend: 1,
       });
     }
     return out;
   }, []);
   const rigs = useMemo<Rig[]>(() => walkers.map(() => newRig()), [walkers]);
+  const env = useRef({ x: 0, z: 0, vx: 0, vz: 0, r: 0.55 });
+  const fixed = useMemo(() => [{ x: 17.2, z: 40, vx: 0, vz: 0, r: 0.78 }], []);
   const holders = useRef<(THREE.Group | null)[]>([]);
   const cams = useRef<(THREE.Group | null)[]>([]);
 
@@ -418,42 +420,24 @@ function BarcelonaLife() {
       for (const g of game.grenades) if (g.exploding && Math.hypot(g.position.x - x, g.position.z - z) < 10) return g.position.z;
       return null;
     };
+    // El jugador, los enemigos que pisan la acera y la estatua humana también se esquivan
+    const me = env.current;
+    const p = playerWorldPosition;
+    if (dt > 0) {
+      me.vx = THREE.MathUtils.clamp((p.x - me.x) / dt, -9, 9);
+      me.vz = THREE.MathUtils.clamp((p.z - me.z) / dt, -9, 9);
+    }
+    me.x = p.x;
+    me.z = p.z;
+    const others = game.enemies.filter((e) => Math.abs(e.position.x) > 11.5 && e.position.y < 2.2).map((e) => ({ x: e.position.x, z: e.position.z, vx: 0, vz: 0, r: 0.6 }));
+    fixed[0].x = statue.current.x;
+    fixed[0].z = statue.current.z;
+    if (dt > 0) stepWalkers(walkers, dt, { pz, player: me, others, fixed, threat });
     walkers.forEach((w, i) => {
-      w.t -= dt;
-      const tz = w.state === "flee" ? null : threat(w.x, w.z);
-      if (tz !== null) {
-        w.state = "flee";
-        w.t = 2.8;
-        w.dir = w.z >= tz ? 1 : -1;
-      }
-      if (w.state === "walk") {
-        w.z += w.dir * w.speed * dt;
-        // No se paran en mitad de la calle lateral
-        if (w.t <= 0 && !inSideStreet(3, w.z, 1)) {
-          w.state = "pause";
-          w.t = 2 + Math.random() * 2.6;
-        }
-      } else if (w.state === "flee") {
-        w.z += w.dir * 4.8 * dt;
-        if (w.t <= 0) {
-          w.state = "walk";
-          w.t = 6 + Math.random() * 6;
-        }
-      } else if (w.t <= 0) {
-        w.state = "walk";
-        w.t = 5 + Math.random() * 7;
-      }
-      const target = w.state === "walk" || w.state === "flee" ? 1 : 0;
-      w.blend += (target - w.blend) * Math.min(1, dt * 6);
-      if (w.z < pz - 16) w.z += 72;
-      if (w.z > pz + 56) w.z -= 72;
-      w.x += (walkX(w.baseX, w.z) - w.x) * Math.min(1, dt * 2);
       const g = holders.current[i];
       if (g) {
         g.position.set(w.x, 0, w.z);
-        // Parados, los turistas se giran hacia la calle para hacer la foto
-        const face = w.state === "pause" && w.kind === "tourist" ? -Math.sign(w.baseX) * Math.PI / 2 : w.dir > 0 ? 0 : Math.PI;
-        g.rotation.y = face;
+        g.rotation.y = w.yaw ?? 0;
       }
       poseRig(rigs[i], w, t);
       const r = rigs[i];
@@ -466,7 +450,7 @@ function BarcelonaLife() {
         r.foreL.rotation.x = -1.55;
         r.armR.rotation.z = 0.25;
         r.armL.rotation.z = -0.25;
-        r.head.rotation.x = 0;
+        r.head.rotation.x = w.nav?.goal?.visit && Math.abs(w.nav.goal.x) < 16.6 ? -0.18 : 0;
       }
       const cam = cams.current[i];
       if (cam) cam.visible = w.kind === "tourist";
@@ -487,7 +471,7 @@ function BarcelonaLife() {
 
     const st = statue.current;
     if (st.z < pz - 16) st.z += 75;
-    while (inSideStreet(3, st.z, 2.5) || nearTerrace(st.x, st.z, 3.5)) st.z += 9; // nunca en la boca de una calle lateral
+    while (inSideStreet(3, st.z, 2.5) || clearance(st.x, st.z) < 1.9) st.z += 3; // nunca en la boca de una calle lateral ni pegada a una terraza o un quiosco
     if (statueRef.current) statueRef.current.position.set(st.x, 0, st.z);
     if (statueBody.current) {
       const near = Math.hypot(playerWorldPosition.x - st.x, pz - st.z) < 6;

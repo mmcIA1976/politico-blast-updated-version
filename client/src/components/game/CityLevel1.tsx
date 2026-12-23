@@ -327,6 +327,7 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
       if (landmark && LM && s === landmark.side && tz > LM.z0 - 1 && tz < LM.z0 + LM.len + 1) continue;
       if (crossing && tz > CROSS_Z0 - 1 && tz < CROSS_Z1 + 1) continue;
       if (eixample && base === 15 && rnd() < 0.6) {
+        trees.push({ x: s * 14.1, z: tz });
         palm(b, s * 14.1, tz, 4.6 + rnd() * 1.2, t.treeShadows);
         if (t.treeShadows) b.blob(s * 14.1, tz, 0.6, 0.6);
         continue;
@@ -376,7 +377,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     });
     return out;
   }, [theme, level, plazaIndex]);
-  useMemo(() => setStreetTrees((k) => (plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4]).trees), [segments, plaza, plazaIndex, specials]);
+  useMemo(() => setStreetTrees(level, (k) => (plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4]).trees), [level, segments, plaza, plazaIndex, specials]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);
