@@ -1,6 +1,6 @@
 import { roadX } from "./roadLimits";
 
-// Entradas de los pulpos de Santiago: salen en grupos de uno a tres, cada vez de una manera.
+// Entradas de los pulpos (Santiago, Madrid y Barcelona): salen en grupos de uno a tres, cada vez de una manera.
 // El director baraja las entradas (nunca dos iguales seguidas) y decide cuántos y cuándo;
 // entranceStep los mueve mientras dura su entrada. Después cada uno sigue por su cuenta.
 export type EntranceKind = "lluvia" | "pinza" | "fila" | "cuna" | "rebote" | "tapa" | "solo";
@@ -9,7 +9,7 @@ export type Entrance = { kind: EntranceKind; i: number; side: number; hop?: numb
 export type EntranceSpawn = { x: number; z: number; fx: EntranceFx; pattern: "straight" | "zigzag" | "formation"; ent?: Entrance; shoot: number };
 
 type Box = { position: { x: number; z: number }; size: { x: number; z: number } };
-type Ctx = { dt: number; px: number; pz: number; alive: number; left: number; progress: number; alone: boolean; end: number; obstacles: Box[]; taken: { x: number; z: number }[] };
+type Ctx = { dt: number; px: number; pz: number; alive: number; left: number; progress: number; alone: boolean; end: number; holes: boolean; avoid?: { x: number; z: number; r: number } | null; obstacles: Box[]; taken: { x: number; z: number }[] };
 
 export const MAX_TOGETHER = 3;
 const SIZE: Record<EntranceKind, [number, number]> = { lluvia: [2, 3], pinza: [2, 2], fila: [2, 3], cuna: [3, 3], rebote: [1, 1], tapa: [1, 2], solo: [1, 1] };
@@ -38,6 +38,7 @@ function spot(c: Ctx, near: number, far: number, wide = 10.5): { x: number; z: n
   for (let n = 0; n < 14; n++) {
     const z = Math.min(c.end - 5, c.pz + rnd(near, far)), x0 = rnd(-wide, wide);
     const x = roadX("straight", x0, x0, z, c.obstacles);
+    if (c.avoid && Math.hypot(x - c.avoid.x, z - c.avoid.z) < c.avoid.r + 1) continue; // ni dentro del monumento
     let d = Math.hypot(x - c.px, z - c.pz);
     for (const t of c.taken) d = Math.min(d, Math.hypot(x - t.x, z - t.z) * 1.6);
     if (d > score) {
@@ -100,6 +101,7 @@ export function direct(d: Director, c: Ctx): EntranceSpawn[] {
   if (room <= 0) return out;
   const top = c.pz + 52 < c.end; // cerca de la barricada ya no pueden entrar desde arriba
   if (d.bag.length < 8) refill(d);
+  if (!c.holes) d.bag = d.bag.filter((k) => k !== "tapa");
   const fits = (k: EntranceKind) => k !== d.last && SIZE[k][0] <= room && (top || !FROM_TOP.has(k));
   let at = 0;
   if (!fits(d.bag[0])) {

@@ -291,7 +291,7 @@ export function GameManager() {
   const lastLevel = useRef(1);
   const frameCounter = useRef(0);
   const lastScrollUpdate = useRef(0);
-  const director = useRef(newDirector()); // entradas de los pulpos de Santiago
+  const director = useRef(newDirector()); // entradas de los pulpos (Santiago, Madrid y Barcelona)
   const levelEnemiesSpawned = useRef(0);
   // Patinador: en qué metro sale en este nivel (al azar en cada partida) y si ya ha salido
   const scooterPlan = useRef({ level: 0, z: 0, done: false });
@@ -815,10 +815,11 @@ export function GameManager() {
     const segmentSize = levelLength / 4;
     const segmentIndex = Math.min(3, Math.floor(levelProgress / segmentSize));
 
-    // Santiago: 50 pulpos repartidos por la calle, en grupos de uno a tres con entradas
-    // distintas (entrances.ts)
-    if (level === 1 && !inEntry(level, playerPosition.z)) {
-      const cap = [13, 25, 38, 50][segmentIndex] ?? 50;
+    // Santiago, Madrid y Barcelona: los pulpos salen repartidos por la calle, en grupos de uno a
+    // tres con entradas distintas (entrances.ts)
+    if (level <= 3 && !inEntry(level, playerPosition.z)) {
+      const cap = Math.ceil((maxEnemies * (segmentIndex + 1)) / 4);
+      const life = level === 3 ? 2 : 1;
       const pulpos = enemies.filter((e) => (e.type === "politician" && !e.dying) || e.type === "scooter");
       const spawns = direct(director.current, {
         dt: Math.min(delta, 0.05),
@@ -829,6 +830,8 @@ export function GameManager() {
         progress: levelProgress / levelLength,
         alone: furgoInfo.active || furgoInfo.soon,
         end: blockadeZ(level),
+        holes: level !== 2, // el paseo de Madrid es de tierra: no hay alcantarillas
+        avoid: monumentZone(level),
         obstacles: useArcadeGame.getState().obstacles,
         taken: pulpos.map((e) => ({ x: e.position.x, z: e.position.z })),
       });
@@ -841,8 +844,8 @@ export function GameManager() {
           spawnEnemyFromSeed({
             id: `e${bulletCounter}`,
             position: { x: s.x, y: 0.5, z: s.z },
-            health: isSpecial ? 2 : 1,
-            maxHealth: isSpecial ? 2 : 1,
+            health: isSpecial ? life + 1 : life,
+            maxHealth: isSpecial ? life + 1 : life,
             type: "politician",
             shootTimer: s.shoot,
             movePattern: s.pattern,
@@ -865,7 +868,7 @@ export function GameManager() {
 
     if (
       isPhase1 &&
-      level !== 1 &&
+      level > 3 &&
       !inEntry(level, playerPosition.z) &&
       enemySpawnTimer.current > spawnInterval &&
       remainingToSpawn > 0 &&
@@ -899,8 +902,7 @@ export function GameManager() {
             health: isSpecial ? enemyHealth + 1 : enemyHealth,
             maxHealth: isSpecial ? enemyHealth + 1 : enemyHealth,
             type: "politician",
-            // El pulpo (niveles 1-3) dispara enseguida al asomar; el resto como siempre
-            shootTimer: level <= 3 ? 0.5 + Math.random() * 0.6 : (currentTime % 3) + 1,
+            shootTimer: (currentTime % 3) + 1,
             movePattern: patterns[patternIndex],
             spawnTime: currentTime,
             initialX: xPos,
@@ -1342,7 +1344,7 @@ export function GameManager() {
             newZ -= delta * 2.5;
         }
         
-        // Santiago: mientras dura su entrada, el pulpo se mueve como toque (entrances.ts)
+        // Mientras dura su entrada, el pulpo se mueve como toque (entrances.ts)
         let quiet = false;
         if (enemy.ent) {
           const s = entranceStep(enemy, currentTime, delta, playerWorldPosition.x, playerWorldPosition.z);
@@ -1362,7 +1364,7 @@ export function GameManager() {
         // entrar en juego, en vez de aparecer de golpe en mitad de la pantalla
         if (enemy.type === "politician" && !enemy.ent && newZ - playerPosition.z > 24) newZ -= delta * 5;
         // Ni un tirón de lado al pasar de la entrada a su movimiento, o de un coche a otro
-        if (enemy.type === "politician" && level === 1) newX = enemy.position.x + Math.max(-15 * delta, Math.min(15 * delta, newX - enemy.position.x));
+        if (enemy.type === "politician" && level <= 3) newX = enemy.position.x + Math.max(-15 * delta, Math.min(15 * delta, newX - enemy.position.x));
         const isBossType = isBossEnemyType(enemy.type);
         if (newZ < playerPosition.z - 8 && !isBossType) {
           enemiesToRemove.push(enemy.id);
@@ -1372,8 +1374,8 @@ export function GameManager() {
         
         let newShootTimer = Math.max(0, enemy.shootTimer - delta);
         
-        // Santiago: disparan por turnos, nunca dos a la vez, y no mientras caen o asoman
-        if (enemy.type === "politician" && level === 1 && newShootTimer <= 0) {
+        // Los pulpos disparan por turnos, nunca dos a la vez, y no mientras caen o asoman
+        if (enemy.type === "politician" && level <= 3 && newShootTimer <= 0) {
           if (quiet) newShootTimer = 0.15;
           else if (currentTime - director.current.lastShot < 0.5) newShootTimer = 0.15 + Math.random() * 0.35;
           else if (newZ > playerPosition.z - 3 && newZ - playerPosition.z < 46) director.current.lastShot = currentTime;
