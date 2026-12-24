@@ -82,7 +82,8 @@ export function GamepadControls() {
 
       // Empezar, pausar, reanudar y reintentar
       if (tapped(B.START) || (tapped(B.A) && st.phase !== "playing" && st.phase !== "paused")) {
-        if (st.phase === "menu") st.setPhase("playing");
+        if (st.phase === "menu" && st.intro) st.endIntro(); // primero la granada
+        else if (st.phase === "menu") st.setPhase("playing");
         else if (st.phase === "playing") st.setPhase("paused");
         else if (st.phase === "paused") st.setPhase("playing");
         else st.restart();

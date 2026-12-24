@@ -137,6 +137,8 @@ interface ArcadeGameState {
   setLaunching: (v: boolean) => void;
   
   setPhase: (phase: GamePhase) => void;
+  intro: boolean; // la pantalla de la granada, solo al abrir el juego
+  endIntro: () => void;
   setTouchControl: (control: keyof TouchControls, value: boolean) => void;
   setLives: (lives: number) => void;
   addScore: (points: number) => void;
@@ -213,6 +215,8 @@ export const useArcadeGame = create<ArcadeGameState>()(
     setLaunching: (launching) => set({ launching }),
     
     setPhase: (phase) => set({ phase }),
+    intro: true,
+    endIntro: () => set({ intro: false }),
     
     setTouchControl: (control, value) => set((state) => ({
       touchControls: { ...state.touchControls, [control]: value }

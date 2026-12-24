@@ -45,6 +45,7 @@ const withBase = <T extends HTMLAudioElement>(el: T): T => {
 export function SoundManager() {
   const { setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2, isMuted, backgroundMusic, backgroundMusic2, currentPhase, setCurrentPhase, bossMusic, stopBossMusic } = useAudio();
   const { phase, level } = useArcadeGame();
+  const intro = useArcadeGame((s) => s.intro);
   const riding = useArcadeGame((s) => !!s.ride);
   const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);
   const launching = useArcadeGame((s) => !!s.launching);
@@ -181,6 +182,7 @@ export function SoundManager() {
     
     // Portada: suena "Spring-Loaded Bounce" (el navegador no deja sonar nada hasta el primer
     // clic o tecla, así que se reintenta en ese momento)
+    if (phase === "menu" && intro) return; // en silencio hasta que se pulse la granada
     if (phase === "menu" && !isMuted) {
       backgroundMusic.pause();
       backgroundMusic2.pause();
@@ -244,7 +246,7 @@ export function SoundManager() {
         bossMusic.pause();
       }
     }
-  }, [phase, isMuted, backgroundMusic, backgroundMusic2, currentPhase, level, bossMusic, riding, rideFrom]);
+  }, [phase, isMuted, backgroundMusic, backgroundMusic2, currentPhase, level, bossMusic, riding, rideFrom, intro]);
   
   return null;
 }

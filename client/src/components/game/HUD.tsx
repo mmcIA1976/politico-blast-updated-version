@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
+import { IntroScreen } from "./IntroScreen";
 
 // Cartel de poderes: el nombre que se lee al recogerlos y el color de su aro (ver PowerGlow),
 // un punto más claro para que se lea sobre el fondo negro
@@ -193,6 +194,7 @@ export function HUD() {
             COMENZAR
           </button>
         </div>
+        <IntroScreen />
       </div>
     );
   }
