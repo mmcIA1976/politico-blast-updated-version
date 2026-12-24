@@ -9,7 +9,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 // El político pulpo de la intro, en 3D, como enemigo. La cabeza y el cuerpo salen de los dibujos
 // (models/pulpo.glb) y los tentáculos se generan aquí. Todo va en tres mallas con su contorno, y el
 // movimiento de tentáculos y brazos lo hace la tarjeta gráfica. Mira hacia -z, como los demás enemigos.
-const MODEL = "/models/pulpo.glb", FACES = "/textures/pulpo_caras.webp", SUIT = "/textures/pulpo_cuerpo.webp";
+const MODEL = "/models/pulpo.glb", FACES = "/textures/pulpo_caras.webp", SUIT = "/textures/pulpo_cuerpo.webp", BROWS = "/textures/pulpo_cejas.webp";
 
 // ---------- Tentáculos: una sola malla ----------
 // La malla solo guarda, para cada punto, a qué altura del tentáculo está y su sitio alrededor del eje.
@@ -85,8 +85,8 @@ const tentacles = (() => {
 // ---------- Movimiento en la tarjeta gráfica ----------
 // uT: reloj · uStep: paso (avanza según lo que camina) · uGo: velocidad, vista desde él · uWind: cargando
 // el disparo · uRush: el pataleo de antes de disparar · uOpen: disparando · uCurl: encogido (tocado o
-// cayendo) · uJaw: mandíbula · uRow: qué fila de la lámina llevan el ojo izquierdo, el derecho y la boca
-const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 }, uRush: { value: 0 }, uJaw: { value: 0 }, uRow: { value: new THREE.Vector3() } });
+// cayendo) · uBrow: cejas (subida e inclinación de cada una; + = ceño) · uJaw: mandíbula · uRow: qué fila de la lámina llevan el ojo izquierdo, el derecho y la boca
+const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 }, uRush: { value: 0 }, uJaw: { value: 0 }, uRow: { value: new THREE.Vector3() }, uBrow: { value: new THREE.Vector4() }, uBrows: { value: null as THREE.Texture | null } });
 type Uniforms = ReturnType<typeof U>;
 const HEAD = `uniform float uT, uStep, uWind, uOpen, uCurl, uRush; uniform vec2 uGo;`;
 const TENT = `${HEAD}
@@ -135,8 +135,11 @@ const MOVES = {
   // Los brazos giran por el hombro
   arms: { head: HEAD, start: "", normal: "", ink: "normal", place: `float k = smoothstep(.5, .8, abs(position.x)), sg = sign(position.x); float an = sg * k * (sin(uT * .9 + sg) * .16 + uOpen * .55 + uWind * .3 * sin(uT * 3.));
     vec2 q = position.xy - vec2(sg * .57, 1.06); transformed.xy = vec2(sg * .57, 1.06) + vec2(q.x * cos(an) - q.y * sin(an), q.x * sin(an) + q.y * cos(an));` },
-  // La mandíbula baja al abrir la boca
-  face: { head: "uniform float uJaw;", start: "", normal: "", ink: "normal", place: "transformed.y -= uJaw * .17 * smoothstep(-.44, -.6, position.y) * smoothstep(-.1, .35, position.z);" },
+  // La mandíbula baja al abrir la boca, y la frente acompaña a las cejas
+  face: { head: "uniform float uJaw; uniform vec4 uBrow;", start: "", normal: "", ink: "normal", place: `transformed.y -= uJaw * .17 * smoothstep(-.44, -.6, position.y) * smoothstep(-.1, .35, position.z);
+    { float sd = position.x < 0. ? 1. : -1.; vec2 b = position.x < 0. ? uBrow.xy : uBrow.zw; float inn = clamp((position.x * sd + .25) / .22, -1., 1.);
+      float k = (b.x - b.y * inn) * exp(-pow((abs(position.x) - .25) / .2, 2.) - pow((position.y - .13) / .13, 2.)) * smoothstep(.2, .45, position.z);
+      transformed.y += k * .03; transformed.z += max(k, 0.) * .04; }` },
   none: { head: "", start: "", normal: "", place: "", ink: "normal" },
 };
 function move<T extends THREE.Material>(m: T, kind: keyof typeof MOVES, u: Uniforms, ink = 0): T {
@@ -151,9 +154,16 @@ function move<T extends THREE.Material>(m: T, kind: keyof typeof MOVES, u: Unifo
     // que es igual en todas
     if (kind === "face" && !ink)
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 uRow;")
+        .replace("#include <common>", "#include <common>\nuniform vec3 uRow; uniform vec4 uBrow; uniform sampler2D uBrows;")
         .replace("#include <map_fragment>", `float row = vMapUv.y > ${SPLIT} ? uRow.z : vMapUv.x < .5 ? uRow.x : uRow.y;
-          vec2 one = vec2(1., 1. / ${ROWS}.); diffuseColor *= textureGrad(map, (vMapUv + vec2(0., row)) * one, dFdx(vMapUv) * one, dFdy(vMapUv) * one);`);
+          vec2 one = vec2(1., 1. / ${ROWS}.); diffuseColor *= textureGrad(map, (vMapUv + vec2(0., row)) * one, dFdx(vMapUv) * one, dFdy(vMapUv) * one);
+          // Las cejas van aparte, por encima: cada una sube, baja y gira sobre su centro (en píxeles de la lámina)
+          float sd = vMapUv.x < .5 ? 1. : -1., low = uRow.x > 2.5 ? 1. : 0.; vec2 b = vMapUv.x < .5 ? uBrow.xy : uBrow.zw;
+          vec2 mid = vec2(384. - sd * 57., mix(220., 194., low)), q = vMapUv * vec2(768., 512.) - mid + vec2(0., b.x * 32.);
+          float an = -b.y * .5 * sd; q = vec2(q.x * cos(an) - q.y * sin(an), q.x * sin(an) + q.y * cos(an)) / vec2(1.06, 1.24);
+          q.y += b.x * .0045 * (q.x * q.x - 500.); // al subir se arquea
+          vec2 bw = (mid + q - vec2(228., 100.)) / vec2(312., 190.); float mine = step(0., (384. - (mid + q).x) * sd) * step(0., bw.y) * step(bw.y, 1.) * step(0., bw.x) * step(bw.x, 1.);
+          vec4 hair = texture2D(uBrows, vec2(bw.x, (clamp(bw.y, .01, .99) + low) * .5)); diffuseColor.rgb = mix(diffuseColor.rgb, hair.rgb * diffuse, hair.a * mine);`);
   };
   m.customProgramCacheKey = () => `pulpo-${kind}-${ink}`;
   return m;
@@ -162,7 +172,7 @@ const ROWS = 5, SPLIT = "0.65";
 // Filas de la lámina: de malo (normal, entornado y con la boca a medias, ojos cerrados y boca abierta) y de susto
 const BAD = 0, SCARED = 3;
 const INK = "#140d12", LINE = 0.032;
-const flat = new THREE.Color("#ffffff"), here = new THREE.Vector3(), go = new THREE.Vector2();
+const flat = new THREE.Color("#ffffff"), here = new THREE.Vector3(), go = new THREE.Vector2(), brow = new THREE.Vector4();
 
 // Las láminas se preparan una vez y las comparten todos los pulpos
 let ready = false;
@@ -191,20 +201,21 @@ const tongueInk = move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.Bac
 const tongueMat = new THREE.MeshToonMaterial({ color: "#ef5f73", emissive: "#5a1420", gradientMap: toonRamp });
 
 // Lo que va haciendo con la cara cuando no está ocupado disparando o recibiendo
-type Act = "nada" | "risa" | "lengua" | "grito" | "guiño";
-const ACTS: Act[] = ["risa", "lengua", "risa", "grito", "guiño", "lengua"];
-const LAST: Record<Act, number> = { nada: 0.5, risa: 1.25, lengua: 1.4, grito: 0.8, guiño: 0.6 };
-const newFace = () => ({ act: "nada" as Act, t: 0, blink: 0.5 + Math.random() * 2, fell: false, jaw: 0, tongue: 0 });
+type Act = "nada" | "cejas" | "risa" | "lengua" | "grito" | "guiño";
+const ACTS: Act[] = ["risa", "lengua", "cejas", "risa", "grito", "guiño", "cejas", "lengua"];
+const LAST: Record<Act, number> = { nada: 0.5, cejas: 1.1, risa: 1.25, lengua: 1.4, grito: 0.8, guiño: 0.6 };
+const newFace = () => ({ act: "nada" as Act, t: 0, blink: 0.5 + Math.random() * 2, fell: false, jaw: 0, tongue: 0, arch: Math.random() * 9 });
 
 export function PulpoPolitico({ health, maxHealth, special = false, dying = false, hitColor }: { health: number; maxHealth: number; special?: boolean; dying?: boolean; hitColor: string }) {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> };
-  const [faces, suit] = useTexture([FACES, SUIT]);
+  const [faces, suit, brows] = useTexture([FACES, SUIT, BROWS]);
   const attack = useAttack();
   const look = useMemo(() => ({ phase: Math.random() * 20, speed: 4.2 + Math.random() * 1.4, size: 1.12 + Math.random() * 0.14 }), []);
   const kit = useMemo(() => {
     const u = U();
     u.uT.value = look.phase;
-    prepare(faces, suit);
+    u.uBrows.value = brows;
+    prepare(faces, suit, brows);
     const ink = (k: keyof typeof MOVES) => move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), k, u, LINE);
     return {
       u,
@@ -214,7 +225,7 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
       inkHead: ink("face"), inkSuit: ink("arms"), inkTent: ink("tent"),
       depth: move(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), "tent", u),
     };
-  }, [faces, suit, look]);
+  }, [faces, suit, brows, look]);
 
   const head = useRef<THREE.Group>(null);
   const torso = useRef<THREE.Group>(null);
@@ -258,6 +269,7 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
       f.t = 0;
     }
     let eyes = 0, mouth = 0, jaw = 0, out = 0, wink = false;
+    brow.set(0, 0, 0, 0); // izquierda: subida e inclinación · derecha: lo mismo
     f.t += dt;
     f.blink -= dt;
     if (f.blink < -0.16) f.blink = 1.2 + Math.random() * 2.6;
@@ -269,24 +281,41 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
       mouth = cry > 0.2 ? 1 : 0;
       jaw = mouth ? 0.15 : 1;
       out = dying ? 0.9 : 0;
+      // De pena: la parte de dentro para arriba, temblando
+      brow.set(0.45 + cry * 0.2, -0.65, 0.45 - cry * 0.2, -0.65);
       f.act = "nada";
     } else if (shot) {
       mouth = 2;
       jaw = 1;
       out = 1;
       eyes = 0;
+      brow.set(1, 0.1, 1, 0.1);
     } else if (wind > 0) {
       // Va cargando: aprieta los ojos, tiembla la boca y la va abriendo
       eyes = wind < 0.75 ? 1 : 0;
       mouth = wind > 0.7 ? 2 : Math.sin(t * 34) > 0 ? 1 : 0;
       jaw = wind * 0.7;
+      const mad = Math.sin(t * 45) * 0.18 * wind; // ceño cada vez más fruncido
+      brow.set(-0.35 * wind + mad, 0.55 * wind, -0.35 * wind - mad, 0.55 * wind);
     } else {
       if (f.t > LAST[f.act]) {
         f.act = f.act === "nada" ? ACTS[Math.floor(Math.random() * ACTS.length)] : "nada";
         f.t = f.act === "nada" ? -Math.random() * 1.1 : 0;
       }
       const v = Math.max(0, f.t) / LAST[f.act], ha = Math.sin(f.t * 19);
+      if (f.act === "nada") {
+        // Tranquilo: de vez en cuando arquea una sola ceja
+        const c = Math.sin(t * 0.9 + f.arch), a = THREE.MathUtils.smoothstep(Math.abs(c), 0.55, 0.8);
+        brow.set(c > 0 ? 0.85 * a : -0.25 * a, 0.15, c > 0 ? -0.25 * a : 0.85 * a, 0.15);
+      } else if (f.act === "cejas") {
+        // Subidón de cejas, dos veces, con sonrisilla
+        const q = Math.max(0, Math.sin(v * Math.PI * 4 - 0.6));
+        brow.set(q, 0, q, 0);
+        mouth = 1;
+        jaw = 0.12;
+      }
       if (f.act === "risa") {
+        brow.set(0.45 + ha * 0.45, 0.2, 0.45 + ha * 0.45, 0.2);
         mouth = ha > 0.35 ? 2 : ha > -0.45 ? 1 : 0;
         jaw = 0.45 + ha * 0.45;
         eyes = Math.max(eyes, 1);
@@ -294,16 +323,21 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
         mouth = 2;
         jaw = 0.6;
         out = Math.min(1, Math.min(v, 1 - v) * 6);
+        const w = Math.sin(f.t * 12);
+        brow.set(0.35 + w * 0.6, 0, 0.35 - w * 0.6, 0); // una arriba y otra abajo, por turnos
       } else if (f.act === "grito") {
         mouth = 2;
         jaw = 0.85 + Math.sin(f.t * 40) * 0.15;
+        brow.set(0.95, 0.35, 0.95, 0.35);
       } else if (f.act === "guiño") {
         wink = v > 0.15 && v < 0.85;
+        brow.set(1, 0, -0.5, 0.2);
         mouth = 1;
       }
     }
     const base = scared ? SCARED : BAD;
     u.uRow.value.set(base + eyes, base + (wink ? 2 : eyes), base + mouth);
+    u.uBrow.value.lerp(brow, Math.min(1, dt * 20));
     f.jaw += (jaw - f.jaw) * Math.min(1, dt * 24);
     f.tongue += (out - f.tongue) * Math.min(1, dt * 20);
     u.uJaw.value = f.jaw;
@@ -359,7 +393,7 @@ useGLTF.preload(MODEL);
 // para que no haya un tirón cuando salga el primero
 export function PulpoReady() {
   useGLTF(MODEL);
-  useTexture([FACES, SUIT]);
+  useTexture([FACES, SUIT, BROWS]);
   const warm = useArcadeGame((s) => s.phase === "menu" && s.level === 1);
   return warm ? <group position={[0, -9, 2]}><PulpoPolitico health={1} maxHealth={1} hitColor="#ffff00" /></group> : null;
 }
