@@ -84,10 +84,11 @@ const tentacles = (() => {
 
 // ---------- Movimiento en la tarjeta gráfica ----------
 // uT: reloj · uStep: paso (avanza según lo que camina) · uGo: velocidad, vista desde él · uWind: cargando
-// el disparo · uOpen: disparando · uCurl: encogido (tocado o cayendo)
-const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 } });
+// el disparo · uRush: el pataleo de antes de disparar · uOpen: disparando · uCurl: encogido (tocado o
+// cayendo) · uJaw: mandíbula · uRow: qué fila de la lámina llevan el ojo izquierdo, el derecho y la boca
+const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 }, uRush: { value: 0 }, uJaw: { value: 0 }, uRow: { value: new THREE.Vector3() } });
 type Uniforms = ReturnType<typeof U>;
-const HEAD = `uniform float uT, uStep, uWind, uOpen, uCurl; uniform vec2 uGo;`;
+const HEAD = `uniform float uT, uStep, uWind, uOpen, uCurl, uRush; uniform vec2 uGo;`;
 const TENT = `${HEAD}
 attribute vec4 way;
 vec3 tC; mat3 tR;
@@ -99,14 +100,17 @@ vec2 heading(float u) {
   float p = mix(-.05, -1.1, smoothstep(0., .1, u));
   p = mix(p, .1, smoothstep(.14, .3, u));
   p += .62 * sin(6.283 * clamp((u - .26) / .4, 0., 1.)) * (1. - .5 * uOpen);
-  float roll = (3.1 + 1.5 * sin(uT * .75 + ph)) * (1. - .85 * uOpen) + 1.6 * uWind + 2.2 * uCurl;
+  float roll = (3.1 + 1.5 * sin(uT * .75 + ph)) * (1. - .85 * uOpen) + .5 * uWind + 2.2 * uCurl;
   p += roll * pow(tip, 1.25);
   p += .26 * sin(uT * 1.25 - u * 7.5 + ph) * mid;
   // El paso: medio ciclo en el aire hacia delante y medio apoyado, por turnos
   float g = uStep + ph * 1.31, up = max(0., sin(g)) * go;
   p += up * 1.15 * (smoothstep(.02, .14, u) - 1.25 * smoothstep(.32, .6, u));
-  p += uWind * .75 * smoothstep(.05, .3, u) * (1. - smoothstep(.5, .9, u));
+  // Pataleo: todos a la vez y a toda velocidad, cada uno a su aire
+  float kick = uRush + ph * 2.7;
+  p += uWind * (.22 + .85 * sin(kick)) * smoothstep(.04, .2, u) * (1. - .8 * smoothstep(.35, .75, u));
   float y = way.y + sg * .5 * sin(u * 4.4) + .42 * sin(uT * .9 - u * 4.6 + ph * 1.7) * u;
+  y += uWind * .6 * cos(kick - u * 2.5) * smoothstep(.05, .5, u);
   y += sg * tip * tip * (1.5 + .7 * sin(uT * .6 + ph * 3.)) * (1. - uOpen);
   // Al andar, las puntas se quedan atrás y el paso las lleva adelante
   float back = atan(-uGo.x, -uGo.y);
@@ -131,6 +135,8 @@ const MOVES = {
   // Los brazos giran por el hombro
   arms: { head: HEAD, start: "", normal: "", ink: "normal", place: `float k = smoothstep(.5, .8, abs(position.x)), sg = sign(position.x); float an = sg * k * (sin(uT * .9 + sg) * .16 + uOpen * .55 + uWind * .3 * sin(uT * 3.));
     vec2 q = position.xy - vec2(sg * .57, 1.06); transformed.xy = vec2(sg * .57, 1.06) + vec2(q.x * cos(an) - q.y * sin(an), q.x * sin(an) + q.y * cos(an));` },
+  // La mandíbula baja al abrir la boca
+  face: { head: "uniform float uJaw;", start: "", normal: "", ink: "normal", place: "transformed.y -= uJaw * .17 * smoothstep(-.44, -.6, position.y) * smoothstep(-.1, .35, position.z);" },
   none: { head: "", start: "", normal: "", place: "", ink: "normal" },
 };
 function move<T extends THREE.Material>(m: T, kind: keyof typeof MOVES, u: Uniforms, ink = 0): T {
@@ -141,30 +147,54 @@ function move<T extends THREE.Material>(m: T, kind: keyof typeof MOVES, u: Unifo
       .replace("void main() {", `${v.head}\nvoid main() {\n${v.start}`)
       .replace("#include <beginnormal_vertex>", `#include <beginnormal_vertex>\n${v.normal}`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n${v.place}\n${ink ? `transformed += normalize(${v.ink}) * ${ink.toFixed(3)};` : ""}`);
+    // Cada ojo y la boca cogen su dibujo de una fila distinta de la lámina. Se cambia por la nariz,
+    // que es igual en todas
+    if (kind === "face" && !ink)
+      s.fragmentShader = s.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform vec3 uRow;")
+        .replace("#include <map_fragment>", `float row = vMapUv.y > ${SPLIT} ? uRow.z : vMapUv.x < .5 ? uRow.x : uRow.y;
+          vec2 one = vec2(1., 1. / ${ROWS}.); diffuseColor *= textureGrad(map, (vMapUv + vec2(0., row)) * one, dFdx(vMapUv) * one, dFdy(vMapUv) * one);`);
   };
   m.customProgramCacheKey = () => `pulpo-${kind}-${ink}`;
   return m;
 }
+const ROWS = 5, SPLIT = "0.65";
+// Filas de la lámina: de malo (normal, entornado y con la boca a medias, ojos cerrados y boca abierta) y de susto
+const BAD = 0, SCARED = 3;
 const INK = "#140d12", LINE = 0.032;
 const flat = new THREE.Color("#ffffff"), here = new THREE.Vector3(), go = new THREE.Vector2();
 
-// Las dos caras y el traje se preparan una vez y las comparten todos los pulpos. La lámina lleva las
-// caras una encima de otra: malo, susto y tranquilo
-let ready: { bad: THREE.Texture; scared: THREE.Texture } | null = null;
-function looks(faces: THREE.Texture, suit: THREE.Texture) {
-  if (ready) return ready;
-  const bad = faces.clone(), scared = faces.clone();
-  for (const t of [bad, scared, suit]) {
+// Las láminas se preparan una vez y las comparten todos los pulpos
+let ready = false;
+function prepare(...all: THREE.Texture[]) {
+  if (ready) return;
+  ready = true;
+  for (const t of all) {
     t.colorSpace = THREE.SRGBColorSpace;
     t.flipY = false;
     t.anisotropy = 4;
     t.needsUpdate = true;
   }
-  bad.repeat.set(1, 1 / 3);
-  scared.repeat.set(1, 1 / 3);
-  scared.offset.set(0, 1 / 3);
-  return (ready = { bad, scared });
 }
+
+// Lengua: sale de la boca, cae y se menea. Solo se dibuja cuando la saca
+const tongueGeo = (() => {
+  const g = new THREE.SphereGeometry(1, 14, 12), P = g.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = (P.getZ(i) + 1) / 2;
+    P.setXYZ(i, x * 0.15 * (0.85 + 0.25 * z), y * 0.045 - z * z * 0.3 - (1 - Math.min(1, Math.abs(x) * 3)) * 0.02 * Math.sign(y), z * 0.62);
+  }
+  g.computeVertexNormals();
+  return g;
+})();
+const tongueInk = move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), "none", U(), 0.022);
+const tongueMat = new THREE.MeshToonMaterial({ color: "#ef5f73", emissive: "#5a1420", gradientMap: toonRamp });
+
+// Lo que va haciendo con la cara cuando no está ocupado disparando o recibiendo
+type Act = "nada" | "risa" | "lengua" | "grito" | "guiño";
+const ACTS: Act[] = ["risa", "lengua", "risa", "grito", "guiño", "lengua"];
+const LAST: Record<Act, number> = { nada: 0.5, risa: 1.25, lengua: 1.4, grito: 0.8, guiño: 0.6 };
+const newFace = () => ({ act: "nada" as Act, t: 0, blink: 0.5 + Math.random() * 2, fell: false, jaw: 0, tongue: 0 });
 
 export function PulpoPolitico({ health, maxHealth, special = false, dying = false, hitColor }: { health: number; maxHealth: number; special?: boolean; dying?: boolean; hitColor: string }) {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> };
@@ -174,14 +204,14 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
   const kit = useMemo(() => {
     const u = U();
     u.uT.value = look.phase;
-    const { bad, scared } = looks(faces, suit);
+    prepare(faces, suit);
     const ink = (k: keyof typeof MOVES) => move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), k, u, LINE);
     return {
-      u, bad, scared,
-      head: new THREE.MeshBasicMaterial({ map: bad }),
+      u,
+      head: move(new THREE.MeshBasicMaterial({ map: faces }), "face", u),
       suit: move(new THREE.MeshBasicMaterial({ map: suit }), "arms", u),
       tent: move(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), "tent", u),
-      inkHead: ink("none"), inkSuit: ink("arms"), inkTent: ink("tent"),
+      inkHead: ink("face"), inkSuit: ink("arms"), inkTent: ink("tent"),
       depth: move(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), "tent", u),
     };
   }, [faces, suit, look]);
@@ -190,6 +220,8 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
   const torso = useRef<THREE.Group>(null);
   const root = useRef<THREE.Group>(null);
   const walk = useRef({ on: false, x: 0, z: 0 });
+  const tongue = useRef<THREE.Group>(null);
+  const mood = useRef(newFace());
   const hit = useRef(0);
   const last = useRef(health);
   const glow = useMemo(() => new THREE.Color(hitColor), [hitColor]);
@@ -217,8 +249,70 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
     u.uWind.value = wind;
     u.uOpen.value += (Math.max(hop, 0) - u.uOpen.value) * Math.min(1, dt * 18);
     u.uCurl.value += ((dying ? 1 : k > 0.3 ? 0.8 : 0) - u.uCurl.value) * Math.min(1, dt * 9);
-    // Cara de susto cuando le das y al caer; si no, de malo
-    kit.head.map = k > 0.12 || dying ? kit.scared : kit.bad;
+    if (wind > 0) u.uRush.value += dt * (16 + 34 * wind);
+
+    // ---- La cara ----
+    const f = mood.current, scared = k > 0.12 || dying, shot = !!at && at.rec < 0.75;
+    if (dying && !f.fell) {
+      f.fell = true;
+      f.t = 0;
+    }
+    let eyes = 0, mouth = 0, jaw = 0, out = 0, wink = false;
+    f.t += dt;
+    f.blink -= dt;
+    if (f.blink < -0.16) f.blink = 1.2 + Math.random() * 2.6;
+    if (f.blink < 0) eyes = f.blink < -0.04 && f.blink > -0.12 ? 2 : 1;
+    if (scared) {
+      // Chilla abriendo y cerrando la boca, y aprieta los ojos
+      const cry = Math.sin(t * 21);
+      eyes = Math.sin(t * 9) > 0.45 || (dying && f.t > 0.25) ? 1 : 0;
+      mouth = cry > 0.2 ? 1 : 0;
+      jaw = mouth ? 0.15 : 1;
+      out = dying ? 0.9 : 0;
+      f.act = "nada";
+    } else if (shot) {
+      mouth = 2;
+      jaw = 1;
+      out = 1;
+      eyes = 0;
+    } else if (wind > 0) {
+      // Va cargando: aprieta los ojos, tiembla la boca y la va abriendo
+      eyes = wind < 0.75 ? 1 : 0;
+      mouth = wind > 0.7 ? 2 : Math.sin(t * 34) > 0 ? 1 : 0;
+      jaw = wind * 0.7;
+    } else {
+      if (f.t > LAST[f.act]) {
+        f.act = f.act === "nada" ? ACTS[Math.floor(Math.random() * ACTS.length)] : "nada";
+        f.t = f.act === "nada" ? -Math.random() * 1.1 : 0;
+      }
+      const v = Math.max(0, f.t) / LAST[f.act], ha = Math.sin(f.t * 19);
+      if (f.act === "risa") {
+        mouth = ha > 0.35 ? 2 : ha > -0.45 ? 1 : 0;
+        jaw = 0.45 + ha * 0.45;
+        eyes = Math.max(eyes, 1);
+      } else if (f.act === "lengua") {
+        mouth = 2;
+        jaw = 0.6;
+        out = Math.min(1, Math.min(v, 1 - v) * 6);
+      } else if (f.act === "grito") {
+        mouth = 2;
+        jaw = 0.85 + Math.sin(f.t * 40) * 0.15;
+      } else if (f.act === "guiño") {
+        wink = v > 0.15 && v < 0.85;
+        mouth = 1;
+      }
+    }
+    const base = scared ? SCARED : BAD;
+    u.uRow.value.set(base + eyes, base + (wink ? 2 : eyes), base + mouth);
+    f.jaw += (jaw - f.jaw) * Math.min(1, dt * 24);
+    f.tongue += (out - f.tongue) * Math.min(1, dt * 20);
+    u.uJaw.value = f.jaw;
+    if (tongue.current) {
+      tongue.current.visible = f.tongue > 0.06;
+      tongue.current.position.y = -0.55 - f.jaw * 0.06;
+      tongue.current.scale.set(0.75 + f.tongue * 0.25, 1, Math.max(0.05, f.tongue) * (1 + Math.sin(t * 23) * 0.08));
+      tongue.current.rotation.set(0.05 + Math.sin(t * 17) * 0.22, Math.sin(t * 13) * 0.45, Math.sin(t * 13 + 1) * 0.25);
+    }
     // Tocado: se tiñe del color de la vida que le queda
     const hurt = (health < maxHealth ? 0.22 : 0) + k * 0.45;
     kit.head.color.copy(flat).lerp(glow, hurt);
@@ -230,7 +324,7 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
       torso.current.rotation.set(-0.28 + g.y * 0.14 + Math.sin(t * 2.1) * 0.03, 0, -g.x * 0.16 + Math.sin(st) * 0.07 * g.length() + Math.sin(t * 2.6) * 0.04);
     };
     if (head.current) {
-      head.current.rotation.set(-0.3 + Math.sin(t * 2.1) * 0.04 + Math.sin(t * 18) * 0.18 * k, Math.sin(t * 1.3) * 0.12, Math.sin(t * 2.6 + 0.6) * 0.07 + Math.sin(t * 22) * 0.3 * k);
+      head.current.rotation.set(-0.3 + Math.sin(t * 2.1) * 0.04 + Math.sin(t * 18) * 0.18 * k - f.jaw * 0.09 + Math.sin(t * 43) * 0.05 * wind, Math.sin(t * 1.3) * 0.12, Math.sin(t * 2.6 + 0.6) * 0.07 + Math.sin(t * 22) * 0.3 * k);
       const sq = 1 + Math.sin(t * 25) * 0.1 * k + wind * 0.05;
       head.current.scale.set(sq, 2 - sq, sq);
     }
@@ -248,6 +342,10 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
           <group position={[0, 0.82, 0.02]} scale={1.12}>
             <mesh geometry={H} material={kit.head} castShadow />
             <mesh geometry={H} material={kit.inkHead} />
+            <group ref={tongue} position={[0, -0.55, 0.52]} visible={false}>
+              <mesh geometry={tongueGeo} material={tongueMat} />
+              <mesh geometry={tongueGeo} material={tongueInk} />
+            </group>
           </group>
         </group>
       </group>
