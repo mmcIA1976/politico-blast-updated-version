@@ -1,3 +1,4 @@
+import { hitsPulpo } from "./pulpoHit";
 import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";
 import { furgoInfo } from "./furgoMoves";
@@ -1463,7 +1464,8 @@ export function GameManager() {
                 // Scooter tiene 1.5s de invulnerabilidad al aparecer
                 if (enemy.type === "scooter" && (currentTime - enemy.spawnTime) < SCOOTER_INVULNERABILITY_DURATION) continue;
                 const distanceSq = vec3DistanceSq(bullet.position, enemy.position);
-                if (distanceSq < HIT_RADIUS_SQ && !bulletsToRemoveSet.has(bullet.id)) {
+                const touched = distanceSq < HIT_RADIUS_SQ || (level === 1 && enemy.type === "politician" && hitsPulpo(bullet, enemy, currentTime, delta));
+                if (touched && !bulletsToRemoveSet.has(bullet.id)) {
                 const damage = bullet.damage || 1;
                 vfx("hitEnemy", bullet.position.x, bullet.position.y + 0.8, bullet.position.z, -bullet.direction.x, -bullet.direction.z);
                 enemies[j] = { ...enemy, health: enemy.health - damage };

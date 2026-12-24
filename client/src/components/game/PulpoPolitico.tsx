@@ -210,7 +210,7 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> };
   const [faces, suit, brows] = useTexture([FACES, SUIT, BROWS]);
   const attack = useAttack();
-  const look = useMemo(() => ({ phase: Math.random() * 20, speed: 4.2 + Math.random() * 1.4, size: 1.12 + Math.random() * 0.14 }), []);
+  const look = useMemo(() => ({ phase: Math.random() * 20, speed: 4.2 + Math.random() * 1.4, size: 0.9 + Math.random() * 0.11 }), []);
   const kit = useMemo(() => {
     const u = U();
     u.uT.value = look.phase;
