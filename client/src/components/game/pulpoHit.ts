@@ -1,6 +1,6 @@
 import type { Bullet, Enemy } from "@/lib/stores/useArcadeGame";
 
-// Impacto en los pulpos de Santiago: cuenta todo el cuerpo (chaqueta, brazos y casi todos los
+// Impacto en los pulpos: cuenta todo el cuerpo (chaqueta, brazos y casi todos los
 // tentáculos), no solo el centro. Es un óvalo tumbado en el suelo, algo más ancho que hondo.
 const WIDE = 1.45, DEEP = 1.15;
 const HIGH = 1.3; // si va por el aire más alto que esto, la bala pasa por debajo

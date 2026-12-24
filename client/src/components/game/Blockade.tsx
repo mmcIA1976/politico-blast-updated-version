@@ -7,7 +7,7 @@ import scoreFont from "@fontsource/inter/files/inter-latin-800-normal.woff?url";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition, updatePlayerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
-import { OctopusBody } from "./OctopusBody";
+import { PulpoPolitico } from "./PulpoPolitico";
 import { CrabBody } from "./CreatureBodies";
 import { PhotoHead } from "./PhotoHead";
 import { Motorbike } from "./Motorbike";
@@ -37,7 +37,6 @@ const LAUNCH_VY = 11;
 type Spot = { x: number; z: number; s: number; ph: number; punk: boolean };
 
 function Crowd({ level }: { level: number }) {
-  const face1 = useTexture("/textures/politician_face.jpg");
   const face2 = useTexture("/textures/politician_face_2.png");
   const crab = level >= 4 && level <= 6;
   const spots = useMemo(() => {
@@ -70,15 +69,15 @@ function Crowd({ level }: { level: number }) {
               <group rotation={[0, Math.PI, 0]} scale={1.6}>
                 <Punk ref={punkRefs[i] as React.MutableRefObject<PunkRefs>} variant={i + level} />
               </group>
-            ) : (
+            ) : crab ? (
               <>
-                {crab ? (
-                  <CrabBody color="#ff5a2a" emissive="#000000" emissiveIntensity={0} />
-                ) : (
-                  <OctopusBody color="#ef4444" emissive="#000000" emissiveIntensity={0} />
-                )}
-                <PhotoHead texture={crab ? face2 : face1} radius={0.85} position={[0, 1.75, -0.15]} />
+                <CrabBody color="#ff5a2a" emissive="#000000" emissiveIntensity={0} />
+                <PhotoHead texture={face2} radius={0.85} position={[0, 1.75, -0.15]} />
               </>
+            ) : (
+              <group position={[0, 0.47, 0]}>
+                <PulpoPolitico health={1} maxHealth={1} hitColor="#ffff00" />
+              </group>
             )}
           </group>
         </group>

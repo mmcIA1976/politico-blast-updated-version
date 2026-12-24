@@ -6,7 +6,6 @@ import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useRef } from "react";
 import * as THREE from "three";
-import { OctopusBody } from "./OctopusBody";
 import { PhotoHead } from "./PhotoHead";
 import { PulpoPolitico, PulpoReady } from "./PulpoPolitico";
 import { CentipedeBody, CrabBody } from "./CreatureBodies";
@@ -24,26 +23,20 @@ function getHealthColor(healthPercent: number): string {
   return "#ff0000"; // Rojo (<33% vida)
 }
 
-function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, maxHealth, dying }: { level: number; faceTexture: THREE.Texture; faceTexture2: THREE.Texture; isSpecial?: boolean; health: number; maxHealth: number; dying?: boolean }) {
+function PoliticianEnemy({ level, faceTexture, isSpecial, health, maxHealth, dying }: { level: number; faceTexture: THREE.Texture; isSpecial?: boolean; health: number; maxHealth: number; dying?: boolean }) {
   const healthPercent = health / maxHealth;
   const hitColor = getHealthColor(healthPercent);
-  // Santiago: el político de la intro, hecho pulpo
-  if (level === 1) return <PulpoPolitico health={health} maxHealth={maxHealth} special={isSpecial} dying={dying} hitColor={hitColor} />;
+  // El político de la intro, hecho pulpo (en Valencia, Sevilla y Bilbao los enemigos son cangrejos)
+  if (level < 4 || level > 6) return <PulpoPolitico health={health} maxHealth={maxHealth} special={isSpecial} dying={dying} hitColor={hitColor} />;
   const showHitEffect = health < maxHealth; // Mostrar efecto si ha recibido daño
   
-  const bodyColor = isSpecial ? "#ffd700" : "#ef4444";
   const emissiveColor = showHitEffect ? hitColor : (isSpecial ? "#ffd700" : "#000000");
   const emissiveIntensity = showHitEffect ? 0.8 : (isSpecial ? 0.4 : 0);
   
   return (
     <>
-      {/* El primer político es pulpo; el segundo (niveles 4 a 6), cangrejo */}
-      {level >= 4 && level <= 6 ? (
-        <CrabBody color={isSpecial ? "#ffd700" : "#ff5a2a"} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
-      ) : (
-        <OctopusBody color={bodyColor} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
-      )}
-      <PhotoHead texture={level >= 4 && level <= 6 ? faceTexture2 : faceTexture} radius={0.85} position={[0, 1.75, -0.15]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} health={health} />
+      <CrabBody color={isSpecial ? "#ffd700" : "#ff5a2a"} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
+      <PhotoHead texture={faceTexture} radius={0.85} position={[0, 1.75, -0.15]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} health={health} />
     </>
   );
 }
@@ -239,7 +232,6 @@ function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }
 export function Enemies() {
   const enemies = useArcadeGame(s => s.enemies);
   const level = useArcadeGame(s => s.level);
-  const faceTexture = useTexture("/textures/politician_face.jpg");
   const faceTexture2 = useTexture("/textures/politician_face_2.png");
   const bossFaceTexture = useTexture("/textures/boss_face.png");
   const oscarPuenteFace = useTexture("/textures/oscar_puente_face.png");
@@ -266,14 +258,14 @@ export function Enemies() {
             {enemy.type === "politician" && enemy.fx && enemy.fx !== "drop" && (
               <PulpoFx fx={enemy.fx} spawnTime={enemy.spawnTime} side={Math.sign(enemy.initialX) || 1} x={enemy.position.x} y={enemy.position.y} z={enemy.position.z}>
                 <AttackPose id={enemy.id} style="hop">
-                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
+                  <PoliticianEnemy level={level} faceTexture={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
                 </AttackPose>
               </PulpoFx>
             )}
             {enemy.type === "politician" && (!enemy.fx || enemy.fx === "drop") && (
               <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
                 <AttackPose id={enemy.id} style={level >= 4 && level <= 6 ? "orb" : "hop"}>
-                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
+                  <PoliticianEnemy level={level} faceTexture={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
                 </AttackPose>
               </SpawnFx>
             )}
