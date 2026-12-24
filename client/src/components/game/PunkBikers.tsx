@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerSafe, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { FirePuddle, Molotov, Punk, RG, ink, tm, type PunkRefs } from "./RideProps";
@@ -113,7 +113,7 @@ export function PunkBikerLayer() {
     const px = playerWorldPosition.x;
     const pz = playerWorldPosition.z;
     const hurt = () => {
-      if (!playing || playerDodge.active || t - lastHit.current < 1) return;
+      if (!playing || playerSafe() || t - lastHit.current < 1) return;
       lastHit.current = t;
       playPlayerDamage();
       vfx("hitPlayer", px, 1, pz);

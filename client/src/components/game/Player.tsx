@@ -1,3 +1,5 @@
+import { FALL, holeUnder, startFall } from "./holes";
+import { sfxBottom, sfxFall } from "@/lib/retroSfx";
 import { hasSolidMap, playerBump, slideMove, trackPlayer } from "./solidMap";
 import { arrival, stepArrival } from "./arrival";
 import { PowerGlow } from "./PowerGlow";
@@ -10,7 +12,7 @@ import { cityTheme } from "./cityThemes";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3 } from "@/lib/stores/useArcadeGame";
-import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerSlip } from "@/lib/stores/playerPositionRef";
+import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerFall, playerSlip } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 
 // Voltereta lateral (esquivar)
@@ -172,7 +174,7 @@ export function Player() {
   const rollRef = useRef<THREE.Group>(null);
   const prevLR = useRef({ left: false, right: false });
   const lastTap = useRef({ left: -9, right: -9 });
-  const { playDodge } = useAudio();
+  const { playDodge, playPlayerDamage } = useAudio();
   
   useEffect(() => {
     const distanceFromLocal = Math.abs(playerPosition.z - localPos.current.z);
@@ -193,6 +195,67 @@ export function Player() {
     const keys = getKeys();
     const { touchControls } = useArcadeGame.getState();
     
+    // ----- Alcantarilla abierta: se cae, pierde una vida y sale de un salto -----
+    const fall = playerFall;
+    if (!fall.on && !playerDodge.active && fall.safe <= 0 && !arrival.run) {
+      const h = holeUnder(localPos.current.x, localPos.current.z, state.clock.elapsedTime);
+      if (h) {
+        startFall(h, localPos.current.x, localPos.current.z, obstacles, hasRide(level) ? blockadeZ(level) - 1.2 : Infinity);
+        playerSlip.t = 0;
+        sfxFall();
+      }
+    }
+    if (fall.on) {
+      fall.t += dt;
+      const f = fall.t, pos = localPos.current, body = meshRef.current;
+      let y = 0.5, spin = 0;
+      if (f < FALL.slide) {
+        // Pierde pie: queda un instante en el aire, sobre el agujero
+        const k = f / FALL.slide;
+        pos.x = fall.fx + (fall.hx - fall.fx) * k;
+        pos.z = fall.fz + (fall.hz - fall.fz) * k;
+        y += Math.sin(k * Math.PI * 0.5) * 0.25;
+      } else if (f < FALL.out) {
+        const k = Math.min(1, (f - FALL.slide) / (FALL.down - FALL.slide));
+        pos.x = fall.hx;
+        pos.z = fall.hz;
+        y = 0.75 - 4.2 * k * k;
+        spin = k * Math.PI * 3;
+        if (k >= 1 && !fall.hurt) {
+          fall.hurt = true;
+          sfxBottom();
+          playPlayerDamage();
+          useArcadeGame.getState().loseLife(); // del porrazo no libra la armadura
+        }
+      } else {
+        const k = Math.min(1, (f - FALL.out) / (FALL.end - FALL.out));
+        pos.x = fall.hx + (fall.tx - fall.hx) * k;
+        pos.z = fall.hz + (fall.tz - fall.hz) * k;
+        y = 0.5 - 3.4 * (1 - k) * (1 - k) + Math.sin(k * Math.PI) * 2.6;
+        spin = k * Math.PI * 2;
+      }
+      if (f >= FALL.end) {
+        fall.on = false;
+        fall.safe = 1.4;
+        y = 0.5;
+        spin = 0;
+        playDodge();
+      }
+      body.visible = f < FALL.down || f > FALL.out;
+      body.position.set(pos.x, y, pos.z);
+      if (rollRef.current) rollRef.current.rotation.set(0, spin, 0);
+      playerDodge.request = 0;
+      updatePlayerWorldPosition(pos.x, pos.y, pos.z);
+      trackPlayer(pos.x, pos.z, dt);
+      if (++frameCount.current % 5 === 0) setPlayerPosition({ ...pos });
+      return;
+    }
+    if (fall.safe > 0) {
+      // Recién salido: parpadea y nada le hace daño
+      fall.safe -= dt;
+      meshRef.current.visible = fall.safe <= 0 || Math.sin(fall.safe * 34) > -0.35;
+    } else if (!meshRef.current.visible) meshRef.current.visible = true;
+
     const playerScale = (level === 7 || level === 14) ? 1.4 : 1;
     meshRef.current.scale.set(playerScale, playerScale, playerScale);
     

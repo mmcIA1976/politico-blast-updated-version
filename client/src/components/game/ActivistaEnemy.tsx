@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerSafe, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { ActivistaModel, pepinoGeo, rodajaGeo, type ActivistaRig } from "./Activista";
 import { inkMat, mat } from "./toonBuild";
 import { vfx } from "./Vfx";
@@ -125,7 +125,7 @@ export function PepinoLayer() {
         const sx = p.x - px, sz = p.z - pz, L2 = sx * sx + sz * sz || 1;
         const k = Math.max(0, Math.min(1, ((playerWorldPosition.x - px) * sx + (playerWorldPosition.z - pz) * sz) / L2));
         const near = Math.hypot(playerWorldPosition.x - (px + sx * k), playerWorldPosition.z - (pz + sz * k));
-        const hits = st.phase === "playing" && !playerDodge.active && now - lastHit.current > 0.6 && near < HIT;
+        const hits = st.phase === "playing" && !playerSafe() && now - lastHit.current > 0.6 && near < HIT;
         if (hits) {
           lastHit.current = now;
           playPlayerDamage();

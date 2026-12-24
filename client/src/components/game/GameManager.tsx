@@ -7,7 +7,7 @@ import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
 import { entryZ, inEntry, blockadeZ, hasRide } from "./rideConfig";
 import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
-import { playerDodge } from "@/lib/stores/playerPositionRef";
+import { playerFall, playerSafe } from "@/lib/stores/playerPositionRef";
 import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
@@ -358,7 +358,7 @@ export function GameManager() {
     
     const keys = getKeys();
     const { touchControls } = useArcadeGame.getState();
-    const isShooting = keys.shoot || touchControls.shooting;
+    const isShooting = (keys.shoot || touchControls.shooting) && !playerFall.on; // dentro de la alcantarilla no dispara
     
     const hasRapidFire = hasActivePowerUp("rapidFire");
     const shootInterval = hasRapidFire ? 0.12 : 0.5;
@@ -418,7 +418,7 @@ export function GameManager() {
       setLastShootTime(currentTime);
     }
     
-    const isThrowingGrenade = keys.grenade || touchControls.throwingGrenade;
+    const isThrowingGrenade = (keys.grenade || touchControls.throwingGrenade) && !playerFall.on;
     if (isThrowingGrenade && currentTime - lastGrenadeTime > GRENADE_COOLDOWN && grenadeCount > 0) {
       const canThrow = useGrenadeFromInventory();
       if (canThrow) {
@@ -1170,7 +1170,7 @@ export function GameManager() {
           const lastHit = enemy.lastHitTime || 0;
           const hitCooldown = currentTime - lastHit > 2.0;
           let newLastHitTime = lastHit;
-          if (distToPlayer < 1.8 && !entering && hitCooldown) {
+          if (distToPlayer < 1.8 && !entering && hitCooldown && !(playerFall.on || playerFall.safe > 0)) {
             playPlayerDamage();
             if (!consumeArmorCharge()) {
               loseLife();
@@ -1582,7 +1582,7 @@ export function GameManager() {
             const dz = bullet.position.z - playerPosition.z;
             const distance2DSq = dx * dx + dz * dz;
             // En plena voltereta las balas pasan de largo
-            if (distance2DSq < HIT_RADIUS_SQ && !playerDodge.active && !bulletsToRemoveSet.has(bullet.id)) {
+            if (distance2DSq < HIT_RADIUS_SQ && !playerSafe() && !bulletsToRemoveSet.has(bullet.id)) {
               vfx("hitPlayer", bullet.position.x, 1.2, bullet.position.z, bullet.direction.x, bullet.direction.z);
               bulletsToRemove.push(bullet.id);
               bulletsToRemoveSet.add(bullet.id);

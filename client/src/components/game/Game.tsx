@@ -1,3 +1,4 @@
+import { Manholes } from "./Manholes";
 import { PepinoLayer } from "./ActivistaEnemy";
 import { SideTraffic } from "./SideTraffic";
 import { MariscoLayer } from "./Mariscada";
@@ -133,6 +134,7 @@ export function Game() {
                 <CityLife />
                 <ParkLife />
                 <Player />
+                <Manholes />
                 <Bullets />
                 <Grenades />
                 <Debris />

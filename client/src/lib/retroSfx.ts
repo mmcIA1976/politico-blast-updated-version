@@ -419,3 +419,16 @@ export function sfxBeep(moto = false) {
   if (!c) return;
   for (const [at, len] of [[0, 0.09], [0.14, 0.09], [0.28, 0.4]]) for (const f of moto ? [620, 780] : [415, 523]) sweep(c, "square", f, f * 0.99, len, 0.07, at);
 }
+
+// Caerse por la alcantarilla: silbido de caída y golpe hueco al fondo
+export function sfxFall() {
+  const c = audio();
+  if (!c) return;
+  sweep(c, "square", 980, 150, 0.6, 0.09);
+}
+export function sfxBottom() {
+  const c = audio();
+  if (!c) return;
+  thump(c, 110, 38, 0.3, 0.7);
+  noise(c, crunch!, 0.3, 0.3, 1400, 200);
+}

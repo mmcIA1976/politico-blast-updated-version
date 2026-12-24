@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerSafe, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { Part, PersonFigure, newRig, poseRig, type Person } from "./CityLife";
@@ -86,7 +86,7 @@ export function BarrenoLayer() {
           sfxGrenade();
           const dx = playerWorldPosition.x - x;
           const dz = playerWorldPosition.z - z;
-          if (st.phase === "playing" && !playerDodge.active && Math.hypot(dx, dz) < RADIUS && t - lastHit.current > 0.8) {
+          if (st.phase === "playing" && !playerSafe() && Math.hypot(dx, dz) < RADIUS && t - lastHit.current > 0.8) {
             lastHit.current = t;
             playPlayerDamage();
             vfx("hitPlayer", playerWorldPosition.x, 1, playerWorldPosition.z);

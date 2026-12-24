@@ -4,7 +4,7 @@ import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerDodge, playerSlip, playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerSafe, playerSlip, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { GorilaModel, poseGorila, type GorilaRig } from "./Gorila";
@@ -113,7 +113,7 @@ function Gorilas() {
     const px = playerWorldPosition.x;
     const pz = playerWorldPosition.z;
     const hurt = () => {
-      if (!playing || playerDodge.active || t - lastHurt.current < 1) return;
+      if (!playing || playerSafe() || t - lastHurt.current < 1) return;
       lastHurt.current = t;
       playPlayerDamage();
       vfx("hitPlayer", px, 1, pz);
@@ -316,7 +316,7 @@ function Gorilas() {
       }
       p.life += dt;
       if (p.life > 5) p.on = false;
-      if (playing && !playerDodge.active && playerSlip.t <= 0 && Math.hypot(px - p.x, pz - p.z) < 0.8) {
+      if (playing && !playerSafe() && playerSlip.t <= 0 && Math.hypot(px - p.x, pz - p.z) < 0.8) {
         p.on = false;
         playerSlip.t = 0.7;
         playerSlip.dir = Math.random() < 0.5 ? -1 : 1;

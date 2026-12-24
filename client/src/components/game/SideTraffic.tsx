@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerWorldPosition, playerDodge } from "@/lib/stores/playerPositionRef";
+import { playerWorldPosition, playerSafe } from "@/lib/stores/playerPositionRef";
 import { BCN_TRAFFIC, KenneyCar } from "./KenneyCar";
 import { CROSS_MID, sideStreetSeg } from "./CityLevel1";
 import { cityTheme } from "./cityThemes";
@@ -185,7 +185,7 @@ export function SideTraffic() {
         g.rotation.set(0, c.yaw, r ? shiver(r) : 0);
       }
       // Atropello
-      if (st.phase === "playing" && !playerDodge.active && t - lastHit.current > HIT_COOLDOWN && (r ? onCar(c.x, c.z, r.h, W, L, px, pz, 0.35) : Math.hypot(px - c.x, pz - c.z) < 1.9)) {
+      if (st.phase === "playing" && !playerSafe() && t - lastHit.current > HIT_COOLDOWN && (r ? onCar(c.x, c.z, r.h, W, L, px, pz, 0.35) : Math.hypot(px - c.x, pz - c.z) < 1.9)) {
         lastHit.current = t;
         if (r) r.mode = "pass";
         playPlayerDamage();

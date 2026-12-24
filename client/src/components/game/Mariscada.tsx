@@ -5,7 +5,7 @@ import scoreFont from "@fontsource/inter/files/inter-latin-800-normal.woff?url";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerSafe, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { vfx } from "./Vfx";
 import { Part, PersonFigure, newRig, poseRig, type Person } from "./CityLife";
 import { PhotoHead } from "./PhotoHead";
@@ -190,7 +190,7 @@ export function MariscoLayer() {
       const L2 = sx * sx + sz * sz || 1;
       const k = Math.max(0, Math.min(1, ((playerWorldPosition.x - px) * sx + (playerWorldPosition.z - pz) * sz) / L2));
       const dist = Math.hypot(playerWorldPosition.x - (px + sx * k), playerWorldPosition.z - (pz + sz * k));
-      if (st.phase === "playing" && !playerDodge.active && dist < HIT && t - lastHit.current > 0.6) {
+      if (st.phase === "playing" && !playerSafe() && dist < HIT && t - lastHit.current > 0.6) {
         lastHit.current = t;
         playPlayerDamage();
         vfx("hitEnemy", m.x, 1, m.z, m.dx, m.dz, 1.3);

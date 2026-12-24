@@ -21,3 +21,9 @@ export const playerDodge = { active: false, t: 0, dir: 0, request: 0, cooldown: 
 
 // Resbalón (cáscara de plátano del gorila): durante t segundos el jugador no controla y patina
 export const playerSlip = { t: 0, dir: 1 };
+
+// Caída por una alcantarilla abierta (holes.ts): on mientras está dentro; safe, los segundos que
+// parpadea al salir, sin que nada le haga daño
+export const playerFall = { on: false, t: 0, safe: 0, hurt: false, fx: 0, fz: 0, hx: 0, hz: 0, tx: 0, tz: 0 };
+// ¿Está ahora a salvo? (voltereta, dentro de la alcantarilla o recién salido)
+export const playerSafe = () => playerDodge.active || playerFall.on || playerFall.safe > 0;

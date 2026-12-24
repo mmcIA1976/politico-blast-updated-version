@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
-import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerSafe, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { sfxGrenade, sfxHorn } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { FurgonetaModel, wheel, type FurgoRig } from "./Furgoneta";
@@ -94,7 +94,7 @@ function Furgo() {
       if (step(f, px, pz, dt) === "charge") sfxHorn();
       const over = (x: number, z: number, m: number) => Math.abs(x - f.x) < HALF_W + m && Math.abs(z - f.z) < HALF_L + m;
       // Atropello
-      if (!playerDodge.active && t - lastHurt.current > 1.5 && over(px, pz, 0.35)) {
+      if (!playerSafe() && t - lastHurt.current > 1.5 && over(px, pz, 0.35)) {
         lastHurt.current = t;
         playPlayerDamage();
         vfx("hitPlayer", px, 1, pz);
