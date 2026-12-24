@@ -1,3 +1,4 @@
+import { IntroOverlay, IntroStage } from "./IntroScene";
 import { Manholes } from "./Manholes";
 import { PepinoLayer } from "./ActivistaEnemy";
 import { SideTraffic } from "./SideTraffic";
@@ -134,6 +135,7 @@ export function Game() {
                 <CityLife />
                 <ParkLife />
                 <Player />
+                <IntroStage />
                 <Manholes />
                 <Bullets />
                 <Grenades />
@@ -171,6 +173,7 @@ export function Game() {
         </Canvas>
         
         <HUD />
+        <IntroOverlay />
         <BossHealthBar />
         <LevelTransition />
         <RideHUD />

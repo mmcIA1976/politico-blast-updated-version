@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { IntroScreen } from "./IntroScreen";
+import { startGame } from "./introScene";
 
 // Cartel de poderes: el nombre que se lee al recogerlos y el color de su aro (ver PowerGlow),
 // un punto más claro para que se lea sobre el fondo negro
@@ -17,7 +18,6 @@ export function HUD() {
   const score = useArcadeGame(s => s.score);
   const level = useArcadeGame(s => s.level);
   const phase = useArcadeGame(s => s.phase);
-  const setPhase = useArcadeGame(s => s.setPhase);
   const restart = useArcadeGame(s => s.restart);
   const activePowerUps = useArcadeGame(s => s.activePowerUps);
   const grenadeCount = useArcadeGame(s => s.grenadeCount);
@@ -48,6 +48,7 @@ export function HUD() {
     }
   }, [activePowerUps.length > 0]);
   
+  if (phase === "cinema") return null;
   if (phase === "menu") {
     return (
       <div style={{
@@ -168,7 +169,7 @@ export function HUD() {
           </div>
 
           <button
-            onClick={() => setPhase("playing")}
+            onClick={startGame}
             style={{
               padding: isMobile ? "14px 40px" : "16px 60px",
               fontSize: isMobile ? "1.3rem" : "1.6rem",

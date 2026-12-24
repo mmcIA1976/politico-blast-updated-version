@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
 import * as THREE from "three";
 
-export type GamePhase = "menu" | "playing" | "paused" | "ended" | "victory";
+export type GamePhase = "menu" | "cinema" /* escena inicial */ | "playing" | "paused" | "ended" | "victory";
 
 export interface Vec3 {
   x: number;

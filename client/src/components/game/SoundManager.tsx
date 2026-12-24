@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { useAudio } from "@/lib/stores/useAudio";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { rideInfo } from "./RideStage";
+import { SCENE, scene } from "./introScene";
 
 // Fundidos de la música: al entrar y salir de las transiciones una canción baja mientras la
 // otra sube, en vez de cortar en seco
@@ -206,6 +207,19 @@ export function SoundManager() {
       return;
     }
     
+    // Escena inicial: sigue la canción de la portada, más baja, y se va apagando hasta el nivel
+    if (phase === "cinema") {
+      if (!bounce || isMuted) return void bounce?.pause();
+      if (bounce.paused) bounce.play().catch(() => {});
+      if (bounce.__fade) clearInterval(bounce.__fade);
+      bounce.__fade = window.setInterval(() => {
+        const low = 1 - 0.4 * Math.min(1, scene.t / 2);
+        const out = Math.max(0, Math.min(1, (SCENE.end - 0.2 - scene.t) / 5));
+        bounce.volume = 0.3 * low * out;
+      }, 50);
+      return;
+    }
+
     // En una transición suena su canción y se apaga la del nivel, con fundido cruzado
     if (riding && phase === "playing" && !isMuted) {
       fadeOut(backgroundMusic);

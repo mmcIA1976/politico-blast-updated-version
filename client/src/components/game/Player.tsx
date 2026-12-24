@@ -2,6 +2,7 @@ import { FALL, holeUnder, startFall } from "./holes";
 import { sfxBottom, sfxFall } from "@/lib/retroSfx";
 import { hasSolidMap, playerBump, slideMove, trackPlayer } from "./solidMap";
 import { arrival, stepArrival } from "./arrival";
+import { scene } from "./introScene";
 import { PowerGlow } from "./PowerGlow";
 import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -188,6 +189,14 @@ export function Player() {
   }, [playerPosition.z, lives]);
   
   useFrame((state, delta) => {
+    if (phase === "cinema" && meshRef.current) {
+      // Escena inicial: ya está en su sitio, y se le ve cuando la cámara sube por encima
+      const { x, y, z } = localPos.current;
+      meshRef.current.position.set(x, y, z);
+      meshRef.current.visible = scene.soldier;
+      updatePlayerWorldPosition(x, y, z);
+      return;
+    }
     if (phase !== "playing" || !meshRef.current || isLevelTransitioning || launching) return;
     
     const dt = Math.min(delta, 0.1); // hasta 10 fps el personaje no se frena aunque haya tirones
