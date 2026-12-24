@@ -12,7 +12,7 @@ export const SCENE = {
   rise: 13.7, // la cámara sube a la vista del juego
   end: 15.8,
 };
-export const scene = { t: 0, seen: false, soldier: false };
+export const scene = { t: 0, seen: false, soldier: false, low: false }; // low: cámara a ras de suelo
 
 // Lo que se lee, como en los recuadros del narrador de un cómic
 export const NARRATION = [

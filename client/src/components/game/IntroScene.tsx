@@ -7,7 +7,7 @@ import { NARRATION, SCENE, blurAt, endScene, lids, morphAt, scene, smooth } from
 
 const PZ = -5; // donde empieza el soldado
 const POL = { x: -0.25, z: PZ + 5.1 };
-const YAW = Math.PI + 0.2;
+const YAW = Math.PI; // de cara al soldado
 const UP = new THREE.Vector3(0, 1, 0);
 const lerp = THREE.MathUtils.lerp;
 
@@ -31,6 +31,7 @@ function Stage({ playing }: { playing: boolean }) {
     cam.near = 1.4; // a ras de suelo, las gotas pegadas a la cámara se verían enormes
     return () => {
       gl.domElement.style.filter = "";
+      scene.low = false;
       cam.fov = 60;
       cam.near = 0.1;
       cam.updateProjectionMatrix();
@@ -58,11 +59,11 @@ function Stage({ playing }: { playing: boolean }) {
       // Pequeño brinco al verte, y luego huye a saltos calle arriba
       const start = t > SCENE.flee - 0.5 && t < SCENE.flee ? Math.sin(((t - SCENE.flee + 0.5) / 0.5) * Math.PI) * 0.45 : 0;
       g.position.set(Math.sin(run * 5) * 0.5 * Math.min(1, run), start + Math.abs(Math.sin(run * 9)) * 0.45 * turn, a.z).applyAxisAngle(UP, -YAW);
-      g.rotation.set(turn * 0.22, -turn * YAW, 0, "YXZ");
+      // Es un dibujo: siempre de frente a la cámara, también cuando esta sube
+      const h = Math.max(0, a.eye.y - 2), far = Math.max(3, POL.z + a.z - a.eye.z);
+      g.rotation.x = -Math.atan2(h, far) * 0.8;
     }
-    // Mira a los lados; ya de pulpo, te clava la mirada
-    const look = t < SCENE.morph ? Math.sin(t * 1.6) * 0.45 : 0.15;
-    rig.current?.pose({ t: t + run * 2, morph: morphAt(t), look, flee: run });
+    rig.current?.pose({ t: t + run * 1.5, morph: morphAt(t), flee: run });
 
     // ---- La cámara: los ojos del soldado, primero en el suelo, luego de pie y al final la del juego ----
     const up = smooth(t, SCENE.stand, SCENE.rise + 0.1), rise = smooth(t, SCENE.rise, SCENE.end), high = Math.min(1, rise * 1.9);
@@ -70,7 +71,7 @@ function Stage({ playing }: { playing: boolean }) {
     const hit = (from: number) => (t > from && t < from + 0.4 ? (1 - (t - from) / 0.4) * 0.05 : 0);
     const shake = Math.sin(t * 70) * (hit(9.25) + hit(10.95));
     a.eye.set(0.25 * (1 - rise), lerp(lerp(0.75, 1.95, up) + breath + shake, 16, 1 - (1 - rise) * (1 - high)), lerp(PZ + 0.1, PZ - 11, rise));
-    a.look.set(-0.2 * (1 - rise), lerp(lerp(1.35, 1.5, up), 0, rise), lerp(POL.z, PZ + 5, rise) + Math.sin(Math.min(1, rise * 1.15) * Math.PI) * 17 * (rise < 0.87 ? 1 : 0)); // mientras sube, lo sigue con la vista
+    a.look.set(-0.2 * (1 - rise), lerp(lerp(1.35, 1.5, up) + 0.4 * smooth(t, 9.8, 10.9) * (1 - smooth(t, 11.5, 12.3)), 0, rise), lerp(POL.z, PZ + 5, rise) + Math.sin(Math.min(1, rise * 1.15) * Math.PI) * 17 * (rise < 0.87 ? 1 : 0)); // mientras sube, lo sigue con la vista
     camera.position.copy(a.eye);
     camera.lookAt(a.look);
     camera.rotateZ((0.16 * (1 - smooth(t, 3.6, 6.4)) + Math.sin(t * 0.9) * 0.012) * (1 - up) + Math.sin(up * Math.PI) * -0.05);
@@ -79,7 +80,8 @@ function Stage({ playing }: { playing: boolean }) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
-    scene.soldier = a.eye.y > 3; // aparece cuando la cámara ya está por encima
+    scene.low = a.eye.y < 3;
+    scene.soldier = !scene.low; // aparece cuando la cámara ya está por encima
 
     // Desenfoque del despertar: lo hace el navegador sobre la imagen y solo mientras dura
     const b = Math.round((blurAt(t) * window.innerHeight) / 1080), f = b > 0 ? `blur(${b}px)` : "";

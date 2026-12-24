@@ -14,6 +14,7 @@ import { clearance, stepWalkers, type Stroller } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { toonRamp } from "./comic";
 import { cityTheme } from "./cityThemes";
+import { scene } from "./introScene";
 
 // Vida en las calles de Santiago: peregrinos que caminan por las aceras, palomas que
 // picotean (y salen volando si te acercas) y el orballo, la lluvia fina gallega.
@@ -751,7 +752,9 @@ function SantiagoLife() {
         s.age += dt;
         const u = s.age / 0.28;
         dummy.position.set(s.x, s.y, s.z);
-        dummy.scale.set(u < 1 ? 0.05 + u * 0.32 : 0.0001, u < 1 ? 0.6 * (1 - u) + 0.1 : 0.0001, u < 1 ? 0.05 + u * 0.32 : 0.0001);
+        const w = u < 1 ? 0.05 + u * 0.32 : 0.0001, h = u < 1 ? 0.6 * (1 - u) + 0.1 : 0.0001;
+        // En la escena inicial la cámara está a ras de suelo: más pequeñas, o parecen vasos
+        dummy.scale.set(scene.low ? w * 0.4 : w, scene.low ? h * 0.15 : h, scene.low ? w * 0.4 : w);
         dummy.updateMatrix();
         sp.setMatrixAt(i, dummy.matrix);
       });
