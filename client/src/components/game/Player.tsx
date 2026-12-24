@@ -13,7 +13,7 @@ import { cityTheme } from "./cityThemes";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3 } from "@/lib/stores/useArcadeGame";
-import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerFall, playerSlip } from "@/lib/stores/playerPositionRef";
+import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerFall, playerJump, playerSlip } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 
 // Voltereta lateral (esquivar)
@@ -178,17 +178,26 @@ export function Player() {
   const { playDodge, playPlayerDamage } = useAudio();
   
   useEffect(() => {
-    const distanceFromLocal = Math.abs(playerPosition.z - localPos.current.z);
-    if (distanceFromLocal > 10) {
-      localPos.current = { ...playerPosition };
-      updatePlayerWorldPosition(playerPosition.x, playerPosition.y, playerPosition.z);
-      if (meshRef.current) {
-        meshRef.current.position.set(playerPosition.x, playerPosition.y, playerPosition.z);
-      }
+    // Se mira la posición de ahora, no la de cuando se dibujó: al cargar otra ciudad puede llegar tarde
+    // y devolvería al soldado al sitio de antes
+    if (playerJump.to) return;
+    const p = useArcadeGame.getState().playerPosition;
+    if (Math.abs(p.z - localPos.current.z) > 10) {
+      localPos.current = { ...p };
+      updatePlayerWorldPosition(p.x, p.y, p.z);
+      meshRef.current?.position.set(p.x, p.y, p.z);
     }
   }, [playerPosition.z, lives]);
   
   useFrame((state, delta) => {
+    if (playerJump.to) {
+      localPos.current = { ...playerJump.to };
+      playerJump.to = null;
+      const { x, y, z } = localPos.current;
+      updatePlayerWorldPosition(x, y, z);
+      meshRef.current?.position.set(x, y, z);
+      setPlayerPosition({ x, y, z });
+    }
     if (phase === "cinema" && meshRef.current) {
       // Escena inicial: ya está en su sitio, y se le ve cuando la cámara sube por encima
       const { x, y, z } = localPos.current;

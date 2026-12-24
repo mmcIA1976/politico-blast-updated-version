@@ -48,7 +48,7 @@ export function PulpoFx({ fx, spawnTime, side, x, y, z, children }: { fx: Exclud
       const u = Math.max(0, Math.min(1, (a - SHAKE) / RISE));
       const e = 1 - (1 - u) * (1 - u);
       g.visible = a > SHAKE;
-      g.position.set(0, -3.4 * (1 - e) + Math.sin(u * Math.PI) * 1.3, 0);
+      g.position.set(0, -4.6 * (1 - e) + Math.sin(u * Math.PI) * 1.3, 0);
       g.rotation.y = (1 - e) * 5 * home.spin;
     } else {
       g.position.set(0, 0, 0);
@@ -86,7 +86,7 @@ export function PulpoFx({ fx, spawnTime, side, x, y, z, children }: { fx: Exclud
 
   return (
     <>
-      <group ref={body} position={[0, fx === "manhole" ? -3.4 : 16, 0]} visible={fx !== "manhole"}>
+      <group ref={body} position={[0, fx === "manhole" ? -4.6 : 16, 0]} visible={fx !== "manhole"}>
         {children}
       </group>
       {fx !== "manhole" && <mesh ref={shadow} geometry={disc} material={shadowMat} visible={false} />}

@@ -8,6 +8,7 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { OctopusBody } from "./OctopusBody";
 import { PhotoHead } from "./PhotoHead";
+import { PulpoPolitico, PulpoReady } from "./PulpoPolitico";
 import { CentipedeBody, CrabBody } from "./CreatureBodies";
 import { PatinadorEnemy } from "./PatinadorEnemy";
 import { BoothStand } from "./BoothStand";
@@ -23,9 +24,11 @@ function getHealthColor(healthPercent: number): string {
   return "#ff0000"; // Rojo (<33% vida)
 }
 
-function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, maxHealth }: { level: number; faceTexture: THREE.Texture; faceTexture2: THREE.Texture; isSpecial?: boolean; health: number; maxHealth: number }) {
+function PoliticianEnemy({ level, faceTexture, faceTexture2, isSpecial, health, maxHealth, dying }: { level: number; faceTexture: THREE.Texture; faceTexture2: THREE.Texture; isSpecial?: boolean; health: number; maxHealth: number; dying?: boolean }) {
   const healthPercent = health / maxHealth;
   const hitColor = getHealthColor(healthPercent);
+  // Santiago: el político de la intro, hecho pulpo
+  if (level === 1) return <PulpoPolitico health={health} maxHealth={maxHealth} special={isSpecial} dying={dying} hitColor={hitColor} />;
   const showHitEffect = health < maxHealth; // Mostrar efecto si ha recibido daño
   
   const bodyColor = isSpecial ? "#ffd700" : "#ef4444";
@@ -246,6 +249,7 @@ export function Enemies() {
   
   return (
     <group>
+      <PulpoReady />
       {enemies.map((enemy) => {
         // Calcular rotación para animación de muerte (caer hacia adelante, cara hacia arriba)
         // (las activistas y el del patinete tienen su propia caída)
@@ -262,14 +266,14 @@ export function Enemies() {
             {enemy.type === "politician" && enemy.fx && enemy.fx !== "drop" && (
               <PulpoFx fx={enemy.fx} spawnTime={enemy.spawnTime} side={Math.sign(enemy.initialX) || 1} x={enemy.position.x} y={enemy.position.y} z={enemy.position.z}>
                 <AttackPose id={enemy.id} style="hop">
-                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
                 </AttackPose>
               </PulpoFx>
             )}
             {enemy.type === "politician" && (!enemy.fx || enemy.fx === "drop") && (
               <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
                 <AttackPose id={enemy.id} style={level >= 4 && level <= 6 ? "orb" : "hop"}>
-                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
                 </AttackPose>
               </SpawnFx>
             )}

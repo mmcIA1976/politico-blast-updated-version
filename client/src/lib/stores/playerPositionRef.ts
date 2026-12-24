@@ -27,3 +27,7 @@ export const playerSlip = { t: 0, dir: 1 };
 export const playerFall = { on: false, t: 0, safe: 0, hurt: false, fx: 0, fz: 0, hx: 0, hz: 0, tx: 0, tz: 0 };
 // ¿Está ahora a salvo? (voltereta, dentro de la alcantarilla o recién salido)
 export const playerSafe = () => playerDodge.active || playerFall.on || playerFall.safe > 0;
+
+// Cambio de sitio de golpe (accesos rápidos de nivel): el soldado lo recoge en su siguiente fotograma.
+// Así no se pierde si la ciudad nueva todavía se está cargando
+export const playerJump = { to: null as { x: number; y: number; z: number } | null };

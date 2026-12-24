@@ -1,6 +1,6 @@
 import { arrival, startArrival } from "./arrival";
 import { entryZ } from "./rideConfig";
-import { playerDodge, playerWorldPosition } from "@/lib/stores/playerPositionRef";
+import { playerDodge, playerJump, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import React, { useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
@@ -36,6 +36,7 @@ export function DebugControls() {
         clearBattlefield();
         setScrollPosition(scroll);
         setPlayerPosition({ x: 0, y: 0.5, z: playerZ });
+        playerJump.to = { x: 0, y: 0.5, z: playerZ };
         setLevel(level);
         // Un instante después, para que la transición anterior se desmonte del todo
         setTimeout(() => st.setRide({ from: level }), st.ride ? 120 : 0);
@@ -56,6 +57,7 @@ export function DebugControls() {
         clearBattlefield();
         setScrollPosition(scroll);
         setPlayerPosition({ x: 0, y: 0.5, z: playerZ });
+        playerJump.to = { x: 0, y: 0.5, z: playerZ };
         setLevel(level);
         startArrival(level);
       }
