@@ -1,4 +1,5 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from "react";
+import { useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
 import { kinded } from "./surface";
@@ -18,17 +19,16 @@ const toon = (color: string, skin = false) => {
 };
 const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
 const flat = (c: string) => new THREE.MeshBasicMaterial({ color: c });
-const C = { suit: "#3a4878", shirt: "#f4f1ea", tie: "#f0b429", hair: "#8b8791", shoe: "#1f1a1c", red: "#ef4444", brief: "#7a4a2a", brass: "#e9c25a", bill: "#7fc48a" };
+const C = { suit: "#3a4878", shirt: "#f4f1ea", tie: "#f0b429", hair: "#3b2c23", shoe: "#1f1a1c", red: "#ef4444", brief: "#7a4a2a", brass: "#e9c25a", bill: "#7fc48a" };
 const M = {
   suit: toon(C.suit), suitDark: toon("#2f3a63"), shirt: toon(C.shirt), tie: toon(C.tie), tieDot: toon("#b3421f"), hair: toon(C.hair), shoe: toon(C.shoe), brief: toon(C.brief), brass: toon(C.brass), bill: toon(C.bill),
-  white: flat("#ffffff"), black: flat("#17101a"), mouth: flat("#5a1420"), teeth: flat("#fff8ea"), lens: new THREE.MeshBasicMaterial({ color: "#dff1ff", transparent: true, opacity: 0.22, depthWrite: false }),
+  mouth: flat("#5a1420"), teeth: flat("#fff8ea"),
 };
 M.suit.side = THREE.DoubleSide;
 M.shirt.side = THREE.DoubleSide;
 const lathe = (pts: [number, number][], n = 22) => new THREE.LatheGeometry([...pts].reverse().map(([x, y]) => new THREE.Vector2(x, y)), n);
 const G = {
   ball: new THREE.SphereGeometry(1, 26, 18),
-  half: new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.5),
   // Tripa de político: chaqueta de los hombros al faldón
   jacket: lathe([[0.02, 1.02], [0.26, 0.98], [0.42, 0.86], [0.5, 0.66], [0.6, 0.38], [0.63, 0.14], [0.6, -0.06], [0.52, -0.16]]),
   thigh: new THREE.CapsuleGeometry(0.19, 0.4, 4, 14).translate(0, -0.26, 0),
@@ -38,7 +38,6 @@ const G = {
   fore: new THREE.CapsuleGeometry(0.115, 0.3, 4, 12).translate(0, -0.18, 0),
   cuff: new THREE.CylinderGeometry(0.125, 0.125, 0.09, 14),
   box: new THREE.BoxGeometry(1, 1, 1),
-  torus: new THREE.TorusGeometry(1, 0.1, 8, 26),
   drop: new THREE.ConeGeometry(1, 1, 4),
 };
 // Jirón de tela con el borde roto
@@ -137,6 +136,43 @@ class Tentacle {
   }
 }
 
+// ---------- La cara: el dibujo en relieve ----------
+// Una malla fina con el dibujo puesto de frente y abombada. Los gestos salen de mover la malla:
+// cejas, ojos y mandíbula. Medidas en píxeles del dibujo (555 x 640)
+const IMG = { w: 555, h: 640, cx: 268, cy: 325, s: 0.0021 };
+const NX = 40, NY = 46;
+const bump = (x: number, y: number, cx: number, cy: number, sx: number, sy: number) => Math.exp(-((x - cx) ** 2) / (2 * sx * sx) - ((y - cy) ** 2) / (2 * sy * sy));
+const relief = (x: number, y: number) => 0.4 * Math.sqrt(Math.max(0, 1 - ((x - IMG.cx) / 225) ** 2 - ((y - IMG.cy) / 325) ** 2)) + 0.15 * bump(x, y, 278, 425, 42, 42);
+const toHead = (x: number, y: number, z = 0): [number, number, number] => [(x - IMG.cx) * IMG.s, (IMG.cy - y) * IMG.s, relief(x, y) + z];
+class Face {
+  geo = new THREE.PlaneGeometry(1, 1, NX, NY);
+  private last = "";
+  gesture(scared: number, evil: number) {
+    const key = scared.toFixed(2) + evil.toFixed(2);
+    if (key === this.last) return;
+    this.last = key;
+    const P = this.geo.attributes.position as THREE.BufferAttribute, U = this.geo.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < P.count; i++) {
+      const x = U.getX(i) * IMG.w, y = (1 - U.getY(i)) * IMG.h;
+      let dx = 0, dy = 0;
+      // Ojos: como platos del susto, entornados de malo
+      for (const [ex, ey] of [[178, 338], [350, 319]]) {
+        const w = bump(x, y, ex, ey, 40, 30);
+        dx += (x - ex) * w * 0.42 * scared;
+        dy += (y - ey) * w * (0.75 * scared - 0.22 * evil);
+      }
+      // Cejas: arriba del susto; de malo, juntas y hacia abajo
+      dy -= 34 * scared * (bump(x, y, 165, 288, 62, 24) + bump(x, y, 360, 262, 62, 24));
+      dy += evil * (24 * (bump(x, y, 218, 288, 44, 36) + bump(x, y, 304, 274, 44, 36)) - 22 * (bump(x, y, 112, 292, 34, 34) + bump(x, y, 414, 268, 34, 34)));
+      // Mandíbula
+      dy += (30 * scared + 14 * evil) * THREE.MathUtils.smoothstep(y, 480, 560);
+      P.setXYZ(i, (x + dx - IMG.cx) * IMG.s, (IMG.cy - y - dy) * IMG.s, relief(x, y));
+    }
+    P.needsUpdate = true;
+    this.geo.computeBoundingSphere();
+  }
+}
+
 type P3 = [number, number, number];
 function Part({ geo, mat, at = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], line = 0.03 }: { geo: THREE.BufferGeometry; mat: THREE.Material; at?: P3; rot?: P3; scale?: P3 | number; line?: number }) {
   const s = (typeof scale === "number" ? [scale, scale, scale] : scale) as P3;
@@ -152,6 +188,7 @@ function Part({ geo, mat, at = [0, 0, 0], rot = [0, 0, 0], scale = [1, 1, 1], li
     </group>
   );
 }
+const FACE = "/textures/intro_politico.webp";
 const carry = new THREE.Vector3(1.15, 1.25, -0.25);
 const step = (v: number, a: number, b: number) => THREE.MathUtils.smoothstep(v, a, b);
 const RAGS = Array.from({ length: 14 }, (_, i) => {
@@ -166,6 +203,13 @@ export const Politico = forwardRef<PoliticoRig>(function Politico(_, ref) {
   const set = (k: string) => (el: THREE.Object3D | null) => void (g.current[k] = el);
   const skin = useMemo(() => toon("#eab08e", true), []);
 
+  const map = useTexture(FACE);
+  const face = useMemo(() => new Face(), []);
+  const faceMat = useMemo(() => {
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 4;
+    return new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, toneMapped: false, side: THREE.DoubleSide });
+  }, [map]);
   const tents = useMemo(() => Array.from({ length: TENT }, (_, i) => new Tentacle((i / TENT) * Math.PI * 2 + Math.PI / TENT, i)), []);
   const tentMat = useMemo(() => {
     const m = kinded(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), "skin");
@@ -243,28 +287,16 @@ export const Politico = forwardRef<PoliticoRig>(function Politico(_, ref) {
 
       // Cabeza: crece y se hunde en el cuerpo. La cara va de tranquilo a pasmado y a malo
       const scared = step(k, 0.05, 0.16) * (1 - step(k, 0.62, 0.8)), evil = step(k, 0.74, 0.92);
-      o.head.position.set(0, THREE.MathUtils.lerp(1.42, 1.0, end), 0.03);
-      o.head.scale.setScalar(1 + 0.26 * end);
+      o.head.position.set(0, THREE.MathUtils.lerp(1.68, 1.5, end), 0.05 + 0.1 * end);
+      o.head.scale.setScalar(1.25 + 0.17 * end);
       o.head.rotation.set(-0.12 * scared + 0.1 * evil, look * 0.7 + jit * 3, Math.sin(t * 9) * 0.05 * shake);
       skin.color.set("#f2b795").lerp(new THREE.Color("#e0564a"), 0.45 * step(k, 0.1, 0.3) * (1 - evil) + 0.62 * evil);
       skin.emissive.copy(skin.color).multiplyScalar(0.22);
-      const eye = 1 + 0.42 * scared;
-      for (const s of ["L", "R"]) {
-        const sg = s === "L" ? -1 : 1;
-        o["eye" + s].scale.set(0.125 * eye, 0.145 * eye * (1 - 0.12 * evil), 0.07);
-        o["pup" + s].scale.setScalar(0.052 * (1 - 0.35 * scared + 0.15 * evil));
-        o["pup" + s].position.set(sg * 0.17 + look * 0.05 - sg * 0.02 * evil, 0.09 - 0.02 * evil, 0.575);
-        o["brow" + s].position.y = 0.3 + 0.1 * scared - 0.06 * evil;
-        o["brow" + s].rotation.z = sg * (-0.12 - 0.33 * scared + 0.62 * evil);
-      }
-      o.smile.visible = scared < 0.4 && evil < 0.4;
+      face.gesture(scared, evil);
+      faceMat.color.setRGB(0.86, 0.92 - 0.14 * scared - 0.4 * evil, 1 - 0.2 * scared - 0.48 * evil); // la escena ya le sube el contraste
       o.scream.visible = scared >= 0.4 && evil < 0.4;
-      o.scream.scale.set(0.12, 0.17 + Math.sin(t * 30) * 0.015, 0.05);
+      o.scream.scale.y = 1 + Math.sin(t * 30) * 0.08;
       o.grin.visible = evil >= 0.4;
-      o.strands.visible = scared < 0.3;
-      o.spikes.visible = scared >= 0.3;
-      o.glasses.rotation.z = 0.22 * scared + 0.12 * evil;
-      o.glasses.position.y = 0.09 - 0.03 * scared;
       o.tie.rotation.x = -0.5 * scared * (0.6 + 0.4 * Math.sin(t * 12));
       o.tie.position.y = THREE.MathUtils.lerp(0.9, 0.5, end);
       o.tie.position.z = THREE.MathUtils.lerp(0.33, 0.62, end);
@@ -298,9 +330,8 @@ export const Politico = forwardRef<PoliticoRig>(function Politico(_, ref) {
         el.rotation.set(Math.sin(q * r.spin) * 0.7, Math.sin(q * 3 + i) * 0.8, q * 3 + i);
       });
     },
-  }), [skin, tents]);
+  }), [skin, tents, face, faceMat]);
 
-  const eyeAt = (sg: number): P3 => [sg * 0.17, 0.1, 0.5];
   return (
     <group>
       <group ref={set("all")}>
@@ -370,52 +401,14 @@ export const Politico = forwardRef<PoliticoRig>(function Politico(_, ref) {
           );
         })}
         <group ref={set("head")}>
-          <Part geo={G.ball} mat={skin} at={[0, 0.02, 0]} scale={[0.54, 0.56, 0.52]} />
-          {/* Papada y carrillos */}
-          <Part geo={G.ball} mat={skin} at={[0, -0.33, 0.1]} scale={[0.4, 0.25, 0.38]} />
-          {[-1, 1].map((s) => (
-            <group key={s}>
-              <Part geo={G.ball} mat={skin} at={[s * 0.55, 0.02, 0]} scale={[0.09, 0.16, 0.12]} line={0.024} />
-              <Part geo={G.ball} mat={M.hair} at={[s * 0.47, 0.13, -0.1]} scale={[0.13, 0.25, 0.3]} line={0.026} />
-            </group>
-          ))}
-          <Part geo={G.ball} mat={M.hair} at={[0, 0.02, -0.3]} scale={[0.46, 0.36, 0.28]} line={0.026} />
-          {/* Cuatro pelos cruzados por la calva */}
-          <group ref={set("strands")} position={[0, 0.38, -0.12]}>
-            {[0, 1, 2, 3].map((i) => (
-              <Part key={i} geo={G.torus} mat={M.hair} at={[0.02, -0.19, 0.02 + i * 0.085]} scale={[0.43 - i * 0.012, 0.42 - i * 0.022, 0.32]} line={0.01} />
-            ))}
-          </group>
-          {/* Del susto se le ponen de punta */}
-          <group ref={set("spikes")} position={[0, 0.5, 0]}>
-            {[-1.5, -0.5, 0.5, 1.5].map((i) => <Part key={i} geo={G.drop} mat={M.hair} at={[i * 0.11, 0.17 - Math.abs(i) * 0.03, 0]} rot={[0, 0, -i * 0.22]} scale={[0.035, 0.34, 0.035]} line={0.014} />)}
-          </group>
-          {(["L", "R"] as const).map((s) => {
-            const sg = s === "L" ? -1 : 1;
-            return (
-              <group key={s}>
-                <mesh ref={set("eye" + s)} geometry={G.ball} material={M.white} position={eyeAt(sg)} />
-                <mesh ref={set("pup" + s)} geometry={G.ball} material={M.black} />
-                <group ref={set("brow" + s)} position={[sg * 0.18, 0.3, 0.5]}><Part geo={G.ball} mat={M.hair} scale={[0.15, 0.045, 0.05]} line={0.014} /></group>
-              </group>
-            );
-          })}
-          <group ref={set("glasses")} position={[0, 0.09, 0]}>
-            {[-1, 1].map((s) => (
-              <group key={s} position={[s * 0.19, 0, 0.585]}>
-                <mesh geometry={G.torus} material={M.black} scale={[0.165, 0.165, 0.12]} />
-              </group>
-            ))}
-            <mesh geometry={G.box} material={M.black} position={[0, 0.02, 0.6]} scale={[0.07, 0.025, 0.025]} />
-          </group>
-          <Part geo={G.ball} mat={skin} at={[0, -0.06, 0.58]} scale={[0.115, 0.1, 0.12]} line={0.022} />
-          {/* Bigote */}
-          {[-1, 1].map((s) => <Part key={s} geo={G.ball} mat={M.hair} at={[s * 0.115, -0.185, 0.52]} rot={[0, 0, s * -0.3]} scale={[0.155, 0.06, 0.075]} line={0.018} />)}
-          <group ref={set("smile")} position={[0, -0.285, 0.475]}><Part geo={G.ball} mat={M.teeth} scale={[0.13, 0.04, 0.03]} line={0.018} /></group>
-          <group position={[0, -0.33, 0.47]}><mesh ref={set("scream")} geometry={G.ball} material={M.mouth} /></group>
-          <group ref={set("grin")} position={[0, -0.32, 0.46]}>
-            <Part geo={G.ball} mat={M.mouth} scale={[0.25, 0.11, 0.05]} line={0.018} />
-            {[-2, -1, 0, 1, 2].map((i) => <mesh key={i} geometry={G.drop} material={M.teeth} position={[i * 0.085, 0.045 - Math.abs(i) * 0.008, 0.045]} rotation={[Math.PI, 0.78, 0]} scale={[0.04, 0.08, 0.03]} />)}
+          <mesh geometry={face.geo} material={faceMat} />
+          {/* La nuca, para cuando se da la vuelta */}
+          <mesh geometry={G.ball} material={M.hair} position={[0, 0.02, -0.05]} scale={[0.43, 0.6, 0.33]} castShadow />
+          <Part geo={G.ball} mat={skin} at={[0, -0.36, -0.12]} scale={[0.3, 0.3, 0.26]} />
+          <group ref={set("scream")} position={toHead(285, 520, 0.02)}><Part geo={G.ball} mat={M.mouth} scale={[0.12, 0.15, 0.04]} line={0.016} /></group>
+          <group ref={set("grin")} position={toHead(283, 512, 0.03)}>
+            <Part geo={G.ball} mat={M.mouth} scale={[0.23, 0.095, 0.04]} line={0.018} />
+            {[-2, -1, 0, 1, 2].map((i) => <mesh key={i} geometry={G.drop} material={M.teeth} position={[i * 0.078, 0.036 - Math.abs(i) * 0.008, 0.035]} rotation={[Math.PI, 0.78, 0]} scale={[0.037, 0.075, 0.03]} />)}
           </group>
         </group>
       </group>

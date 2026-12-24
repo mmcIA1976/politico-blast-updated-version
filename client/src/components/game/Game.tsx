@@ -135,7 +135,7 @@ export function Game() {
                 <CityLife />
                 <ParkLife />
                 <Player />
-                <IntroStage />
+                <Suspense fallback={null}><IntroStage /></Suspense>
                 <Manholes />
                 <Bullets />
                 <Grenades />
