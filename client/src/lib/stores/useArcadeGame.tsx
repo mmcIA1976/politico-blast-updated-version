@@ -1,3 +1,4 @@
+import type { Entrance, EntranceFx } from "@/components/game/entrances";
 import type { Skate } from "@/components/game/scooterMoves";
 import { create } from "zustand";
 import { subscribeWithSelector } from "zustand/middleware";
@@ -58,6 +59,9 @@ export interface Enemy {
   lastHitTime?: number;
   scooterPhraseTime?: number;
   lastShotTime?: number; // para la animación de disparo (AttackFx)
+  fx?: EntranceFx; // cómo aparece (entrances.ts)
+  ent?: Entrance; // su entrada, mientras dura
+  moveAt?: number; // cuándo empezó a moverse por su cuenta
 }
 
 export interface PowerUp {

@@ -13,6 +13,7 @@ import { PatinadorEnemy } from "./PatinadorEnemy";
 import { BoothStand } from "./BoothStand";
 import { cityTheme } from "./cityThemes";
 import { SpawnFx } from "./SpawnFx";
+import { PulpoFx } from "./PulpoFx";
 import { AttackPose } from "./AttackFx";
 
 // Función para calcular el color según el porcentaje de vida
@@ -258,7 +259,14 @@ export function Enemies() {
             position={[enemy.position.x, enemy.position.y + dyingY, enemy.position.z]}
             rotation={[dyingRotation, 0, 0]}
           >
-            {enemy.type === "politician" && (
+            {enemy.type === "politician" && enemy.fx && enemy.fx !== "drop" && (
+              <PulpoFx fx={enemy.fx} spawnTime={enemy.spawnTime} side={Math.sign(enemy.initialX) || 1} x={enemy.position.x} y={enemy.position.y} z={enemy.position.z}>
+                <AttackPose id={enemy.id} style="hop">
+                  <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+                </AttackPose>
+              </PulpoFx>
+            )}
+            {enemy.type === "politician" && (!enemy.fx || enemy.fx === "drop") && (
               <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
                 <AttackPose id={enemy.id} style={level >= 4 && level <= 6 ? "orb" : "hop"}>
                   <PoliticianEnemy level={level} faceTexture={faceTexture} faceTexture2={faceTexture2} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />

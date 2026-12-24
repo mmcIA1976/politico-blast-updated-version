@@ -1,6 +1,7 @@
 import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";
 import { furgoInfo } from "./furgoMoves";
+import { direct, entranceStep, newDirector } from "./entrances";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
 import { entryZ, inEntry, blockadeZ, hasRide } from "./rideConfig";
@@ -82,6 +83,8 @@ interface EnemySpawnSeed {
   lastHitTime?: number;
   scooterPhraseTime?: number;
   skate?: Enemy["skate"];
+  fx?: Enemy["fx"];
+  ent?: Enemy["ent"];
 }
 
 const createEmptyEnemy = (): Enemy => ({
@@ -141,6 +144,10 @@ const spawnEnemyFromSeed = (seed: EnemySpawnSeed): Enemy => {
   enemy.chargeDirZ = seed.chargeDirZ;
   enemy.charging = seed.charging;
   enemy.skate = seed.skate;
+  enemy.fx = seed.fx;
+  enemy.ent = seed.ent;
+  enemy.moveAt = undefined;
+  enemy.lastShotTime = undefined;
   enemy.lastHitTime = seed.lastHitTime;
   enemy.scooterPhraseTime = seed.scooterPhraseTime;
   enemy.dying = false;
@@ -283,6 +290,7 @@ export function GameManager() {
   const lastLevel = useRef(1);
   const frameCounter = useRef(0);
   const lastScrollUpdate = useRef(0);
+  const director = useRef(newDirector()); // entradas de los pulpos de Santiago
   const levelEnemiesSpawned = useRef(0);
   // Patinador: en qué metro sale en este nivel (al azar en cada partida) y si ya ha salido
   const scooterPlan = useRef({ level: 0, z: 0, done: false });
@@ -670,6 +678,7 @@ export function GameManager() {
         boothActive.current = false;
       }
       levelEnemiesSpawned.current = 0;
+      director.current = newDirector();
     }
     
     if (level === 7 && lastLevel.current !== 7) {
@@ -798,34 +807,68 @@ export function GameManager() {
     }
 
     // Límite de 4 enemigos en pantalla - spawn más frecuente para mejor distribución
-    const spawnInterval = level === 1 ? 1.6 : 2.0; // Nivel 1 ligeramente más rápido
+    const spawnInterval = 2.0;
     const levelLength = levelLengthOf(level);
     const levelStart = getLevelRangeStart(level);
     const levelProgress = Math.max(0, newScrollPosition - levelStart);
     const segmentSize = levelLength / 4;
     const segmentIndex = Math.min(3, Math.floor(levelProgress / segmentSize));
 
-    // Nivel 1 (el triple de largo): total 39 enemigos repartidos 10 / 10 / 10 / 9
-    const level1SegmentCaps = [13, 25, 38, 50];
-    const level1SegmentMaxSimultaneous = [2, 3, 2, 3];
-    const level1SpawnCap = level1SegmentCaps[segmentIndex] ?? 50;
-    const level1MaxOnScreen = level1SegmentMaxSimultaneous[segmentIndex] ?? 3;
+    // Santiago: 50 pulpos repartidos por la calle, en grupos de uno a tres con entradas
+    // distintas (entrances.ts)
+    if (level === 1 && !inEntry(level, playerPosition.z)) {
+      const cap = [13, 25, 38, 50][segmentIndex] ?? 50;
+      const pulpos = enemies.filter((e) => (e.type === "politician" && !e.dying) || e.type === "scooter");
+      const spawns = direct(director.current, {
+        dt: Math.min(delta, 0.05),
+        px: playerWorldPosition.x,
+        pz: playerWorldPosition.z,
+        alive: pulpos.length,
+        left: Math.min(cap, maxEnemies) - levelEnemiesSpawned.current,
+        progress: levelProgress / levelLength,
+        alone: furgoInfo.active || furgoInfo.soon,
+        end: blockadeZ(level),
+        obstacles: useArcadeGame.getState().obstacles,
+        taken: pulpos.map((e) => ({ x: e.position.x, z: e.position.z })),
+      });
+      for (const s of spawns) {
+        bulletCounter++;
+        enemySpawnCounter++;
+        levelEnemiesSpawned.current++;
+        const isSpecial = enemySpawnCounter % 15 === 0;
+        enemiesToSpawn.push(
+          spawnEnemyFromSeed({
+            id: `e${bulletCounter}`,
+            position: { x: s.x, y: 0.5, z: s.z },
+            health: isSpecial ? 2 : 1,
+            maxHealth: isSpecial ? 2 : 1,
+            type: "politician",
+            shootTimer: s.shoot,
+            movePattern: s.pattern,
+            spawnTime: currentTime,
+            initialX: s.x,
+            isSpecial,
+            fx: s.fx,
+            ent: s.ent,
+          })
+        );
+      }
+      if (spawns.length) sayTaunt(level);
+    }
     
     // En niveles con booth (3, 6, 9, 12...), limitar enemigos al principio
     const isBoothLevel = level % 3 === 0 && level >= 3 && level < 7;
     const boothLevelEnemiesSpawned = levelEnemiesSpawned.current;
     const maxEnemiesAtStart = isBoothLevel && boothLevelEnemiesSpawned < 6 ? 2 : 4; // Solo 2 al principio en niveles con booth
     
-    const level1CanSpawn = level !== 1 || levelEnemiesSpawned.current < level1SpawnCap;
-    const level1OnScreenLimit = level === 1 ? level1MaxOnScreen : maxEnemiesAtStart;
 
     if (
       isPhase1 &&
+      level !== 1 &&
       !inEntry(level, playerPosition.z) &&
       enemySpawnTimer.current > spawnInterval &&
       remainingToSpawn > 0 &&
-      level1CanSpawn &&
-      currentEnemyCount < level1OnScreenLimit
+      currentEnemyCount < maxEnemiesAtStart
     ) {
       enemySpawnTimer.current = 0;
       
@@ -1094,7 +1137,7 @@ export function GameManager() {
           return enemy;
         }
         
-        const age = currentTime - enemy.spawnTime;
+        const age = currentTime - (enemy.moveAt ?? enemy.spawnTime);
         let newX = enemy.position.x;
         let newZ = enemy.position.z;
         
@@ -1298,6 +1341,16 @@ export function GameManager() {
             newZ -= delta * 2.5;
         }
         
+        // Santiago: mientras dura su entrada, el pulpo se mueve como toque (entrances.ts)
+        let quiet = false;
+        if (enemy.ent) {
+          const s = entranceStep(enemy, currentTime, delta, playerWorldPosition.x, playerWorldPosition.z);
+          newX = roadX("straight", s.x, s.x, s.z, useArcadeGame.getState().obstacles);
+          newZ = s.z;
+          quiet = s.quiet;
+          enemy = { ...enemy, position: { ...enemy.position, y: s.y } };
+          if (s.over) enemy = { ...enemy, ent: undefined, moveAt: currentTime, initialX: newX };
+        } else
         // En las seis ciudades, pulpos y cangrejos van por la calzada (o el paseo), sin
         // subirse a la acera ni al césped, y se abren con tiempo para rodear coches y puestos
         if (enemy.type === "politician" && level <= 6) {
@@ -1306,7 +1359,9 @@ export function GameManager() {
         
         // Políticos que aún están lejos (recién salidos por arriba): bajan más deprisa hasta
         // entrar en juego, en vez de aparecer de golpe en mitad de la pantalla
-        if (enemy.type === "politician" && newZ - playerPosition.z > 24) newZ -= delta * 5;
+        if (enemy.type === "politician" && !enemy.ent && newZ - playerPosition.z > 24) newZ -= delta * 5;
+        // Ni un tirón de lado al pasar de la entrada a su movimiento, o de un coche a otro
+        if (enemy.type === "politician" && level === 1) newX = enemy.position.x + Math.max(-15 * delta, Math.min(15 * delta, newX - enemy.position.x));
         const isBossType = isBossEnemyType(enemy.type);
         if (newZ < playerPosition.z - 8 && !isBossType) {
           enemiesToRemove.push(enemy.id);
@@ -1316,6 +1371,13 @@ export function GameManager() {
         
         let newShootTimer = Math.max(0, enemy.shootTimer - delta);
         
+        // Santiago: disparan por turnos, nunca dos a la vez, y no mientras caen o asoman
+        if (enemy.type === "politician" && level === 1 && newShootTimer <= 0) {
+          if (quiet) newShootTimer = 0.15;
+          else if (currentTime - director.current.lastShot < 0.5) newShootTimer = 0.15 + Math.random() * 0.35;
+          else if (newZ > playerPosition.z - 3 && newZ - playerPosition.z < 46) director.current.lastShot = currentTime;
+        }
+
         // Los enemigos rodean la plaza del monumento en lugar de atravesarlo
         if (monument && enemy.type !== "boss" && enemy.type !== "toucan") {
           const mdx = newX - monument.x;
