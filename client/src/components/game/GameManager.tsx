@@ -2,7 +2,7 @@ import { hitsPulpo } from "./pulpoHit";
 import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";
 import { furgoInfo } from "./furgoMoves";
-import { grab, grabbing } from "./grab";
+import { dazed, grab, grabbing } from "./grab";
 import { direct, entranceStep, newDirector } from "./entrances";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
@@ -1143,9 +1143,9 @@ export function GameManager() {
         
         // El que está saltando sobre ti, te tiene agarrado o ha quedado aturdido (grab.ts)
         if (grabbing(enemy.id)) return { ...enemy, position: { x: grab.x, y: grab.y, z: grab.z }, shootTimer: Math.max(enemy.shootTimer, 0.9) };
-        if (grab.done === enemy.id) {
-          grab.done = "";
-          enemy = { ...enemy, position: { x: grab.x, y: 0.5, z: grab.z }, initialX: grab.x, moveAt: currentTime, ent: undefined };
+        if (dazed.id === enemy.id) return { ...enemy, position: { x: dazed.x, y: 0.5, z: dazed.z }, shootTimer: Math.max(enemy.shootTimer, 0.9) };
+        if (grab.done.delete(enemy.id)) {
+          enemy = { ...enemy, position: { ...enemy.position, y: 0.5 }, initialX: enemy.position.x, moveAt: currentTime, ent: undefined };
         }
 
         const age = currentTime - (enemy.moveAt ?? enemy.spawnTime);

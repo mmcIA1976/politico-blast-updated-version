@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { grab, grabbing } from "./grab";
+import { dazed, grab, grabbing } from "./grab";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 // Animación de ataque de los enemigos en tres tiempos, como en los dibujos animados:
@@ -58,7 +58,8 @@ export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, n
     st.rec = e.lastShotTime !== undefined ? THREE.MathUtils.clamp((now - e.lastShotTime) / RECOVER, 0, 1) : 1;
     // Se gira hacia el jugador al apuntar y mantiene el giro hasta recuperarse
     const target = Math.atan2(-(p.x - e.position.x), -(p.z - e.position.z));
-    st.grab = grabbing(id) && grab.phase !== "none" ? grab.phase : null;
+    st.grab = dazed.id === id ? "miss" : grabbing(id) && grab.phase !== "none" ? grab.phase : null;
+    const gt = dazed.id === id ? dazed.t : grab.t;
     const over = st.grab === "hold" || st.grab === "fling"; // encima de ti: de cara a la cámara
     const aim = over ? 0 : st.grab ? 1 : Math.max(st.wind, 1 - st.rec);
     st.yaw += (target * aim - st.yaw) * 0.2;
@@ -86,7 +87,7 @@ export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, n
       }
     }
     if (stars.current) {
-      stars.current.visible = (st.grab === "miss" && grab.t > 0.12) || (st.grab === "free" && grab.t > 0.55);
+      stars.current.visible = dazed.id === id;
       if (stars.current.visible) {
         stars.current.rotation.y = now * 4.5;
         stars.current.children.forEach((c, i) => { c.rotation.y = -now * 4.5; c.position.y = Math.sin(now * 6 + i * 2.1) * 0.1; });
@@ -94,12 +95,12 @@ export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, n
     }
     if (st.grab && body.current) {
       // Agarre: se agacha, se estira al saltar, forcejea y acaba tirado o riéndose
-      const b = body.current, q = grab.t;
+      const b = body.current, q = gt;
       b.position.set(0, 0, 0);
       b.rotation.set(0, 0, 0);
       b.scale.set(1, 1, 1);
       if (st.grab === "crouch") {
-        const c = Math.min(1, q / 0.2);
+        const c = Math.min(1, q / 0.07);
         b.scale.set(1 + c * 0.22, 1 - c * 0.32, 1 + c * 0.22);
         b.rotation.z = Math.sin(now * 60) * 0.03;
       } else if (st.grab === "leap") {
@@ -113,7 +114,6 @@ export function AttackPose({ id, children, mouth = [0, 1.55, -1.0] as [number, n
       } else if (st.grab === "free") {
         const c = Math.min(1, q / 0.55);
         b.rotation.x = c * Math.PI * 2;
-        if (c >= 1) { b.rotation.x = 0; b.rotation.z = Math.sin(now * 5) * 0.13; b.scale.set(1.06, 0.92, 1.06); }
       } else if (st.grab === "miss") {
         const c = Math.max(0, 1 - q / 0.3);
         b.scale.set(1.06 + c * 0.35, 0.92 - c * 0.35, 1.06 + c * 0.35);

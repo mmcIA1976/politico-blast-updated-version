@@ -8,11 +8,11 @@ import { gapHere } from "./solidMap";
 // soltarse moviendo izquierda y derecha; si no, te lanza y pierdes una vida. Con la voltereta falla
 // y se queda aturdido. El soldado llama a stepGrab en cada fotograma; GameManager coloca al pulpo.
 export const GRAB = {
-  near: 2.5, // a esta distancia salta
+  near: 3, // a esta distancia salta
   touch: 1.45, // tocándolo: te coge sin más
   body: 1.3, // hasta aquí llega su cuerpo; no se puede pasar
-  crouch: 0.32, // aviso
-  leap: 0.42,
+  crouch: 0.1, // aviso, casi nada
+  leap: 0.24,
   hold: 3,
   shakes: 8, // cambios de lado para soltarse
   leak: 0.07, // lo que se vacía la barra por segundo si paras
@@ -21,7 +21,7 @@ export const GRAB = {
   free: 2, // aturdido tras soltarte (incluye el vuelo)
   spin: 0.6, // vueltas antes de lanzarte
   fly: 0.62,
-  rest: 4, // descanso hasta el siguiente agarre
+  rest: 0.6, // descanso hasta el siguiente salto
   safe: 2, // parpadeo al levantarte
 };
 // Cómo te tiene: el pulpo se te sube (top) y queda un poco por delante; el cangrejo te levanta (up) con las pinzas
@@ -35,15 +35,25 @@ export const grab = {
   meter: 0, side: 0, lean: 0, left: false, right: false, hurt: false,
   crab: false, by: 0.5, // cangrejo · altura desde la que empieza a cogerte
   zoom: 0, // cuánto se acerca la cámara
-  done: "", // el que acaba de terminar: vuelve a andar desde donde está
+  done: new Set<string>(), // los que acaban de terminar: vuelven a andar desde donde están
 };
+// El que ha quedado aturdido, con sus estrellitas. Va aparte: mientras tanto, otro puede saltarte
+export const dazed = { id: "", t: 0, left: 0, x: 0, z: 0 };
+const wake = () => { if (dazed.id) grab.done.add(dazed.id); dazed.id = ""; };
+function daze(secs: number) {
+  wake();
+  Object.assign(dazed, { id: grab.id, t: 0, left: secs, x: grab.x, z: grab.z });
+  Object.assign(grab, { phase: "none", id: "", cool: GRAB.rest });
+}
 export const grabbing = (id: string) => grab.phase !== "none" && grab.id === id;
 const go = (phase: Phase) => { grab.phase = phase; grab.t = 0; };
 export function resetGrab() {
-  Object.assign(grab, { phase: "none", id: "", t: 0, cool: 1, meter: 0, lean: 0, done: "" });
+  Object.assign(grab, { phase: "none", id: "", t: 0, cool: 1, meter: 0, lean: 0 });
+  grab.done.clear();
+  dazed.id = "";
   playerGrab.on = false;
 }
-const end = () => { grab.done = grab.id; grab.phase = "none"; grab.id = ""; grab.cool = GRAB.rest; playerGrab.on = false; };
+const end = () => { grab.done.add(grab.id); grab.phase = "none"; grab.id = ""; grab.cool = GRAB.rest; playerGrab.on = false; };
 
 type Body = { x: number; y: number; z: number; spin: number; tilt: number };
 type In = { dt: number; now: number; level: number; left: boolean; right: boolean; free: boolean; zMax: number };
@@ -80,10 +90,14 @@ export function stepGrab(p: { x: number; z: number }, i: In, fx: Fx): Body | nul
   g.cool = Math.max(0, g.cool - dt);
   const held = g.phase === "hold" || g.phase === "fling";
   g.zoom += ((g.phase === "hold" ? 1 : 0) - g.zoom) * (1 - Math.exp(-dt * 6));
+  if (dazed.id) {
+    dazed.t += dt;
+    if ((dazed.left -= dt) <= 0) wake();
+  }
   // Tocarlo es quedar agarrado, haya descanso o no, y aunque vengas rodando
   if (!held && g.phase !== "leap" && i.free && i.level <= 6 && !playerFall.on && playerFall.safe <= 0 && playerGrab.safe <= 0) {
-    const stunned = g.phase === "miss" || g.phase === "free" ? g.id : "";
-    const e = st.enemies.find((q) => q.id !== stunned && solid(q, i.now, i.level) && Math.hypot(q.position.x - p.x, q.position.z - p.z) < GRAB.touch);
+    const flying = g.phase === "miss" || g.phase === "free" ? g.id : "";
+    const e = st.enemies.find((q) => q.id !== flying && q.id !== dazed.id && solid(q, i.now, i.level) && Math.hypot(q.position.x - p.x, q.position.z - p.z) < GRAB.touch);
     if (e) {
       if (g.phase !== "none" && g.id !== e.id) end();
       Object.assign(g, { id: e.id, x: e.position.x, y: e.position.y, z: e.position.z, meter: 0, side: 0, lean: 0, hurt: false, crab: i.level > 3 });
@@ -94,7 +108,7 @@ export function stepGrab(p: { x: number; z: number }, i: In, fx: Fx): Body | nul
     if (g.cool > 0 || !i.free || i.level > 6 || playerSafe()) return null;
     let best: Enemy | null = null, far = GRAB.near;
     for (const e of st.enemies) {
-      if (e.type !== "politician" || e.dying || e.ent || e.position.y > 0.7 || i.now - e.spawnTime < (i.level > 3 ? 2.2 : 1.2)) continue;
+      if (e.type !== "politician" || e.dying || e.id === dazed.id || e.position.y > 0.7 || i.now - e.spawnTime < (i.level > 3 ? 1.5 : 1.15)) continue;
       const d = Math.hypot(e.position.x - p.x, e.position.z - p.z);
       if (d < far) { far = d; best = e; }
     }
@@ -135,15 +149,15 @@ export function stepGrab(p: { x: number; z: number }, i: In, fx: Fx): Body | nul
       break;
     }
     case "miss":
-      g.y = Math.max(0.5, g.y - dt * 9);
-      if (g.t > GRAB.miss) end();
+      g.y = Math.max(0.5, g.y - dt * 14);
+      if (g.y <= 0.5) daze(GRAB.miss);
       return null;
     case "free": {
       const k = Math.min(1, g.t / TOSS);
       g.x = g.sx + (g.tx - g.sx) * k;
       g.z = g.sz + (g.tz - g.sz) * k;
       g.y = g.by + (0.5 - g.by) * k + Math.sin(k * Math.PI) * 1.6;
-      if (g.t > GRAB.free) end();
+      if (k >= 1) daze(GRAB.free - TOSS);
       return null;
     }
   }
