@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useAttack } from "./AttackFx";
+import { WINDUPS, newArms, stepArms, type Hand } from "./brazos";
 import { toonRamp } from "./comic";
 import { U, face, newFace, tongueGeo, tongueInk, tongueMat } from "./PulpoPolitico";
 import { DigContext } from "./SpawnFx";
@@ -111,7 +112,7 @@ function makeRig(torsoG: any, legsG: any) {
     reach(up, low, hand, new V(0.665 * g, 0.93, 0.1));
     const fit = low.matrixWorld.clone().invert().multiply(rest);
     up.quaternion.copy(q[0]); low.quaternion.copy(q[1]);
-    return { g, up, low, hand, claw, thumb, hinge, fit, at: new V(0.6 * g, 0.93, 0.15), pinch: 0 };
+    return { g, up, low, hand, claw, thumb, hinge, bend: local(claw, Z), fit, at: new V(0.6 * g, 0.93, 0.15), pinch: 0, tilt: 0 };
   });
   // La lengua cuelga de la cabeza
   const tongue = new THREE.Group();
@@ -133,7 +134,7 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
   const attack = useAttack(), dig = useContext(DigContext);
   const look = useMemo(() => ({ phase: Math.random() * 20, size: 2.15 + Math.random() * 0.2 }), []);
   const box = useRef<THREE.Group>(null);
-  const s = useRef({ wait: 0, tick: Math.floor(Math.random() * 3), on: false, x: 0, z: 0, step: 0, gx: 0, gz: 0, hit: 0, last: health, curl: 0, rush: 0, mood: newFace(), mouth: 0, eye: [0, 0] });
+  const s = useRef({ wait: 0, tick: Math.floor(Math.random() * 3), on: false, x: 0, z: 0, step: 0, gx: 0, gz: 0, hit: 0, last: health, curl: 0, rush: 0, turn: 0, lean: 0, mood: newFace(), arms: newArms(), mouth: 0, eye: [0, 0] });
   const glow = useMemo(() => new THREE.Color(hitColor), [hitColor]);
 
   useFrame((state, delta) => {
@@ -168,11 +169,17 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
     r.root.position.set(0, Math.abs(Math.sin(w.step * 1.25)) * 0.03 * pace - wind * 0.04, 0);
     for (const [o, p, q] of r.rest) { o.position.copy(p); o.quaternion.copy(q); }
     r.root.updateMatrixWorld(true);
+    // Lo que hace con los brazos (brazos.ts); el cuerpo acompaña
+    const calm = !dying && !d?.mode && k <= 0.12 && wind <= 0 && !(at && at.rec < 0.6);
+    const act = stepArms(w.arms, calm ? dt : 0), side = w.arms.side;
+    if (wind > 0) { act.turn = act.lean = 0; WINDUPS[w.arms.wind](Math.sin(w.rush * 0.9), act); }
+    w.turn += ((calm || wind > 0 ? act.turn * side : 0) - w.turn) * Math.min(1, dt * 12);
+    w.lean += ((calm ? act.lean * side : 0) - w.lean) * Math.min(1, dt * 12);
     // Tronco y cabeza
     const breath = Math.sin(t * 2.1), shiver = Math.sin(t * 43) * 0.03 * wind;
-    spin(r.tb.Spine, q1.setFromEuler(new THREE.Euler(breath * 0.02 + wind * -0.12 + kick * 0.2 + w.gz * 0.05, 0, Math.sin(t * 2.6) * 0.04 - w.gx * 0.05 + shiver)));
-    spin(r.tb.Chest, q1.setFromEuler(new THREE.Euler(wind * -0.08 + kick * 0.15 + k * 0.12, Math.sin(t * 1.1) * 0.06, 0)));
-    spin(r.tb.Head, q1.setFromEuler(new THREE.Euler(-0.1 + breath * 0.04 + Math.sin(t * 18) * 0.16 * k - r.u.uJaw.value * 0.12 - wind * 0.1, Math.sin(t * 1.3) * 0.2 * (1 - wind), Math.sin(t * 2.6 + 0.6) * 0.09 + Math.sin(t * 22) * 0.22 * k)));
+    spin(r.tb.Spine, q1.setFromEuler(new THREE.Euler(breath * 0.02 + wind * -0.12 + kick * 0.2 + w.gz * 0.05, 0, Math.sin(t * 2.6) * 0.04 - w.gx * 0.05 + shiver - w.lean)));
+    spin(r.tb.Chest, q1.setFromEuler(new THREE.Euler(wind * -0.08 + kick * 0.15 + k * 0.12, Math.sin(t * 1.1) * 0.06 + w.turn, 0)));
+    spin(r.tb.Head, q1.setFromEuler(new THREE.Euler(-0.1 + breath * 0.04 + Math.sin(t * 18) * 0.16 * k - r.u.uJaw.value * 0.12 - wind * 0.1, Math.sin(t * 1.3) * 0.2 * (1 - wind) - w.turn * 0.7, Math.sin(t * 2.6 + 0.6) * 0.09 + Math.sin(t * 22) * 0.22 * k + w.lean * 0.6)));
 
     // ---- Cara ----
     face(w.mood, r.u, at, wind, k, dying, t, dt, null);
@@ -193,21 +200,26 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
     r.tongue.rotation.set(jaw * 0.6 + Math.sin(t * 16) * 0.12 * out, Math.sin(t * 9) * 0.3 * out, 0);
 
     // ---- Brazos y pinzas ---- (+ = cerrada)
-    const snap = (q: number) => { const v = ((q % 1) + 1) % 1; return v < 0.24 ? Math.max(0, Math.sin((v / 0.12) * Math.PI * 2 - 0.6)) : 0; };
     r.arms.forEach((a, i) => {
-      const o = i * 1.9, rs = Math.sin(w.rush * 0.9 + i * Math.PI);
-      let x = 0.6 + Math.sin(t * 2.3 + o) * 0.05, y = 0.94 + Math.sin(t * 1.9 + o) * 0.07, z = 0.18 + Math.sin(t * 1.6 + o) * 0.08, p = -0.1 + 0.55 * snap(t * 0.55 + i * 0.5);
+      const o = i * 1.9, h: Hand = a.g === side ? act.main : act.off;
+      let { x, y, z, p, b } = h;
       if (dying) { x = 0.55; y = 1.15 + Math.sin(t * 24 + o) * 0.15; z = 0.1; p = -0.35; }
-      else if (d?.mode === "dig") { const h = Math.sin(d.t * 14 + i * Math.PI); x = 0.4; y = 1.3 + h * 0.1; z = 0.1 + h * 0.2; p = 0.1 + 0.3 * Math.sin(d.t * 18 + i * Math.PI); }
+      else if (d?.mode === "dig") { const v = Math.sin(d.t * 14 + i * Math.PI); x = 0.4; y = 1.3 + v * 0.1; z = 0.1 + v * 0.2; p = 0.1 + 0.3 * Math.sin(d.t * 18 + i * Math.PI); }
       else if (d?.mode === "cheer") { x = 0.48; y = 1.28 + Math.sin(d.t * 16 + o) * 0.06; z = 0.05; p = 0.42 - Math.max(0, Math.sin(d.t * 26)) * 0.7; }
       else if (k > 0.12) { x = lerp(x, 0.3, k); y = lerp(y, 1.1, k) + Math.sin(t * 30 + o) * 0.03; z = lerp(z, 0.42, k); p = -0.3; }
-      else if (at && at.rec < 0.6) { x = lerp(x, 0.3, kick); y = lerp(y, 0.98, kick); z = lerp(z, 0.62, kick); p = 0.45; }
-      else if (wind > 0) { x = lerp(x, 0.62, wind); y = lerp(y, 1.12, wind) + rs * 0.06 * wind; z = lerp(z, -0.12, wind); p = rs > 0 ? 0.45 : -0.35; }
-      a.at.lerp(e1.set(x * a.g, y, z), Math.min(1, dt * 20));
+      else if (at && at.rec < 0.6) {
+        // Unos disparan lanzando las dos y otros solo una
+        const go = w.arms.shot === 0 || a.g === side ? kick : -0.35 * kick;
+        x = lerp(0.55, 0.28, go); y = 0.98; z = lerp(0.18, 0.6, go); p = go > 0 ? 0.48 : -0.38; b = 0;
+      }
+      if (!calm && wind <= 0) b = 0;
+      a.at.lerp(e1.set(x * a.g, y, z), Math.min(1, dt * 16));
+      a.tilt += (b - a.tilt) * Math.min(1, dt * 16);
       a.pinch += (p - a.pinch) * Math.min(1, dt * 34);
       reach(a.up, a.low, a.hand, one.copy(a.at));
       m1.multiplyMatrices(a.low.matrixWorld, a.fit).premultiply(q2m(a.claw.parent!));
       m1.decompose(a.claw.position, a.claw.quaternion, one);
+      a.claw.quaternion.multiply(q1.setFromAxisAngle(a.bend, -a.tilt * a.g));
       a.thumb.quaternion.multiply(q1.setFromAxisAngle(a.hinge, -a.pinch * a.g));
     });
 
