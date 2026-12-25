@@ -1,7 +1,7 @@
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 // Escena inicial, entre COMENZAR y el nivel 1: el soldado abre los ojos tirado en la calle y ve a
-// un político convertirse en pulpo. Solo la primera vez que se pulsa COMENZAR; se puede saltar.
+// un político convertirse en pulpo, huir y reventar en muchos más. Solo la primera vez que se pulsa COMENZAR; se puede saltar.
 export const SCENE = {
   first: 2.1, // hasta aquí, negro
   sharp: 7.0, // tercer parpadeo: ya se ve nítido
@@ -9,8 +9,9 @@ export const SCENE = {
   octopus: 11.8, // ya es un pulpo
   flee: 12.7, // se da la vuelta y huye
   stand: 12.5, // el soldado se levanta
-  rise: 13.7, // la cámara sube a la vista del juego
-  end: 15.8,
+  burst: 13.95, // a media carrera revienta y salen muchos
+  rise: 16.5, // la cámara sube a la vista del juego
+  end: 18.6,
 };
 export const scene = { t: 0, seen: false, soldier: false, low: false }; // low: cámara a ras de suelo
 

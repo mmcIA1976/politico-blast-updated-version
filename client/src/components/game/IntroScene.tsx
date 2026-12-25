@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { PulpoSwarm } from "./PulpoSwarm";
 import { Politico, type PoliticoRig } from "./Politico";
 import { NARRATION, SCENE, blurAt, endScene, lids, morphAt, scene, smooth } from "./introScene";
 
@@ -23,6 +24,7 @@ export function IntroStage() {
 function Stage({ playing }: { playing: boolean }) {
   const rig = useRef<PoliticoRig>(null);
   const { camera, gl } = useThree();
+  const boom = useRef(new THREE.Vector3());
   const at = useRef({ eye: new THREE.Vector3(), look: new THREE.Vector3(), z: 0 });
 
   // Pase lo que pase (también si se salta), la cámara y la imagen quedan como las quiere el juego
@@ -63,25 +65,30 @@ function Stage({ playing }: { playing: boolean }) {
       // Es un dibujo: siempre de frente a la cámara, también cuando esta sube
       const h = Math.max(0, a.eye.y - 2), far = Math.max(3, POL.z + a.z - a.eye.z);
       g.rotation.x = -Math.atan2(h, far) * 0.8;
+      // Justo antes de reventar se hincha, y en su lugar quedan los que salen (PulpoSwarm)
+      const swell = smooth(t, SCENE.burst - 0.35, SCENE.burst) * (0.3 + 0.07 * Math.sin(t * 60));
+      g.scale.set(1 + swell, 1 + swell * 0.7, 1);
+      g.visible = t < SCENE.burst;
+      if (g.visible) boom.current.set(POL.x - g.position.x, 0, POL.z - g.position.z);
     }
     rig.current?.pose({ t: t + run * 1.5, morph: morphAt(t), flee: run });
 
     // ---- La cámara: los ojos del soldado, primero en el suelo, luego de pie y al final la del juego ----
-    const up = smooth(t, SCENE.stand, SCENE.rise + 0.1), rise = smooth(t, SCENE.rise, SCENE.end), high = Math.min(1, rise * 1.9);
+    const up = smooth(t, SCENE.stand, SCENE.stand + 1.3), watch = smooth(t, SCENE.burst - 0.1, SCENE.burst + 1), rise = smooth(t, SCENE.rise, SCENE.end), high = Math.min(1, rise * 1.9);
     const breath = Math.sin(t * 1.7) * 0.025 * (1 - up);
     const hit = (from: number) => (t > from && t < from + 0.4 ? (1 - (t - from) / 0.4) * 0.05 : 0);
-    const shake = Math.sin(t * 70) * (hit(9.25) + hit(10.95));
-    a.eye.set(0.25 * (1 - rise), lerp(lerp(0.75, 1.95, up) + breath + shake, 16, 1 - (1 - rise) * (1 - high)), lerp(PZ + 0.1, PZ - 11, rise));
-    a.look.set(-0.2 * (1 - rise), lerp(lerp(1.35, 1.5, up) + 0.4 * smooth(t, 9.8, 10.9) * (1 - smooth(t, 11.5, 12.3)), 0, rise), lerp(POL.z, PZ + 5, rise) + Math.sin(Math.min(1, rise * 1.15) * Math.PI) * 17 * (rise < 0.87 ? 1 : 0)); // mientras sube, lo sigue con la vista
+    const shake = Math.sin(t * 70) * (hit(9.25) + hit(10.95) + hit(SCENE.burst) * 2);
+    a.eye.set(0.25 * (1 - rise), lerp(lerp(0.75, 1.95, up) + watch * 3.4 + breath + shake, 16, 1 - (1 - rise) * (1 - high)), lerp(PZ + 0.1, PZ - 11, rise));
+    a.look.set(-0.2 * (1 - rise), lerp(lerp(1.35, 1.5, up) + 0.4 * smooth(t, 9.8, 10.9) * (1 - smooth(t, 11.5, 12.3)) + watch * 2.3, 0, rise), lerp(POL.z, PZ + 5, rise) + Math.sin(Math.min(1, rise * 1.15) * Math.PI) * 17 * (rise < 0.87 ? 1 : 0)); // mientras sube, lo sigue con la vista
     camera.position.copy(a.eye);
     camera.lookAt(a.look);
     camera.rotateZ((0.16 * (1 - smooth(t, 3.6, 6.4)) + Math.sin(t * 0.9) * 0.012) * (1 - up) + Math.sin(up * Math.PI) * -0.05);
-    const cam = camera as THREE.PerspectiveCamera, fov = lerp(52, 60, rise);
+    const cam = camera as THREE.PerspectiveCamera, fov = lerp(52, 60, Math.max(watch, rise));
     if (cam.fov !== fov) {
       cam.fov = fov;
       cam.updateProjectionMatrix();
     }
-    scene.low = a.eye.y < 3;
+    scene.low = rise < 0.1;
     scene.soldier = !scene.low; // aparece cuando la cámara ya está por encima
 
     // Desenfoque del despertar: lo hace el navegador sobre la imagen y solo mientras dura
@@ -90,9 +97,12 @@ function Stage({ playing }: { playing: boolean }) {
   });
 
   return (
+    <>
     <group position={[POL.x, 0, POL.z]} rotation={[0, YAW, 0]}>
       <Politico ref={rig} />
     </group>
+    {playing && <PulpoSwarm origin={boom} />}
+    </>
   );
 }
 
