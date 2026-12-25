@@ -86,9 +86,9 @@ const tentacles = (() => {
 // uT: reloj · uStep: paso (avanza según lo que camina) · uGo: velocidad, vista desde él · uWind: cargando
 // el disparo · uRush: el pataleo de antes de disparar · uOpen: disparando · uCurl: encogido (tocado o
 // cayendo) · uBrow: cejas (subida e inclinación de cada una; + = ceño) · uJaw: mandíbula · uRow: qué fila de la lámina llevan el ojo izquierdo, el derecho y la boca
-const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 }, uRush: { value: 0 }, uJaw: { value: 0 }, uRow: { value: new THREE.Vector3() }, uBrow: { value: new THREE.Vector4() }, uBrows: { value: null as THREE.Texture | null } });
-type Uniforms = ReturnType<typeof U>;
-const HEAD = `uniform float uT, uStep, uWind, uOpen, uCurl, uRush; uniform vec2 uGo;`;
+export const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 }, uRush: { value: 0 }, uJaw: { value: 0 }, uRow: { value: new THREE.Vector3() }, uBrow: { value: new THREE.Vector4() }, uBrows: { value: null as THREE.Texture | null } });
+export type Uniforms = ReturnType<typeof U>;
+export const HEAD = `uniform float uT, uStep, uWind, uOpen, uCurl, uRush; uniform vec2 uGo;`;
 const TENT = `${HEAD}
 attribute vec4 way;
 vec3 tC; mat3 tR;
@@ -130,7 +130,8 @@ void tentacle() {
   vec2 h = heading(s); tC = p;
   tR = mat3(vec3(cos(h.y), 0., -sin(h.y)), vec3(-sin(h.x) * sin(h.y), cos(h.x), -sin(h.x) * cos(h.y)), along(h));
 }`;
-const MOVES = {
+type Move = { head: string; start: string; normal: string; place: string; ink: string };
+export const MOVES: Record<string, Move> = {
   tent: { head: TENT, start: "tentacle();", normal: "objectNormal = tR * objectNormal;", place: "transformed = tC + tR * transformed;", ink: "tR * normal" },
   // Los brazos giran por el hombro
   arms: { head: HEAD, start: "", normal: "", ink: "normal", place: `float k = smoothstep(.5, .8, abs(position.x)), sg = sign(position.x); float an = sg * k * (sin(uT * .9 + sg) * .16 + uOpen * .55 + uWind * .3 * sin(uT * 3.));
@@ -142,7 +143,7 @@ const MOVES = {
       transformed.y += k * .03; transformed.z += max(k, 0.) * .04; }` },
   none: { head: "", start: "", normal: "", place: "", ink: "normal" },
 };
-function move<T extends THREE.Material>(m: T, kind: keyof typeof MOVES, u: Uniforms, ink = 0): T {
+export function move<T extends THREE.Material>(m: T, kind: string, u: Uniforms, ink = 0): T {
   const v = MOVES[kind];
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
@@ -171,7 +172,7 @@ function move<T extends THREE.Material>(m: T, kind: keyof typeof MOVES, u: Unifo
 const ROWS = 5, SPLIT = "0.65";
 // Filas de la lámina: de malo (normal, entornado y con la boca a medias, ojos cerrados y boca abierta) y de susto
 const BAD = 0, SCARED = 3;
-const INK = "#140d12", LINE = 0.032;
+export const INK = "#140d12", LINE = 0.032;
 const flat = new THREE.Color("#ffffff"), here = new THREE.Vector3(), go = new THREE.Vector2(), brow = new THREE.Vector4();
 
 // Las láminas se preparan una vez y las comparten todos los pulpos
@@ -188,7 +189,7 @@ function prepare(...all: THREE.Texture[]) {
 }
 
 // Lengua: sale de la boca, cae y se menea. Solo se dibuja cuando la saca
-const tongueGeo = (() => {
+export const tongueGeo = (() => {
   const g = new THREE.SphereGeometry(1, 14, 12), P = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < P.count; i++) {
     const x = P.getX(i), y = P.getY(i), z = (P.getZ(i) + 1) / 2;
@@ -197,14 +198,102 @@ const tongueGeo = (() => {
   g.computeVertexNormals();
   return g;
 })();
-const tongueInk = move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), "none", U(), 0.022);
-const tongueMat = new THREE.MeshToonMaterial({ color: "#ef5f73", emissive: "#5a1420", gradientMap: toonRamp });
+export const tongueInk = move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), "none", U(), 0.022);
+export const tongueMat = new THREE.MeshToonMaterial({ color: "#ef5f73", emissive: "#5a1420", gradientMap: toonRamp });
 
 // Lo que va haciendo con la cara cuando no está ocupado disparando o recibiendo
 type Act = "nada" | "cejas" | "risa" | "lengua" | "grito" | "guiño";
 const ACTS: Act[] = ["risa", "lengua", "cejas", "risa", "grito", "guiño", "cejas", "lengua"];
 const LAST: Record<Act, number> = { nada: 0.5, cejas: 1.1, risa: 1.25, lengua: 1.4, grito: 0.8, guiño: 0.6 };
-const newFace = () => ({ act: "nada" as Act, t: 0, blink: 0.5 + Math.random() * 2, fell: false, jaw: 0, tongue: 0, arch: Math.random() * 9 });
+export const newFace = () => ({ act: "nada" as Act, t: 0, blink: 0.5 + Math.random() * 2, fell: false, jaw: 0, tongue: 0, arch: Math.random() * 9 });
+
+// Gestos: elige ojos, boca, cejas y lengua según lo que le esté pasando (lo usa también el cangrejo)
+export function face(f: ReturnType<typeof newFace>, u: Uniforms, at: { rec: number } | null | undefined, wind: number, k: number, dying: boolean, t: number, dt: number, tongue: THREE.Group | null, mouthY = -0.55) {
+  const scared = k > 0.12 || dying, shot = !!at && at.rec < 0.75;
+  if (dying && !f.fell) {
+    f.fell = true;
+    f.t = 0;
+  }
+  let eyes = 0, mouth = 0, jaw = 0, out = 0, wink = false;
+  brow.set(0, 0, 0, 0); // izquierda: subida e inclinación · derecha: lo mismo
+  f.t += dt;
+  f.blink -= dt;
+  if (f.blink < -0.16) f.blink = 1.2 + Math.random() * 2.6;
+  if (f.blink < 0) eyes = f.blink < -0.04 && f.blink > -0.12 ? 2 : 1;
+  if (scared) {
+    // Chilla abriendo y cerrando la boca, y aprieta los ojos
+    const cry = Math.sin(t * 21);
+    eyes = Math.sin(t * 9) > 0.45 || (dying && f.t > 0.25) ? 1 : 0;
+    mouth = cry > 0.2 ? 1 : 0;
+    jaw = mouth ? 0.15 : 1;
+    out = dying ? 0.9 : 0;
+    // De pena: la parte de dentro para arriba, temblando
+    brow.set(0.45 + cry * 0.2, -0.65, 0.45 - cry * 0.2, -0.65);
+    f.act = "nada";
+  } else if (shot) {
+    mouth = 2;
+    jaw = 1;
+    out = 1;
+    eyes = 0;
+    brow.set(1, 0.1, 1, 0.1);
+  } else if (wind > 0) {
+    // Va cargando: aprieta los ojos, tiembla la boca y la va abriendo
+    eyes = wind < 0.75 ? 1 : 0;
+    mouth = wind > 0.7 ? 2 : Math.sin(t * 34) > 0 ? 1 : 0;
+    jaw = wind * 0.7;
+    const mad = Math.sin(t * 45) * 0.18 * wind; // ceño cada vez más fruncido
+    brow.set(-0.35 * wind + mad, 0.55 * wind, -0.35 * wind - mad, 0.55 * wind);
+  } else {
+    if (f.t > LAST[f.act]) {
+      f.act = f.act === "nada" ? ACTS[Math.floor(Math.random() * ACTS.length)] : "nada";
+      f.t = f.act === "nada" ? -Math.random() * 1.1 : 0;
+    }
+    const v = Math.max(0, f.t) / LAST[f.act], ha = Math.sin(f.t * 19);
+    if (f.act === "nada") {
+      // Tranquilo: de vez en cuando arquea una sola ceja
+      const c = Math.sin(t * 0.9 + f.arch), a = THREE.MathUtils.smoothstep(Math.abs(c), 0.55, 0.8);
+      brow.set(c > 0 ? 0.85 * a : -0.25 * a, 0.15, c > 0 ? -0.25 * a : 0.85 * a, 0.15);
+    } else if (f.act === "cejas") {
+      // Subidón de cejas, dos veces, con sonrisilla
+      const q = Math.max(0, Math.sin(v * Math.PI * 4 - 0.6));
+      brow.set(q, 0, q, 0);
+      mouth = 1;
+      jaw = 0.12;
+    }
+    if (f.act === "risa") {
+      brow.set(0.45 + ha * 0.45, 0.2, 0.45 + ha * 0.45, 0.2);
+      mouth = ha > 0.35 ? 2 : ha > -0.45 ? 1 : 0;
+      jaw = 0.45 + ha * 0.45;
+      eyes = Math.max(eyes, 1);
+    } else if (f.act === "lengua") {
+      mouth = 2;
+      jaw = 0.6;
+      out = Math.min(1, Math.min(v, 1 - v) * 6);
+      const w = Math.sin(f.t * 12);
+      brow.set(0.35 + w * 0.6, 0, 0.35 - w * 0.6, 0); // una arriba y otra abajo, por turnos
+    } else if (f.act === "grito") {
+      mouth = 2;
+      jaw = 0.85 + Math.sin(f.t * 40) * 0.15;
+      brow.set(0.95, 0.35, 0.95, 0.35);
+    } else if (f.act === "guiño") {
+      wink = v > 0.15 && v < 0.85;
+      brow.set(1, 0, -0.5, 0.2);
+      mouth = 1;
+    }
+  }
+  const base = scared ? SCARED : BAD;
+  u.uRow.value.set(base + eyes, base + (wink ? 2 : eyes), base + mouth);
+  u.uBrow.value.lerp(brow, Math.min(1, dt * 20));
+  f.jaw += (jaw - f.jaw) * Math.min(1, dt * 24);
+  f.tongue += (out - f.tongue) * Math.min(1, dt * 20);
+  u.uJaw.value = f.jaw;
+  if (tongue) {
+    tongue.visible = f.tongue > 0.06;
+    tongue.position.y = mouthY - f.jaw * 0.06;
+    tongue.scale.set(0.75 + f.tongue * 0.25, 1, Math.max(0.05, f.tongue) * (1 + Math.sin(t * 23) * 0.08));
+    tongue.rotation.set(0.05 + Math.sin(t * 17) * 0.22, Math.sin(t * 13) * 0.45, Math.sin(t * 13 + 1) * 0.25);
+  }
+}
 
 export function PulpoPolitico({ health, maxHealth, special = false, dying = false, hitColor }: { health: number; maxHealth: number; special?: boolean; dying?: boolean; hitColor: string }) {
   const { nodes } = useGLTF(MODEL) as unknown as { nodes: Record<string, THREE.Mesh> };
@@ -216,7 +305,7 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
     u.uT.value = look.phase;
     u.uBrows.value = brows;
     prepare(faces, suit, brows);
-    const ink = (k: keyof typeof MOVES) => move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), k, u, LINE);
+    const ink = (k: string) => move(new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide }), k, u, LINE);
     return {
       u,
       head: move(new THREE.MeshBasicMaterial({ map: faces }), "face", u),
@@ -262,91 +351,7 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
     u.uCurl.value += ((dying ? 1 : k > 0.3 ? 0.8 : 0) - u.uCurl.value) * Math.min(1, dt * 9);
     if (wind > 0) u.uRush.value += dt * (16 + 34 * wind);
 
-    // ---- La cara ----
-    const f = mood.current, scared = k > 0.12 || dying, shot = !!at && at.rec < 0.75;
-    if (dying && !f.fell) {
-      f.fell = true;
-      f.t = 0;
-    }
-    let eyes = 0, mouth = 0, jaw = 0, out = 0, wink = false;
-    brow.set(0, 0, 0, 0); // izquierda: subida e inclinación · derecha: lo mismo
-    f.t += dt;
-    f.blink -= dt;
-    if (f.blink < -0.16) f.blink = 1.2 + Math.random() * 2.6;
-    if (f.blink < 0) eyes = f.blink < -0.04 && f.blink > -0.12 ? 2 : 1;
-    if (scared) {
-      // Chilla abriendo y cerrando la boca, y aprieta los ojos
-      const cry = Math.sin(t * 21);
-      eyes = Math.sin(t * 9) > 0.45 || (dying && f.t > 0.25) ? 1 : 0;
-      mouth = cry > 0.2 ? 1 : 0;
-      jaw = mouth ? 0.15 : 1;
-      out = dying ? 0.9 : 0;
-      // De pena: la parte de dentro para arriba, temblando
-      brow.set(0.45 + cry * 0.2, -0.65, 0.45 - cry * 0.2, -0.65);
-      f.act = "nada";
-    } else if (shot) {
-      mouth = 2;
-      jaw = 1;
-      out = 1;
-      eyes = 0;
-      brow.set(1, 0.1, 1, 0.1);
-    } else if (wind > 0) {
-      // Va cargando: aprieta los ojos, tiembla la boca y la va abriendo
-      eyes = wind < 0.75 ? 1 : 0;
-      mouth = wind > 0.7 ? 2 : Math.sin(t * 34) > 0 ? 1 : 0;
-      jaw = wind * 0.7;
-      const mad = Math.sin(t * 45) * 0.18 * wind; // ceño cada vez más fruncido
-      brow.set(-0.35 * wind + mad, 0.55 * wind, -0.35 * wind - mad, 0.55 * wind);
-    } else {
-      if (f.t > LAST[f.act]) {
-        f.act = f.act === "nada" ? ACTS[Math.floor(Math.random() * ACTS.length)] : "nada";
-        f.t = f.act === "nada" ? -Math.random() * 1.1 : 0;
-      }
-      const v = Math.max(0, f.t) / LAST[f.act], ha = Math.sin(f.t * 19);
-      if (f.act === "nada") {
-        // Tranquilo: de vez en cuando arquea una sola ceja
-        const c = Math.sin(t * 0.9 + f.arch), a = THREE.MathUtils.smoothstep(Math.abs(c), 0.55, 0.8);
-        brow.set(c > 0 ? 0.85 * a : -0.25 * a, 0.15, c > 0 ? -0.25 * a : 0.85 * a, 0.15);
-      } else if (f.act === "cejas") {
-        // Subidón de cejas, dos veces, con sonrisilla
-        const q = Math.max(0, Math.sin(v * Math.PI * 4 - 0.6));
-        brow.set(q, 0, q, 0);
-        mouth = 1;
-        jaw = 0.12;
-      }
-      if (f.act === "risa") {
-        brow.set(0.45 + ha * 0.45, 0.2, 0.45 + ha * 0.45, 0.2);
-        mouth = ha > 0.35 ? 2 : ha > -0.45 ? 1 : 0;
-        jaw = 0.45 + ha * 0.45;
-        eyes = Math.max(eyes, 1);
-      } else if (f.act === "lengua") {
-        mouth = 2;
-        jaw = 0.6;
-        out = Math.min(1, Math.min(v, 1 - v) * 6);
-        const w = Math.sin(f.t * 12);
-        brow.set(0.35 + w * 0.6, 0, 0.35 - w * 0.6, 0); // una arriba y otra abajo, por turnos
-      } else if (f.act === "grito") {
-        mouth = 2;
-        jaw = 0.85 + Math.sin(f.t * 40) * 0.15;
-        brow.set(0.95, 0.35, 0.95, 0.35);
-      } else if (f.act === "guiño") {
-        wink = v > 0.15 && v < 0.85;
-        brow.set(1, 0, -0.5, 0.2);
-        mouth = 1;
-      }
-    }
-    const base = scared ? SCARED : BAD;
-    u.uRow.value.set(base + eyes, base + (wink ? 2 : eyes), base + mouth);
-    u.uBrow.value.lerp(brow, Math.min(1, dt * 20));
-    f.jaw += (jaw - f.jaw) * Math.min(1, dt * 24);
-    f.tongue += (out - f.tongue) * Math.min(1, dt * 20);
-    u.uJaw.value = f.jaw;
-    if (tongue.current) {
-      tongue.current.visible = f.tongue > 0.06;
-      tongue.current.position.y = -0.55 - f.jaw * 0.06;
-      tongue.current.scale.set(0.75 + f.tongue * 0.25, 1, Math.max(0.05, f.tongue) * (1 + Math.sin(t * 23) * 0.08));
-      tongue.current.rotation.set(0.05 + Math.sin(t * 17) * 0.22, Math.sin(t * 13) * 0.45, Math.sin(t * 13 + 1) * 0.25);
-    }
+    face(mood.current, u, at, wind, k, dying, t, dt, tongue.current);
     // Tocado: se tiñe del color de la vida que le queda
     const hurt = (health < maxHealth ? 0.22 : 0) + k * 0.45;
     kit.head.color.copy(flat).lerp(glow, hurt);
@@ -358,7 +363,7 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
       torso.current.rotation.set(-0.28 + g.y * 0.14 + Math.sin(t * 2.1) * 0.03, 0, -g.x * 0.16 + Math.sin(st) * 0.07 * g.length() + Math.sin(t * 2.6) * 0.04);
     };
     if (head.current) {
-      head.current.rotation.set(-0.3 + Math.sin(t * 2.1) * 0.04 + Math.sin(t * 18) * 0.18 * k - f.jaw * 0.09 + Math.sin(t * 43) * 0.05 * wind, Math.sin(t * 1.3) * 0.12, Math.sin(t * 2.6 + 0.6) * 0.07 + Math.sin(t * 22) * 0.3 * k);
+      head.current.rotation.set(-0.3 + Math.sin(t * 2.1) * 0.04 + Math.sin(t * 18) * 0.18 * k - mood.current.jaw * 0.09 + Math.sin(t * 43) * 0.05 * wind, Math.sin(t * 1.3) * 0.12, Math.sin(t * 2.6 + 0.6) * 0.07 + Math.sin(t * 22) * 0.3 * k);
       const sq = 1 + Math.sin(t * 25) * 0.1 * k + wind * 0.05;
       head.current.scale.set(sq, 2 - sq, sq);
     }

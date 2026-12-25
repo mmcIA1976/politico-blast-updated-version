@@ -1,15 +1,14 @@
 import { sfxGrenade } from "@/lib/retroSfx";
 import { useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
-import { Billboard, Text, useTexture } from "@react-three/drei";
+import { Billboard, Text } from "@react-three/drei";
 import * as THREE from "three";
 import scoreFont from "@fontsource/inter/files/inter-latin-800-normal.woff?url";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition, updatePlayerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 import { PulpoPolitico } from "./PulpoPolitico";
-import { CrabBody } from "./CreatureBodies";
-import { PhotoHead } from "./PhotoHead";
+import { CangrejoPolitico } from "./CangrejoPolitico";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
 import { Helicopter, type HeliRefs } from "./HeliParts";
@@ -37,7 +36,6 @@ const LAUNCH_VY = 11;
 type Spot = { x: number; z: number; s: number; ph: number; punk: boolean };
 
 function Crowd({ level }: { level: number }) {
-  const face2 = useTexture("/textures/politician_face_2.png");
   const crab = level >= 4 && level <= 6;
   const spots = useMemo(() => {
     const out: Spot[] = [];
@@ -69,14 +67,9 @@ function Crowd({ level }: { level: number }) {
               <group rotation={[0, Math.PI, 0]} scale={1.6}>
                 <Punk ref={punkRefs[i] as React.MutableRefObject<PunkRefs>} variant={i + level} />
               </group>
-            ) : crab ? (
-              <>
-                <CrabBody color="#ff5a2a" emissive="#000000" emissiveIntensity={0} />
-                <PhotoHead texture={face2} radius={0.85} position={[0, 1.75, -0.15]} />
-              </>
             ) : (
               <group position={[0, 0.47, 0]}>
-                <PulpoPolitico health={1} maxHealth={1} hitColor="#ffff00" />
+                {crab ? <CangrejoPolitico health={1} maxHealth={1} hitColor="#ffff00" /> : <PulpoPolitico health={1} maxHealth={1} hitColor="#ffff00" />}
               </group>
             )}
           </group>

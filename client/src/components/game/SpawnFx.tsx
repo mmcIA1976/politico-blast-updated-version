@@ -9,7 +9,7 @@ import { toonRamp } from "./comic";
 //  - "dig": el cangrejo sale de debajo del suelo escarbando: tiembla de lado a lado,
 //    salta tierra y queda un agujero que se va borrando.
 // El grupo del enemigo está a y = 0.5 sobre el suelo.
-// Lo que está haciendo el cangrejo al salir (lo leen sus pinzas en CrabBody)
+// Lo que está haciendo el cangrejo al salir (lo leen sus pinzas en CangrejoPolitico)
 export type DigState = { mode: "dig" | "cheer" | null; t: number };
 export const DigContext = createContext<React.MutableRefObject<DigState> | null>(null);
 

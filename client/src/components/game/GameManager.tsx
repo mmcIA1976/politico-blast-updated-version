@@ -1466,7 +1466,7 @@ export function GameManager() {
                 // Scooter tiene 1.5s de invulnerabilidad al aparecer
                 if (enemy.type === "scooter" && (currentTime - enemy.spawnTime) < SCOOTER_INVULNERABILITY_DURATION) continue;
                 const distanceSq = vec3DistanceSq(bullet.position, enemy.position);
-                const touched = distanceSq < HIT_RADIUS_SQ || ((level < 4 || level > 6) && enemy.type === "politician" && hitsPulpo(bullet, enemy, currentTime, delta));
+                const touched = distanceSq < HIT_RADIUS_SQ || (enemy.type === "politician" && hitsPulpo(bullet, enemy, currentTime, delta, level >= 4 && level <= 6));
                 if (touched && !bulletsToRemoveSet.has(bullet.id)) {
                 const damage = bullet.damage || 1;
                 vfx("hitEnemy", bullet.position.x, bullet.position.y + 0.8, bullet.position.z, -bullet.direction.x, -bullet.direction.z);
