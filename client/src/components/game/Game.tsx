@@ -1,3 +1,4 @@
+import { CrabOverlay, CrabStage } from "./CrabScene";
 import { IntroOverlay, IntroStage } from "./IntroScene";
 import { Manholes } from "./Manholes";
 import { PepinoLayer } from "./ActivistaEnemy";
@@ -136,6 +137,7 @@ export function Game() {
                 <ParkLife />
                 <Player />
                 <Suspense fallback={null}><IntroStage /></Suspense>
+                <Suspense fallback={null}><CrabStage /></Suspense>
                 <Manholes />
                 <Bullets />
                 <Grenades />
@@ -174,6 +176,7 @@ export function Game() {
         
         <HUD />
         <IntroOverlay />
+        <CrabOverlay />
         <BossHealthBar />
         <LevelTransition />
         <RideHUD />

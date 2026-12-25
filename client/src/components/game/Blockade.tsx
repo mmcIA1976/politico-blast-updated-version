@@ -8,6 +8,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition, updatePlayerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 import { PulpoPolitico } from "./PulpoPolitico";
+import { CangrejoVivo } from "./CangrejoVivo";
 import { CangrejoPolitico } from "./CangrejoPolitico";
 import { Motorbike } from "./Motorbike";
 import { ElectricScooter } from "./ElectricScooter";
@@ -36,7 +37,6 @@ const LAUNCH_VY = 11;
 type Spot = { x: number; z: number; s: number; ph: number; punk: boolean };
 
 function Crowd({ level }: { level: number }) {
-  const crab = level >= 4 && level <= 6;
   const spots = useMemo(() => {
     const out: Spot[] = [];
     for (let i = 0; i < 15; i++) {
@@ -69,7 +69,7 @@ function Crowd({ level }: { level: number }) {
               </group>
             ) : (
               <group position={[0, 0.47, 0]}>
-                {crab ? <CangrejoPolitico health={1} maxHealth={1} hitColor="#ffff00" /> : <PulpoPolitico health={1} maxHealth={1} hitColor="#ffff00" />}
+                {level === 4 || level === 6 ? <CangrejoVivo crowd health={1} maxHealth={1} hitColor="#ffff00" /> : level === 5 ? <CangrejoPolitico health={1} maxHealth={1} hitColor="#ffff00" /> : <PulpoPolitico health={1} maxHealth={1} hitColor="#ffff00" />}
               </group>
             )}
           </group>

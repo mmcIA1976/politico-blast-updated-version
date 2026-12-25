@@ -45,7 +45,8 @@ const withBase = <T extends HTMLAudioElement>(el: T): T => {
 
 export function SoundManager() {
   const { setHitSound, setSuccessSound, setExplosionSound, setBackgroundMusic, setBackgroundMusic2, isMuted, backgroundMusic, backgroundMusic2, currentPhase, setCurrentPhase, bossMusic, stopBossMusic } = useAudio();
-  const { phase, level } = useArcadeGame();
+  const { phase: rawPhase, level } = useArcadeGame();
+  const phase = rawPhase === "cinema" && level !== 1 ? "playing" : rawPhase; // en la escena de Valencia sigue la música del nivel
   const intro = useArcadeGame((s) => s.intro);
   const riding = useArcadeGame((s) => !!s.ride);
   const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);

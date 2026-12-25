@@ -2,6 +2,7 @@ import { playerDodge } from "@/lib/stores/playerPositionRef";
 import { useEffect, useRef, useState } from "react";
 import { useArcadeGame, type TouchControls } from "@/lib/stores/useArcadeGame";
 import { rideInfo } from "./RideStage";
+import { crab, endCrabScene } from "./crabPlan";
 import { endScene, scene, startGame } from "./introScene";
 
 // Mando (Xbox, PlayStation o cualquiera con mapeo estándar) mediante la Gamepad API.
@@ -85,7 +86,7 @@ export function GamepadControls() {
       if (tapped(B.START) || (tapped(B.A) && st.phase !== "playing" && st.phase !== "paused")) {
         if (st.phase === "menu" && st.intro) st.endIntro(); // primero la granada
         else if (st.phase === "menu") startGame();
-        else if (st.phase === "cinema") scene.t > 0.6 && endScene(); // se la salta
+        else if (st.phase === "cinema") st.level === 4 ? crab.t > 0.6 && endCrabScene(true) : scene.t > 0.6 && endScene(); // se la salta
         else if (st.phase === "playing") st.setPhase("paused");
         else if (st.phase === "paused") st.setPhase("playing");
         else st.restart();

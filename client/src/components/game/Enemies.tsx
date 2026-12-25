@@ -8,6 +8,7 @@ import { useRef } from "react";
 import * as THREE from "three";
 import { PhotoHead } from "./PhotoHead";
 import { PulpoPolitico, PulpoReady } from "./PulpoPolitico";
+import { CangrejoVivo, VivoReady } from "./CangrejoVivo";
 import { CangrejoPolitico, CangrejoReady } from "./CangrejoPolitico";
 import { CentipedeBody } from "./CreatureBodies";
 import { PatinadorEnemy } from "./PatinadorEnemy";
@@ -27,8 +28,8 @@ function getHealthColor(healthPercent: number): string {
 function PoliticianEnemy({ level, isSpecial, health, maxHealth, dying }: { level: number; isSpecial?: boolean; health: number; maxHealth: number; dying?: boolean }) {
   const healthPercent = health / maxHealth;
   const hitColor = getHealthColor(healthPercent);
-  // Pulpos en general; en Valencia, Sevilla y Bilbao, cangrejos
-  const Politico = level >= 4 && level <= 6 ? CangrejoPolitico : PulpoPolitico;
+  // Pulpos en general; en Valencia y Bilbao, el cangrejo de la escena; en Sevilla, el dibujado
+  const Politico = level === 4 || level === 6 ? CangrejoVivo : level === 5 ? CangrejoPolitico : PulpoPolitico;
   return <Politico health={health} maxHealth={maxHealth} special={isSpecial} dying={dying} hitColor={hitColor} />;
 }
 
@@ -233,6 +234,7 @@ export function Enemies() {
     <group>
       <PulpoReady />
       <CangrejoReady />
+      <VivoReady />
       {enemies.map((enemy) => {
         // Calcular rotación para animación de muerte (caer hacia adelante, cara hacia arriba)
         // (las activistas y el del patinete tienen su propia caída)

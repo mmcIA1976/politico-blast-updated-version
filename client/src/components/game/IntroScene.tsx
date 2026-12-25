@@ -15,7 +15,8 @@ const lerp = THREE.MathUtils.lerp;
 export function IntroStage() {
   const phase = useArcadeGame((s) => s.phase);
   const level = useArcadeGame((s) => s.level);
-  if (scene.seen ? phase !== "cinema" : phase !== "menu" || level !== 1) return null;
+  if (level !== 1) return null;
+  if (scene.seen ? phase !== "cinema" : phase !== "menu") return null;
   return <Stage playing={phase === "cinema"} />;
 }
 
@@ -103,7 +104,7 @@ const CSS = `
 @keyframes scene-hint { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 0.75; } }`;
 
 export function IntroOverlay() {
-  const on = useArcadeGame((s) => s.phase === "cinema");
+  const on = useArcadeGame((s) => s.phase === "cinema" && s.level === 1);
   return on ? <Overlay /> : null;
 }
 

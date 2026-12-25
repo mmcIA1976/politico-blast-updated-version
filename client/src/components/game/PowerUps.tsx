@@ -24,6 +24,7 @@ export function PowerUps() {
     level,
     addScorePopup
   } = useArcadeGame();
+  const cinema = useArcadeGame((s) => s.phase === "cinema" && s.level !== 1);
   const { playGrenadePickup, playPowerUpPickup } = useAudio();
   
   const spawnTimer = useRef(0);
@@ -134,8 +135,9 @@ export function PowerUps() {
     });
   });
   
+  // En la escena de Valencia no se ven (hay uno justo donde se transforma)
   return (
-    <group>
+    <group visible={!cinema}>
       <PowerUpFontWarmup />
       {powerUps.map((powerUp) => (
         <group 

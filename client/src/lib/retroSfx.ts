@@ -196,6 +196,13 @@ const SAMPLE_URLS: Record<string, string> = {
   impactMetal_light_001: "/sounds/sfx/impactMetal_light_001.mp3",
   forceField_000: "/sounds/sfx/forceField_000.mp3",
   explosionCrunch_003: "/sounds/sfx/explosionCrunch_003.mp3",
+  latidos: "/sounds/escena/latidos.mp3",
+  pinza: "/sounds/escena/pinza.mp3",
+  caparazon: "/sounds/escena/caparazon.mp3",
+  rugido: "/sounds/escena/rugido.mp3",
+  hincha: "/sounds/escena/hincha.mp3",
+  salto: "/sounds/escena/salto.mp3",
+  patas: "/sounds/escena/patas.mp3",
 };
 const buffers = new Map<string, AudioBuffer>();
 let loading = false;
@@ -272,6 +279,23 @@ function sample(names: string[], o: PlayOpts) {
   } else src.start(t);
   return true;
 }
+
+// Escena de Valencia: suenan tal cual se eligieron, con el volumen de la página de prueba
+const playing: AudioBufferSourceNode[] = [];
+export function sfxScene(name: string, vol: number, rate = 1, pan = 0) {
+  const c = audio(), buf = buffers.get(name);
+  if (!c || !buf) return;
+  const src = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  g.gain.value = vol / SFX_LEVEL;
+  p.pan.value = pan;
+  src.connect(g).connect(p).connect(sfxOut!);
+  src.start();
+  playing.push(src);
+  src.onended = () => void playing.splice(playing.indexOf(src), 1);
+}
+export const stopSceneSfx = () => [...playing].forEach((s) => s.stop());
 
 // Sonidos elegidos por el autor en el selector (tal cual, sin filtros ni capas añadidas):
 //  - disparo normal: "Chapa ligera 2"   - disparo rápido: "Golpe blando 4"
