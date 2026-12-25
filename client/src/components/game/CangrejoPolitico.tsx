@@ -2,6 +2,7 @@ import { useContext, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
+import { grab } from "./grab";
 import { toonRamp } from "./comic";
 import { useAttack } from "./AttackFx";
 import { DigContext } from "./SpawnFx";
@@ -100,6 +101,8 @@ MOVES.pinzas = {
     mat2 r = turn(sg * m.x * k), f = turn(m.y * k);
     p.xy = s + r * (p.xy - s); aN.xy = r * aN.xy;
     p.yz = vec2(s.y, 0.) + f * (p.yz - vec2(s.y, 0.)); aN.yz = f * aN.yz;
+    // Agarre: los brazos giran hacia delante y se cierran a tus lados
+    mat2 g = turn(sg * uHug * k * 1.32); p.xz = vec2(s.x, 0.) + g * (p.xz - vec2(s.x, 0.)); aN.xz = g * aN.xz;
     return p;
   }`,
   start: "", normal: "", place: "transformed = arm(transformed);", ink: "aN",
@@ -186,6 +189,8 @@ export function CangrejoPolitico({ health, maxHealth, special = false, dying = f
     u.uCurl.value += ((dying ? 1 : k > 0.3 ? 0.35 : 0) - u.uCurl.value) * Math.min(1, dt * 9);
     if (wind > 0) u.uRush.value += dt * (16 + 34 * wind);
 
+    const gr = at?.grab ?? null, dizzy = gr === "free" || gr === "miss";
+    u.uHug.value += ((gr === "hold" || (gr === "fling" && grab.t < 0.6) ? 1 : 0) - u.uHug.value) * Math.min(1, dt * 16);
     // ---- Pinzas ---- (+ = cerrada; brazos: + = arriba, + = adelante)
     const d = dig?.current, beat = t * 2.3;
     if (dying) {
@@ -200,6 +205,19 @@ export function CangrejoPolitico({ health, maxHealth, special = false, dying = f
       const a = Math.sin(d.t * 16) * 0.15, s = Math.max(0, Math.sin(d.t * 26));
       arm.set(0.4 + a, 0, 0.4 - a, 0);
       pinch.set(0.42 - s * 0.7, 0.42 - s * 0.7);
+    } else if (gr === "hold" || (gr === "fling" && grab.t < 0.6)) {
+      // Te tiene cogido entre las dos pinzas
+      arm.set(-0.5 + Math.sin(t * 23) * 0.04, 0.1, -0.5 - Math.sin(t * 23) * 0.04, 0.1);
+      pinch.set(0.2, 0.2);
+    } else if (gr === "fling") {
+      arm.set(0.45, 0, 0.45, 0);
+      pinch.set(Math.sin(t * 26) > 0 ? 0.45 : -0.3, Math.sin(t * 26 + 2) > 0 ? 0.45 : -0.3);
+    } else if (gr === "leap" || gr === "crouch") {
+      arm.set(0.3, gr === "leap" ? 0.5 : -0.4, 0.3, gr === "leap" ? 0.5 : -0.4);
+      pinch.set(-0.35, -0.35);
+    } else if (dizzy) {
+      arm.set(-0.35 + Math.sin(t * 5) * 0.08, 0.2, -0.35 - Math.sin(t * 5) * 0.08, 0.2);
+      pinch.set(-0.2, -0.2);
     } else if (k > 0.12) {
       // Tocado: se protege encogiendo los brazos hacia delante
       arm.set(0.15 + Math.sin(t * 30) * 0.12, 0.55 * k, 0.15 - Math.sin(t * 30) * 0.12, 0.55 * k);
@@ -222,7 +240,9 @@ export function CangrejoPolitico({ health, maxHealth, special = false, dying = f
     u.uArm.value.lerp(arm, Math.min(1, dt * 22));
     u.uPinch.value.lerp(pinch, Math.min(1, dt * 34));
 
-    face(mood.current, u, at, wind, k, dying, t, dt, tongue.current, -0.52);
+    if (gr === "fling" && mood.current.act !== "risa") Object.assign(mood.current, { act: "risa", t: 0 });
+    const upset = dizzy ? 0.3 : gr === "hold" && grab.meter > 0.65 ? 0.2 : 0;
+    face(mood.current, u, at, gr === "hold" && !upset ? 0.5 : gr === "crouch" ? 0.9 : wind, Math.max(k, upset), dying, t, dt, tongue.current, -0.52);
     // Tocado: se tiñe del color de la vida que le queda
     const hurt = (health < maxHealth ? 0.22 : 0) + k * 0.45;
     kit.head.color.copy(flat).lerp(glow, hurt);

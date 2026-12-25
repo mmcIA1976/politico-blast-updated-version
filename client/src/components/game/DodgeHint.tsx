@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { grab } from "./grab";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 // Aviso del movimiento nuevo al empezar la partida: la voltereta lateral para esquivar.
@@ -25,7 +26,7 @@ export function DodgeHint() {
   }, [until]);
 
   const left = until - performance.now();
-  if (phase !== "playing" || left <= 0) return null;
+  if (phase !== "playing" || left <= 0 || grab.phase === "hold") return null; // agarrado, lo que toca es soltarse
   const fade = Math.min(1, left / 600, (SHOW_MS - left) / 300);
 
   return (

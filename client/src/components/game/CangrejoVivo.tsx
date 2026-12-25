@@ -6,6 +6,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useAttack } from "./AttackFx";
 import { WINDUPS, newArms, stepArms, type Hand } from "./brazos";
+import { grab } from "./grab";
 import { toonRamp } from "./comic";
 import { U, face, newFace, tongueGeo, tongueInk, tongueMat } from "./PulpoPolitico";
 import { DigContext } from "./SpawnFx";
@@ -148,7 +149,7 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
     if (health < w.last) w.hit = 1;
     w.last = health;
     w.hit = Math.max(0, w.hit - dt * 1.9);
-    const k = w.hit, at = attack?.current, wind = at ? at.wind * at.wind * (3 - 2 * at.wind) : 0, kick = at ? (1 - at.rec) ** 2 : 0, d = dig?.current;
+    const k = w.hit, at = attack?.current, wind = at ? at.wind * at.wind * (3 - 2 * at.wind) : 0, kick = at ? (1 - at.rec) ** 2 : 0, d = dig?.current, gr = at?.grab ?? null, dizzy = gr === "free" || gr === "miss";
     // Pasos: según lo que se ha movido, visto desde él
     box.current.getWorldPosition(here);
     const e = box.current.matrixWorld.elements, l = Math.hypot(e[0], e[2]) || 1, vx = w.on ? (here.x - w.x) / Math.max(dt, 0.004) : 0, vz = w.on ? (here.z - w.z) / Math.max(dt, 0.004) : 0;
@@ -170,7 +171,7 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
     for (const [o, p, q] of r.rest) { o.position.copy(p); o.quaternion.copy(q); }
     r.root.updateMatrixWorld(true);
     // Lo que hace con los brazos (brazos.ts); el cuerpo acompaña
-    const calm = !dying && !d?.mode && k <= 0.12 && wind <= 0 && !(at && at.rec < 0.6);
+    const calm = !dying && !gr && !d?.mode && k <= 0.12 && wind <= 0 && !(at && at.rec < 0.6);
     const act = stepArms(w.arms, calm ? dt : 0), side = w.arms.side;
     if (wind > 0) { act.turn = act.lean = 0; WINDUPS[w.arms.wind](Math.sin(w.rush * 0.9), act); }
     w.turn += ((calm || wind > 0 ? act.turn * side : 0) - w.turn) * Math.min(1, dt * 12);
@@ -182,7 +183,9 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
     spin(r.tb.Head, q1.setFromEuler(new THREE.Euler(-0.1 + breath * 0.04 + Math.sin(t * 18) * 0.16 * k - r.u.uJaw.value * 0.12 - wind * 0.1, Math.sin(t * 1.3) * 0.2 * (1 - wind) - w.turn * 0.7, Math.sin(t * 2.6 + 0.6) * 0.09 + Math.sin(t * 22) * 0.22 * k + w.lean * 0.6)));
 
     // ---- Cara ----
-    face(w.mood, r.u, at, wind, k, dying, t, dt, null);
+    if (gr === "fling" && w.mood.act !== "risa") Object.assign(w.mood, { act: "risa", t: 0 });
+    const upset = dizzy ? 0.3 : gr === "hold" && grab.meter > 0.65 ? 0.2 : 0;
+    face(w.mood, r.u, at, gr === "hold" && !upset ? 0.5 : gr === "crouch" ? 0.9 : wind, Math.max(k, upset), dying, t, dt, null);
     const row = r.u.uRow.value, base = row.x >= 3 ? 3 : 0, brow = r.u.uBrow.value, M = r.morph;
     [row.x, row.y].forEach((v, i) => { w.eye[i] += ((base ? (v > 3 ? 1 : 0) : [0, 0.45, 1][v] ?? 0) - w.eye[i]) * Math.min(1, dt * 26); });
     r.tb["Eyelid.L"].rotateX(w.eye[0] * 1.08); r.tb["Eyelid.R"].rotateX(w.eye[1] * 1.08);
@@ -206,6 +209,10 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
       if (dying) { x = 0.55; y = 1.15 + Math.sin(t * 24 + o) * 0.15; z = 0.1; p = -0.35; }
       else if (d?.mode === "dig") { const v = Math.sin(d.t * 14 + i * Math.PI); x = 0.4; y = 1.3 + v * 0.1; z = 0.1 + v * 0.2; p = 0.1 + 0.3 * Math.sin(d.t * 18 + i * Math.PI); }
       else if (d?.mode === "cheer") { x = 0.48; y = 1.28 + Math.sin(d.t * 16 + o) * 0.06; z = 0.05; p = 0.42 - Math.max(0, Math.sin(d.t * 26)) * 0.7; }
+      else if (gr === "hold") { x = 0.2 + Math.sin(t * 23 + o) * 0.015; y = 0.98 + Math.sin(t * 17) * 0.03; z = 0.6; p = 0.12; }
+      else if (gr === "fling") { x = grab.t < 0.6 ? 0.2 : 0.5; y = grab.t < 0.6 ? 1.05 : 1.3; z = grab.t < 0.6 ? 0.6 : 0.1; p = grab.t < 0.6 ? 0.12 : snapQ(t + i * 0.1); }
+      else if (gr === "leap" || gr === "crouch") { x = 0.55; y = gr === "leap" ? 1.25 : 0.8; z = gr === "leap" ? 0.3 : -0.1; p = -0.38; }
+      else if (dizzy) { x = 0.58; y = 0.72 + Math.sin(t * 5 + o) * 0.05; z = 0.2; p = -0.2; }
       else if (k > 0.12) { x = lerp(x, 0.3, k); y = lerp(y, 1.1, k) + Math.sin(t * 30 + o) * 0.03; z = lerp(z, 0.42, k); p = -0.3; }
       else if (at && at.rec < 0.6) {
         // Unos disparan lanzando las dos y otros solo una
@@ -254,6 +261,7 @@ export function CangrejoVivo({ health, maxHealth, special = false, dying = false
     </group>
   );
 }
+const snapQ = (t: number) => (Math.sin(t * 26) > 0 ? 0.48 : -0.38);
 const inv = new THREE.Matrix4();
 const q2m = (o: THREE.Object3D) => inv.copy(o.matrixWorld).invert();
 useGLTF.preload(FILES);

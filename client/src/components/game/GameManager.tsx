@@ -2,13 +2,14 @@ import { hitsPulpo } from "./pulpoHit";
 import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";
 import { furgoInfo } from "./furgoMoves";
+import { grab, grabbing } from "./grab";
 import { direct, entranceStep, newDirector } from "./entrances";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
 import { entryZ, inEntry, blockadeZ, hasRide } from "./rideConfig";
 import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
-import { playerFall, playerSafe } from "@/lib/stores/playerPositionRef";
+import { playerFall, playerGrab, playerSafe } from "@/lib/stores/playerPositionRef";
 import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
@@ -359,7 +360,7 @@ export function GameManager() {
     
     const keys = getKeys();
     const { touchControls } = useArcadeGame.getState();
-    const isShooting = (keys.shoot || touchControls.shooting) && !playerFall.on; // dentro de la alcantarilla no dispara
+    const isShooting = (keys.shoot || touchControls.shooting) && !playerFall.on && !playerGrab.on; // dentro de la alcantarilla no dispara
     
     const hasRapidFire = hasActivePowerUp("rapidFire");
     const shootInterval = hasRapidFire ? 0.12 : 0.5;
@@ -419,7 +420,7 @@ export function GameManager() {
       setLastShootTime(currentTime);
     }
     
-    const isThrowingGrenade = (keys.grenade || touchControls.throwingGrenade) && !playerFall.on;
+    const isThrowingGrenade = (keys.grenade || touchControls.throwingGrenade) && !playerFall.on && !playerGrab.on;
     if (isThrowingGrenade && currentTime - lastGrenadeTime > GRENADE_COOLDOWN && grenadeCount > 0) {
       const canThrow = useGrenadeFromInventory();
       if (canThrow) {
@@ -1140,6 +1141,13 @@ export function GameManager() {
           return enemy;
         }
         
+        // El que está saltando sobre ti, te tiene agarrado o ha quedado aturdido (grab.ts)
+        if (grabbing(enemy.id)) return { ...enemy, position: { x: grab.x, y: grab.y, z: grab.z }, shootTimer: Math.max(enemy.shootTimer, 0.9) };
+        if (grab.done === enemy.id) {
+          grab.done = "";
+          enemy = { ...enemy, position: { x: grab.x, y: 0.5, z: grab.z }, initialX: grab.x, moveAt: currentTime, ent: undefined };
+        }
+
         const age = currentTime - (enemy.moveAt ?? enemy.spawnTime);
         let newX = enemy.position.x;
         let newZ = enemy.position.z;
@@ -1173,7 +1181,7 @@ export function GameManager() {
           const lastHit = enemy.lastHitTime || 0;
           const hitCooldown = currentTime - lastHit > 2.0;
           let newLastHitTime = lastHit;
-          if (distToPlayer < 1.8 && !entering && hitCooldown && !(playerFall.on || playerFall.safe > 0)) {
+          if (distToPlayer < 1.8 && !entering && hitCooldown && !(playerFall.on || playerFall.safe > 0 || playerGrab.on || playerGrab.safe > 0)) {
             playPlayerDamage();
             if (!consumeArmorCharge()) {
               loseLife();

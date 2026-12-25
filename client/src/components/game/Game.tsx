@@ -10,6 +10,7 @@ import { FurgonetaLayer } from "./FurgonetaLayer";
 import { DebugHooks, LayerSetup, LevelReveal } from "./DebugHooks";
 import { BarrenoLayer } from "./Petarderos";
 import { VfxManager } from "./Vfx";
+import { GrabHUD } from "./GrabHUD";
 import { DodgeHint } from "./DodgeHint";
 import { Canvas } from "@react-three/fiber";
 import { Suspense, useMemo } from "react";
@@ -182,6 +183,7 @@ export function Game() {
         <RideHUD />
         <GamepadControls />
         <DodgeHint />
+        <GrabHUD />
         <SpeedTransition />
         <StartTitle />
         <MobileControls />

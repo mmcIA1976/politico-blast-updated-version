@@ -1,6 +1,7 @@
 import { FALL, holeUnder, startFall } from "./holes";
-import { sfxBottom, sfxFall } from "@/lib/retroSfx";
+import { sfxBottom, sfxFall, sfxClank, sfxEnemyHit } from "@/lib/retroSfx";
 import { hasSolidMap, playerBump, slideMove, trackPlayer } from "./solidMap";
+import { pushOut, resetGrab, stepGrab } from "./grab";
 import { arrival, stepArrival } from "./arrival";
 import { scene } from "./introScene";
 import { PowerGlow } from "./PowerGlow";
@@ -13,7 +14,7 @@ import { cityTheme } from "./cityThemes";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3 } from "@/lib/stores/useArcadeGame";
-import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerFall, playerJump, playerSlip } from "@/lib/stores/playerPositionRef";
+import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerFall, playerGrab, playerJump, playerSlip } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 
 // Voltereta lateral (esquivar)
@@ -176,6 +177,23 @@ export function Player() {
   const prevLR = useRef({ left: false, right: false });
   const lastTap = useRef({ left: -9, right: -9 });
   const { playDodge, playPlayerDamage } = useAudio();
+  const grabFx = useMemo(() => ({
+    grabbed: () => sfxEnemyHit(),
+    shake: () => sfxClank(),
+    loose: () => playDodge(),
+    hurt: () => {
+      sfxBottom();
+      playPlayerDamage();
+      const st = useArcadeGame.getState();
+      if (!st.consumeArmorCharge()) st.loseLife();
+    },
+  }), [playDodge, playPlayerDamage]);
+  // Al cambiar de nivel, subir al vehículo o acabar la partida, nada de agarres a medias
+  const stop = launching || phase === "menu" || phase === "ended";
+  useEffect(() => {
+    resetGrab();
+    playerGrab.safe = 0;
+  }, [level, stop]);
   
   useEffect(() => {
     // Se mira la posición de ahora, no la de cuando se dibujó: al cargar otra ciudad puede llegar tarde
@@ -213,6 +231,31 @@ export function Player() {
     const keys = getKeys();
     const { touchControls } = useArcadeGame.getState();
     
+    // ----- Un pulpo te agarra (grab.ts) -----
+    const grabbed = stepGrab(localPos.current, {
+      dt, now: state.clock.elapsedTime, level, left: keys.left || touchControls.left, right: keys.right || touchControls.right,
+      free: !playerFall.on && !arrival.run, zMax: hasRide(level) ? blockadeZ(level) - 1.2 : Infinity,
+    }, grabFx);
+    if (grabbed) {
+      const pos = localPos.current, b = grabbed;
+      playerDodge.request = 0;
+      playerDodge.active = false;
+      playerSlip.t = 0;
+      lastTap.current = { left: -9, right: -9 };
+      prevLR.current = { left: keys.left || touchControls.left, right: keys.right || touchControls.right };
+      meshRef.current.visible = true;
+      meshRef.current.position.set(b.x, b.y, b.z);
+      if (rollRef.current) {
+        rollRef.current.rotation.set(0, b.spin, b.tilt);
+        rollRef.current.position.y = ROLL_PIVOT;
+      }
+      updatePlayerWorldPosition(pos.x, pos.y, pos.z);
+      trackPlayer(pos.x, pos.z, dt);
+      if (++frameCount.current % 5 === 0) setPlayerPosition({ ...pos });
+      return;
+    }
+    if (rollRef.current && !playerDodge.active) rollRef.current.rotation.y = 0;
+
     // ----- Alcantarilla abierta: se cae, pierde una vida y sale de un salto -----
     const fall = playerFall;
     if (!fall.on && !playerDodge.active && fall.safe <= 0 && !arrival.run) {
@@ -268,10 +311,12 @@ export function Player() {
       if (++frameCount.current % 5 === 0) setPlayerPosition({ ...pos });
       return;
     }
-    if (fall.safe > 0) {
+    if (fall.safe > 0 || playerGrab.safe > 0) {
       // Recién salido: parpadea y nada le hace daño
-      fall.safe -= dt;
-      meshRef.current.visible = fall.safe <= 0 || Math.sin(fall.safe * 34) > -0.35;
+      fall.safe = Math.max(0, fall.safe - dt);
+      playerGrab.safe = Math.max(0, playerGrab.safe - dt);
+      const left = Math.max(fall.safe, playerGrab.safe);
+      meshRef.current.visible = left <= 0 || Math.sin(left * 34) > -0.35;
     } else if (!meshRef.current.visible) meshRef.current.visible = true;
 
     const playerScale = (level === 7 || level === 14) ? 1.4 : 1;
@@ -411,6 +456,12 @@ export function Player() {
       }
     }
     
+    // Pulpos y cangrejos no se atraviesan
+    if (pushOut(localPos.current, now, level)) {
+      localPos.current.x = Math.max(-18, Math.min(18, localPos.current.x));
+      if (hasRide(level)) localPos.current.z = Math.min(blockadeZ(level) - 1.2, localPos.current.z);
+    }
+
     meshRef.current.position.x = localPos.current.x;
     meshRef.current.position.y = localPos.current.y;
     meshRef.current.position.z = localPos.current.z;

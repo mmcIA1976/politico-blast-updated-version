@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
+import { grab } from "./grab";
 import { useAttack } from "./AttackFx";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
@@ -85,10 +86,10 @@ const tentacles = (() => {
 // ---------- Movimiento en la tarjeta gráfica ----------
 // uT: reloj · uStep: paso (avanza según lo que camina) · uGo: velocidad, vista desde él · uWind: cargando
 // el disparo · uRush: el pataleo de antes de disparar · uOpen: disparando · uCurl: encogido (tocado o
-// cayendo) · uBrow: cejas (subida e inclinación de cada una; + = ceño) · uJaw: mandíbula · uRow: qué fila de la lámina llevan el ojo izquierdo, el derecho y la boca
-export const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 }, uRush: { value: 0 }, uJaw: { value: 0 }, uRow: { value: new THREE.Vector3() }, uBrow: { value: new THREE.Vector4() }, uBrows: { value: null as THREE.Texture | null } });
+// cayendo) · uHug: abrazado a lo que tiene debajo · uBrow: cejas (subida e inclinación de cada una; + = ceño) · uJaw: mandíbula · uRow: qué fila de la lámina llevan el ojo izquierdo, el derecho y la boca
+export const U = () => ({ uT: { value: 0 }, uStep: { value: 0 }, uGo: { value: new THREE.Vector2() }, uWind: { value: 0 }, uOpen: { value: 0 }, uCurl: { value: 0 }, uRush: { value: 0 }, uHug: { value: 0 }, uJaw: { value: 0 }, uRow: { value: new THREE.Vector3() }, uBrow: { value: new THREE.Vector4() }, uBrows: { value: null as THREE.Texture | null } });
 export type Uniforms = ReturnType<typeof U>;
-export const HEAD = `uniform float uT, uStep, uWind, uOpen, uCurl, uRush; uniform vec2 uGo;`;
+export const HEAD = `uniform float uT, uStep, uWind, uOpen, uCurl, uRush, uHug; uniform vec2 uGo;`;
 const TENT = `${HEAD}
 attribute vec4 way;
 vec3 tC; mat3 tR;
@@ -115,6 +116,9 @@ vec2 heading(float u) {
   // Al andar, las puntas se quedan atrás y el paso las lleva adelante
   float back = atan(-uGo.x, -uGo.y);
   y += sin(back - way.y) * go * (.55 - .75 * cos(g)) * smoothstep(.05, .7, u);
+  // Agarre: salen hacia fuera, bajan rodeándote y las puntas se cierran por dentro
+  float hug = .25 - 1.95 * smoothstep(.02, .3, u) - 1.0 * smoothstep(.3, .95, u) + .1 * sin(uT * 5. + ph * 3. - u * 6.);
+  p = mix(p, hug, uHug); y = mix(y, way.y + 1.9 * u + .12 * sin(uT * 4. + ph), uHug);
   return vec2(p, y);
 }
 vec3 along(vec2 h) { return vec3(cos(h.x) * sin(h.y), sin(h.x), cos(h.x) * cos(h.y)); }
@@ -125,7 +129,7 @@ void tentacle() {
   for (int i = 0; i < 16; i++) {
     float u = s * (float(i) + .5) / 16.;
     p += along(heading(u)) * ds;
-    p.y = max(p.y, .06 + .21 * pow(1. - u, .9));
+    p.y = max(p.y, .06 + .21 * pow(1. - u, .9) - 1.1 * uHug);
   }
   vec2 h = heading(s); tC = p;
   tR = mat3(vec3(cos(h.y), 0., -sin(h.y)), vec3(-sin(h.x) * sin(h.y), cos(h.x), -sin(h.x) * cos(h.y)), along(h));
@@ -134,8 +138,12 @@ type Move = { head: string; start: string; normal: string; place: string; ink: s
 export const MOVES: Record<string, Move> = {
   tent: { head: TENT, start: "tentacle();", normal: "objectNormal = tR * objectNormal;", place: "transformed = tC + tR * transformed;", ink: "tR * normal" },
   // Los brazos giran por el hombro
-  arms: { head: HEAD, start: "", normal: "", ink: "normal", place: `float k = smoothstep(.5, .8, abs(position.x)), sg = sign(position.x); float an = sg * k * (sin(uT * .9 + sg) * .16 + uOpen * .55 + uWind * .3 * sin(uT * 3.));
-    vec2 q = position.xy - vec2(sg * .57, 1.06); transformed.xy = vec2(sg * .57, 1.06) + vec2(q.x * cos(an) - q.y * sin(an), q.x * sin(an) + q.y * cos(an));` },
+  arms: { head: `${HEAD} vec3 aN;`, start: "", normal: "", ink: "aN", place: `float k = smoothstep(.5, .8, abs(position.x)), sg = sign(position.x); float an = sg * k * (sin(uT * .9 + sg) * .16 + uOpen * .55 + uWind * .3 * sin(uT * 3.));
+    vec2 q = position.xy - vec2(sg * .57, 1.06); transformed.xy = vec2(sg * .57, 1.06) + vec2(q.x * cos(an) - q.y * sin(an), q.x * sin(an) + q.y * cos(an));
+    // Agarre: los brazos van hacia delante y abajo, y se cierran a tus lados
+    aN = normal; float hug = uHug * smoothstep(.45, .75, abs(position.x)), far = max(0., abs(transformed.x) - .5), ha = sg * hug * (1.0 + .75 * smoothstep(.25, .9, far));
+    vec2 w = vec2(transformed.x - sg * .5, transformed.z); transformed.x = sg * .5 + w.x * cos(ha) - w.y * sin(ha); transformed.z = w.y * cos(ha) + w.x * sin(ha);
+    transformed.y -= hug * .8 * smoothstep(.0, .9, far); aN.xz = vec2(normal.x * cos(ha) - normal.z * sin(ha), normal.z * cos(ha) + normal.x * sin(ha));` },
   // La mandíbula baja al abrir la boca, y la frente acompaña a las cejas
   face: { head: "uniform float uJaw; uniform vec4 uBrow;", start: "", normal: "", ink: "normal", place: `transformed.y -= uJaw * .17 * smoothstep(-.44, -.6, position.y) * smoothstep(-.1, .35, position.z);
     { float sd = position.x < 0. ? 1. : -1.; vec2 b = position.x < 0. ? uBrow.xy : uBrow.zw; float inn = clamp((position.x * sd + .25) / .22, -1., 1.);
@@ -331,7 +339,8 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
     if (health < last.current) hit.current = 1;
     last.current = health;
     hit.current = Math.max(0, hit.current - dt * 1.9);
-    const k = hit.current, at = attack?.current, wind = at ? at.wind * at.wind * (3 - 2 * at.wind) : 0;
+    const k = hit.current, at = attack?.current, gr = at?.grab ?? null, squeeze = gr === "crouch" ? 0.9 : gr === "hold" ? 0.45 : 0, wind = Math.max(squeeze, at ? at.wind * at.wind * (3 - 2 * at.wind) : 0);
+    const dizzy = gr === "free" || gr === "miss";
     const hop = at && at.rec < 1 ? Math.sin(Math.min(1, at.rec * 1.4) * Math.PI) : 0;
     const u = kit.u;
     // Lo que se ha movido desde el fotograma anterior, visto desde él: de ahí salen los pasos
@@ -346,12 +355,16 @@ export function PulpoPolitico({ health, maxHealth, special = false, dying = fals
       u.uStep.value += dt * (2.5 + 7.5 * u.uGo.value.length());
     }
     u.uT.value += dt * look.speed * (0.55 + wind * 1.1 + (dying ? 1 : 0));
-    u.uWind.value = wind;
-    u.uOpen.value += (Math.max(hop, 0) - u.uOpen.value) * Math.min(1, dt * 18);
-    u.uCurl.value += ((dying ? 1 : k > 0.3 ? 0.8 : 0) - u.uCurl.value) * Math.min(1, dt * 9);
+    u.uWind.value = gr === "hold" ? 0 : wind;
+    u.uHug.value += ((gr === "hold" ? 1 : 0) - u.uHug.value) * Math.min(1, dt * 16);
+    u.uOpen.value += (Math.max(hop, gr === "leap" ? 1 : gr === "fling" ? 0.8 : 0) - u.uOpen.value) * Math.min(1, dt * 18);
+    u.uCurl.value += ((dying ? 1 : k > 0.3 ? 0.8 : dizzy ? 0.35 : 0) - u.uCurl.value) * Math.min(1, dt * 9);
     if (wind > 0) u.uRush.value += dt * (16 + 34 * wind);
 
-    face(mood.current, u, at, wind, k, dying, t, dt, tongue.current);
+    // Te lanza riéndose; aturdido o a punto de perderte, pone cara de susto
+    if (gr === "fling" && mood.current.act !== "risa") Object.assign(mood.current, { act: "risa", t: 0 });
+    const upset = dizzy ? 0.3 : gr === "hold" && grab.meter > 0.65 ? 0.2 : 0;
+    face(mood.current, u, at, gr === "hold" && upset ? 0 : wind, Math.max(k, upset), dying, t, dt, tongue.current);
     // Tocado: se tiñe del color de la vida que le queda
     const hurt = (health < maxHealth ? 0.22 : 0) + k * 0.45;
     kit.head.color.copy(flat).lerp(glow, hurt);

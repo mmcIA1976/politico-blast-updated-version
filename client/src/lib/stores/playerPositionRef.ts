@@ -25,8 +25,10 @@ export const playerSlip = { t: 0, dir: 1 };
 // Caída por una alcantarilla abierta (holes.ts): on mientras está dentro; safe, los segundos que
 // parpadea al salir, sin que nada le haga daño
 export const playerFall = { on: false, t: 0, safe: 0, hurt: false, fx: 0, fz: 0, hx: 0, hz: 0, tx: 0, tz: 0 };
-// ¿Está ahora a salvo? (voltereta, dentro de la alcantarilla o recién salido)
-export const playerSafe = () => playerDodge.active || playerFall.on || playerFall.safe > 0;
+// Agarrado por un pulpo (grab.ts): on mientras lo tiene o va por el aire; safe, el parpadeo de después
+export const playerGrab = { on: false, safe: 0 };
+// ¿Está ahora a salvo? (voltereta, dentro de la alcantarilla, agarrado o recién salido)
+export const playerSafe = () => playerDodge.active || playerFall.on || playerFall.safe > 0 || playerGrab.on || playerGrab.safe > 0;
 
 // Cambio de sitio de golpe (accesos rápidos de nivel): el soldado lo recoge en su siguiente fotograma.
 // Así no se pierde si la ciudad nueva todavía se está cargando

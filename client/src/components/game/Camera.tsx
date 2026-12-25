@@ -1,3 +1,4 @@
+import { grab } from "./grab";
 import { lowCamera } from "./arrival";
 import { useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -63,6 +64,12 @@ export function Camera() {
       camera.position.z += (LOW_CAM.z + 11) * low;
       look.current.y += LOW_LOOK.y * low;
       look.current.z += (LOW_LOOK.z - 5) * low;
+    }
+    // Agarrado por un pulpo: se acerca un poco
+    if (grab.zoom > 0.002) {
+      look.current.z -= 4.4 * grab.zoom;
+      look.current.y += 1.6 * grab.zoom;
+      camera.position.lerp(look.current, 0.36 * grab.zoom);
     }
     camera.lookAt(look.current);
   });
