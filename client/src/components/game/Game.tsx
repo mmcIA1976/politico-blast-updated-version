@@ -5,6 +5,7 @@ import { PepinoLayer } from "./ActivistaEnemy";
 import { SideTraffic } from "./SideTraffic";
 import { MariscoLayer } from "./Mariscada";
 import { PunkBikerLayer } from "./PunkBikers";
+import { PlazaOverlay, PlazaStage } from "./PlazaStage";
 import { GorilaLayer } from "./GorilaLayer";
 import { FurgonetaLayer } from "./FurgonetaLayer";
 import { DebugHooks, LayerSetup, LevelReveal } from "./DebugHooks";
@@ -158,6 +159,7 @@ export function Game() {
           <PepinoLayer />
           <PunkBikerLayer />
           <GorilaLayer />
+          <PlazaStage />
           <FurgonetaLayer />
                 <CityToldos />
                 <PowerUps />
@@ -178,6 +180,7 @@ export function Game() {
         <HUD />
         <IntroOverlay />
         <CrabOverlay />
+        <PlazaOverlay />
         <BossHealthBar />
         <LevelTransition />
         <RideHUD />

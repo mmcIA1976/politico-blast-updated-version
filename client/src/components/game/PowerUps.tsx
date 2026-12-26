@@ -47,8 +47,9 @@ export function PowerUps() {
     const powerUpLimitReached = isBossLevel && currentPowerUpCount >= 3;
     const grenadeLimitReached = isBossLevel && currentGrenadeCount >= 2;
     
+    // En la plaza de toros los lanza el público (PlazaStage)
     const shouldSpawnPowerUp = isBossLevel
-      ? (!powerUpLimitReached && spawnTimer.current > 15)
+      ? (level !== 7 && !powerUpLimitReached && spawnTimer.current > 15)
       : (spawnTimer.current > 15 && scrollPosition - lastSpawnPosition.current > 10);
     
     if (shouldSpawnPowerUp) {
@@ -76,7 +77,7 @@ export function PowerUps() {
     }
     
     const shouldSpawnGrenade = isBossLevel
-      ? (!grenadeLimitReached && grenadeSpawnTimer.current > 20)
+      ? (level !== 7 && !grenadeLimitReached && grenadeSpawnTimer.current > 20)
       : (grenadeSpawnTimer.current > 25 && scrollPosition - lastGrenadeSpawnPosition.current > 20);
     
     if (shouldSpawnGrenade) {

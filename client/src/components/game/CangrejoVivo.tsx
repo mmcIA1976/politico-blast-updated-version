@@ -23,13 +23,13 @@ const GOLD = new THREE.Color("#ffd700"), white = new THREE.Color("#ffffff"), Y =
 const q1 = new Q(), q2 = new Q(), q3 = new Q(), a1 = new V(), a2 = new V(), a3 = new V(), d1 = new V(), e1 = new V(), here = new V(), go = new THREE.Vector2(), m1 = new THREE.Matrix4(), one = new V();
 
 // Gira un hueso un tanto visto desde el mundo
-function spin(o: THREE.Object3D, d: THREE.Quaternion) {
+export function spin(o: THREE.Object3D, d: THREE.Quaternion) {
   o.parent!.getWorldQuaternion(q3);
   o.quaternion.premultiply(q3).premultiply(d).premultiply(q3.invert());
   o.updateMatrixWorld(true);
 }
 // Lleva la muñeca a un punto doblando el codo hacia abajo
-function reach(up: THREE.Object3D, low: THREE.Object3D, hand: THREE.Object3D, to: THREE.Vector3) {
+export function reach(up: THREE.Object3D, low: THREE.Object3D, hand: THREE.Object3D, to: THREE.Vector3) {
   a1.setFromMatrixPosition(up.matrixWorld); a2.setFromMatrixPosition(low.matrixWorld); a3.setFromMatrixPosition(hand.matrixWorld);
   const l1 = a1.distanceTo(a2), l2 = a2.distanceTo(a3);
   d1.subVectors(to, a1);

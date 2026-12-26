@@ -690,7 +690,7 @@ export function GameManager() {
       enemiesToSpawn.push(
         spawnEnemyFromSeed({
           id: `boss${bulletCounter}`,
-          position: { x: 0, y: 0.7, z: 384 },
+          position: { x: 0, y: 0.7, z: 399 },
           health: 15,
           maxHealth: 15,
           type: "boss",
@@ -700,8 +700,7 @@ export function GameManager() {
           initialX: 0,
         })
       );
-      playBossEntrance();
-      say([30, 31, 32], 2);
+      // La música y su frase las lanza la escena de entrada (PlazaStage)
     }
     
     if (level === 14 && lastLevel.current !== 14) {

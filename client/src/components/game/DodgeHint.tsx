@@ -15,7 +15,8 @@ export function DodgeHint() {
 
   useEffect(() => {
     // De menú o fin de partida a jugar: partida nueva (no al volver de la pausa)
-    if (phase === "playing" && prev !== "playing" && prev !== "paused") setUntil(performance.now() + SHOW_MS);
+    const start = prev !== "cinema" || useArcadeGame.getState().level === 1; // al acabar las escenas de otros niveles no se repite
+    if (phase === "playing" && start && prev !== "playing" && prev !== "paused") setUntil(performance.now() + SHOW_MS);
     setPrev(phase);
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 

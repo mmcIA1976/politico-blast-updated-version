@@ -10,6 +10,8 @@ import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 const LOW_CAM = { y: 3.4, z: -7.5 };
 const LOW_LOOK = { y: 3, z: 12 };
 
+export const PLAZA_CAM = { y: 12.5, z: -14.5, look: 11 };
+
 export function Camera() {
   const { camera } = useThree();
   const { phase, level } = useArcadeGame();
@@ -26,8 +28,10 @@ export function Camera() {
     const smoothFactor = 1 - Math.pow(0.001, smoothDelta);
     
     const isBossLevel = level === 7 || level === 14;
-    const cameraHeight = isBossLevel ? 22 : 16;
-    const cameraOffset = isBossLevel ? -16 : -11;
+    const plaza = level === 7; // en la plaza la cámara va más baja, para que se vean las gradas
+    const cameraHeight = plaza ? PLAZA_CAM.y : isBossLevel ? 22 : 16;
+    const cameraOffset = plaza ? PLAZA_CAM.z : isBossLevel ? -16 : -11;
+    const ahead = plaza ? PLAZA_CAM.look : 5;
     const maxLateralBound = isBossLevel ? 28 : 18;
     
     const clampedPlayerX = Math.max(-maxLateralBound, Math.min(maxLateralBound, playerWorldPosition.x));
@@ -39,7 +43,7 @@ export function Camera() {
     // Al empezar, o si el jugador cambia de sitio de golpe, la cámara va directa sin recorrer el camino
     if (!initialized.current || Math.abs(targetCamZ - smoothCamPos.current.z) > 30) {
       smoothCamPos.current.set(targetCamX, targetCamY, targetCamZ);
-      smoothLookAt.current.set(clampedPlayerX, 0, playerWorldPosition.z + 5);
+      smoothLookAt.current.set(clampedPlayerX, 0, playerWorldPosition.z + ahead);
       initialized.current = true;
     }
     
@@ -49,7 +53,7 @@ export function Camera() {
     
     const targetLookX = clampedPlayerX;
     const targetLookY = 0;
-    const targetLookZ = playerWorldPosition.z + 5;
+    const targetLookZ = playerWorldPosition.z + ahead;
     
     smoothLookAt.current.x += (targetLookX - smoothLookAt.current.x) * smoothFactor;
     smoothLookAt.current.y += (targetLookY - smoothLookAt.current.y) * smoothFactor;
