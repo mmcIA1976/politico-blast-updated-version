@@ -203,6 +203,14 @@ const SAMPLE_URLS: Record<string, string> = {
   hincha: "/sounds/escena/hincha.mp3",
   salto: "/sounds/escena/salto.mp3",
   patas: "/sounds/escena/patas.mp3",
+  plazaMurmullo: "/sounds/plaza/murmullo.mp3",
+  plazaOvacion: "/sounds/plaza/ovacion.mp3",
+  plazaAbucheo: "/sounds/plaza/abucheo.mp3",
+  plazaSusto: "/sounds/plaza/susto.mp3",
+  plazaOle: "/sounds/plaza/ole.mp3",
+  plazaClarines: "/sounds/plaza/clarines.mp3",
+  plazaPorton: "/sounds/plaza/porton.mp3",
+  plazaTomate: "/sounds/plaza/tomate.mp3",
 };
 const buffers = new Map<string, AudioBuffer>();
 let loading = false;
@@ -294,6 +302,18 @@ export function sfxScene(name: string, vol: number, rate = 1, pan = 0) {
   src.start();
   playing.push(src);
   src.onended = () => void playing.splice(playing.indexOf(src), 1);
+}
+// Murmullo del público de la plaza: en bucle, con el volumen que se le vaya pidiendo
+export function startCrowd() {
+  const c = audio(), buf = buffers.get("plazaMurmullo");
+  if (!c || !buf) return null;
+  const src = c.createBufferSource(), g = c.createGain();
+  src.buffer = buf;
+  src.loop = true;
+  g.gain.value = 0;
+  src.connect(g).connect(sfxOut!);
+  src.start();
+  return { set: (v: number) => void g.gain.setTargetAtTime(v / SFX_LEVEL, c.currentTime, 0.25), stop: () => src.stop() };
 }
 export const stopSceneSfx = () => [...playing].forEach((s) => s.stop());
 
