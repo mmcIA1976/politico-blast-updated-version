@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { toonRamp } from "./comic";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
-import { jefa } from "./jefa";
+import { JEFA, jefa, jefaBody } from "./jefa";
 import { reach, spin } from "./CangrejoVivo";
 
 // La jefa final: medio político, medio ciempiés (models/jefa.glb). El cuerpo de ciempiés lleva sus
@@ -198,7 +198,8 @@ const starGeo = (() => {
   for (let i = 0; i <= 10; i++) { const a = (i / 10) * Math.PI * 2, r = i % 2 ? 0.17 : 0.4; i ? s.lineTo(Math.sin(a) * r, Math.cos(a) * r) : s.moveTo(0, 0.4); }
   return new THREE.ShapeGeometry(s);
 })();
-const SIZE = 2.4;
+const SIZE = 2.4, m1 = new THREE.Matrix4();
+const CHAIN = Array.from({ length: 12 }, (_, i) => `Cuerpo_${String(i * 2).padStart(2, "0")}`);
 // La jefa en la plaza: jefa.ts decide y aquí se ve
 export function Jefa({ id }: { id: string }) {
   const pose = useRef<JefaPose>(null), root = useRef<THREE.Group>(null), stars = useRef<THREE.Group>(null);
@@ -213,6 +214,19 @@ export function Jefa({ id }: { id: string }) {
     const k = e.enraged && !e.dying ? e.enragedProgress ?? 0 : 0, jump = e.enrageMode === "jump";
     root.current.position.set(k && !jump ? Math.sin(k * 60) * 0.35 : 0, -0.7 + (jump ? Math.sin(k * Math.PI) * 3 : 0), 0);
     root.current.rotation.set(0, jefa.yaw, k && !jump ? Math.sin(k * 75) * 0.06 : 0);
+    // Por dónde pasa su cuerpo, para que no se pueda atravesar
+    if (made) {
+      m1.copy(made.scene.matrixWorld).invert();
+      let n = 0;
+      for (const name of CHAIN) {
+        v1.setFromMatrixPosition(made.b[name].matrixWorld).applyMatrix4(m1).multiplyScalar(SIZE);
+        const q = (jefaBody[n++] ??= { f: 0, s: 0, r: 0 });
+        q.f = v1.z;
+        q.s = v1.x;
+        q.r = JEFA.girth * (n > CHAIN.length - 3 ? 0.8 : 1);
+      }
+      Object.assign((jefaBody[n] ??= { f: 0, s: 0, r: 0 }), { f: 0.4, s: 0, r: JEFA.body });
+    }
     const spins = jefa.mode === "giro", look = spins ? 0 : Math.atan2(playerWorldPosition.x - e.position.x, playerWorldPosition.z - e.position.z) - jefa.yaw;
     Object.assign(p, { clip: e.dying ? "Muerte" : jefa.clip, time: e.dying ? null : jefa.time, gesture: jefa.gesture, k: jefa.k, rage: e.dying ? 0 : jefa.rage, laugh: jefa.laugh > 0 && !e.dying ? 1 : 0, hit: hit.current, look: clamp(Math.atan2(Math.sin(look), Math.cos(look)), -0.9, 0.9) });
     stars.current.visible = jefa.mode === "aturdida" && !e.dying;

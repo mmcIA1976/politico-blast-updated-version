@@ -10,7 +10,7 @@ import { SCOOTER_FAR, newSkate, skateStep } from "./scooterMoves";
 import { entryZ, inEntry, blockadeZ, hasRide } from "./rideConfig";
 import { sfxPlayerShot, sfxEnemyShot, sfxEnemyHit, sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
-import { playerFall, playerGrab, playerSafe } from "@/lib/stores/playerPositionRef";
+import { playerFall, playerFly, playerGrab, playerSafe } from "@/lib/stores/playerPositionRef";
 import { useRef, useEffect } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useKeyboardControls } from "@react-three/drei";
@@ -361,7 +361,7 @@ export function GameManager() {
     
     const keys = getKeys();
     const { touchControls } = useArcadeGame.getState();
-    const isShooting = (keys.shoot || touchControls.shooting) && !playerFall.on && !playerGrab.on; // dentro de la alcantarilla no dispara
+    const isShooting = (keys.shoot || touchControls.shooting) && !playerFall.on && !playerGrab.on && !playerFly.on; // dentro de la alcantarilla no dispara
     
     const hasRapidFire = hasActivePowerUp("rapidFire");
     const shootInterval = hasRapidFire ? 0.12 : 0.5;
@@ -421,7 +421,7 @@ export function GameManager() {
       setLastShootTime(currentTime);
     }
     
-    const isThrowingGrenade = (keys.grenade || touchControls.throwingGrenade) && !playerFall.on && !playerGrab.on;
+    const isThrowingGrenade = (keys.grenade || touchControls.throwingGrenade) && !playerFall.on && !playerGrab.on && !playerFly.on;
     if (isThrowingGrenade && currentTime - lastGrenadeTime > GRENADE_COOLDOWN && grenadeCount > 0) {
       const canThrow = useGrenadeFromInventory();
       if (canThrow) {

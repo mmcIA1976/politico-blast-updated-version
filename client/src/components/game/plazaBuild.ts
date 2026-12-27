@@ -103,10 +103,9 @@ export function makePlaza() {
   const front = (a: number) => Math.sin(a) < -0.3; // lado de la cámara
   const gateGap = (a: number, r: number, w: number) => Math.sin(a) > 0 && Math.abs(Math.cos(a) * r) < w;
 
-  // ---- Ruedo ---- albero con las dos rayas
+  // ---- Ruedo ---- albero liso
   b.shape(new THREE.CylinderGeometry(R + 2, R + 2, 0.1, 96), [0, -0.05, CZ], [1, 1, 1], "#e2b56a");
   for (let i = 0; i < 50; i++) b.box([0.4 + rnd(), 0.01, 0.12], [(rnd() - 0.5) * 44, 0.005, CZ + (rnd() - 0.5) * 44], "#d1a157");
-  for (const rr of [R - 7, R - 9]) for (let i = 0; i < 120; i += 2) slab(b, rr, (i / 120) * TAU, [rr * 0.05, 0.02, 0.16], 0.01, "#ffffff");
 
   // ---- Barrera ---- tablas con remaches, postes, remate y estribo blanco
   const N = 96, seg = (TAU * R) / N;

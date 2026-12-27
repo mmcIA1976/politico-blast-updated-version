@@ -2,6 +2,7 @@ import { FALL, holeUnder, startFall } from "./holes";
 import { sfxBottom, sfxFall, sfxClank, sfxEnemyHit } from "@/lib/retroSfx";
 import { hasSolidMap, playerBump, slideMove, trackPlayer } from "./solidMap";
 import { pushOut, resetGrab, stepGrab } from "./grab";
+import { stepFly } from "./fly";
 import { arrival, stepArrival } from "./arrival";
 import { scene } from "./introScene";
 import { PowerGlow } from "./PowerGlow";
@@ -14,7 +15,7 @@ import { cityTheme } from "./cityThemes";
 import { Soldier } from "./Soldier";
 import { BULLRING_CENTER_Z, BULLRING_RADIUS } from "./Bullring";
 import { useArcadeGame, type Vec3 } from "@/lib/stores/useArcadeGame";
-import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerFall, playerGrab, playerJump, playerSlip } from "@/lib/stores/playerPositionRef";
+import { updatePlayerWorldPosition, updatePlayerWorldDirection, playerDodge, playerFall, playerFly, playerGrab, playerJump, playerSlip } from "@/lib/stores/playerPositionRef";
 import { useAudio } from "@/lib/stores/useAudio";
 
 // Voltereta lateral (esquivar)
@@ -23,6 +24,7 @@ const ROLL_TIME = 0.42;
 const ROLL_DIST = 4.2;
 const ROLL_COOLDOWN = 0.55;
 const ROLL_PIVOT = 0.9;
+const flyAxis = new THREE.Vector3();
 
 enum Controls {
   forward = "forward",
@@ -222,6 +224,36 @@ export function Player() {
       meshRef.current.position.set(x, y, z);
       meshRef.current.visible = scene.soldier;
       updatePlayerWorldPosition(x, y, z);
+      return;
+    }
+    // ----- Por los aires de un coletazo (fly.ts) -----
+    const fly = playerFly;
+    if (fly.on && (phase === "ended" ? !fly.dead : phase === "playing" && fly.dead)) {
+      if (phase === "ended") fly.dead = true;
+      else fly.on = false; // partida nueva
+      if (!fly.on) rollRef.current?.rotation.set(0, 0, 0);
+    }
+    if (fly.on && level !== 7) fly.on = false;
+    if (fly.on && meshRef.current && (phase === "playing" || phase === "ended")) {
+      const pos = localPos.current, dtf = Math.min(delta, 0.05);
+      stepFly(pos, dtf);
+      playerSlip.t = 0;
+      playerDodge.active = false;
+      playerDodge.request = 0;
+      lastTap.current = { left: -9, right: -9 };
+      meshRef.current.visible = true;
+      meshRef.current.position.set(pos.x, pos.y + fly.y, pos.z);
+      if (rollRef.current) {
+        rollRef.current.quaternion.setFromAxisAngle(flyAxis.set(fly.ax, 0, fly.az), fly.ang);
+        rollRef.current.position.y = ROLL_PIVOT - fly.low * 0.6;
+        if (!fly.on) {
+          rollRef.current.rotation.set(0, 0, 0);
+          rollRef.current.position.y = ROLL_PIVOT;
+        }
+      }
+      updatePlayerWorldPosition(pos.x, pos.y, pos.z);
+      trackPlayer(pos.x, pos.z, dtf);
+      if (++frameCount.current % 5 === 0) setPlayerPosition({ ...pos });
       return;
     }
     if (phase !== "playing" || !meshRef.current || isLevelTransitioning || launching) return;
@@ -456,8 +488,8 @@ export function Player() {
       }
     }
     
-    // Pulpos y cangrejos no se atraviesan
-    if (pushOut(localPos.current, now, level)) {
+    // Pulpos, cangrejos y la jefa no se atraviesan
+    if (pushOut(localPos.current, now, level) && level !== 7) {
       localPos.current.x = Math.max(-18, Math.min(18, localPos.current.x));
       if (hasRide(level)) localPos.current.z = Math.min(blockadeZ(level) - 1.2, localPos.current.z);
     }

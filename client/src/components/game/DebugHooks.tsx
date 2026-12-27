@@ -2,16 +2,19 @@ import { useEffect, useRef } from "react";
 import { curtain, speedFx } from "./SpeedTransition";
 import { useFrame, useThree } from "@react-three/fiber";
 import type * as THREE from "three";
-import { jefa } from "./jefa";
+import { jefa, jefaBody } from "./jefa";
+import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { NO_REFLECT } from "./noReflect";
 
 // Ganchos para las pruebas de rendimiento (no hacen nada en el juego)
 export function DebugHooks() {
   const { gl, scene } = useThree();
-  const w = window as unknown as { __gl?: unknown; __scene?: unknown; __jefa?: unknown };
+  const w = window as unknown as { __gl?: unknown; __scene?: unknown; __jefa?: unknown; __jefaBody?: unknown; __pp?: unknown };
   w.__gl = gl;
   w.__scene = scene;
   w.__jefa = jefa;
+  w.__jefaBody = jefaBody;
+  w.__pp = playerWorldPosition;
   return null;
 }
 
