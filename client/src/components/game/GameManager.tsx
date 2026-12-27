@@ -1,3 +1,4 @@
+import { JEFA, jefaBusy, stepJefa } from "./jefa";
 import { hitsPulpo } from "./pulpoHit";
 import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";
@@ -592,6 +593,10 @@ export function GameManager() {
                 
                 const damage = bossDamageById.get(e.id);
                 if (damage !== undefined) {
+                  if (e.dying) {
+                    result.push(e);
+                    continue;
+                  }
                   const newHealth = e.health - damage;
                   if (newHealth <= 0) {
                     let bossKillScore = 0;
@@ -604,7 +609,7 @@ export function GameManager() {
                         clearBattlefield();
                         setScrollPosition(315);
                         setLevel(8);
-                      }, 1500);
+                      }, 4600);
                     } else if (e.type === "toucan") {
                       bossKillScore = 750;
                       addScore(750);
@@ -627,7 +632,8 @@ export function GameManager() {
                     const isBoss1 = e.type === "boss";
                     const isBoss2 = e.type === "toucan";
                     sayTaunt(level, isBoss2 ? 2 : isBoss1 ? 1 : 0);
-                    releaseEnemyToPool(e);
+                    if (isBoss1) result.push({ ...e, health: 0, dying: true, dyingProgress: 0 }); // cae despacio
+                    else releaseEnemyToPool(e);
                     continue;
                   }
                   result.push({ ...e, health: newHealth });
@@ -691,8 +697,8 @@ export function GameManager() {
         spawnEnemyFromSeed({
           id: `boss${bulletCounter}`,
           position: { x: 0, y: 0.7, z: 399 },
-          health: 15,
-          maxHealth: 15,
+          health: JEFA.hp,
+          maxHealth: JEFA.hp,
           type: "boss",
           shootTimer: 1.5,
           movePattern: "circular",
@@ -1127,7 +1133,7 @@ export function GameManager() {
       enemies = enemies.map(enemy => {
         // Actualizar animación de muerte
         if (enemy.dying) {
-          const newDyingProgress = (enemy.dyingProgress || 0) + delta * (enemy.type === "militante" ? 1 : enemy.type === "scooter" ? 1.1 : 2);
+          const newDyingProgress = (enemy.dyingProgress || 0) + delta * (enemy.type === "militante" ? 1 : enemy.type === "scooter" ? 1.1 : enemy.type === "boss" ? 0.24 : 2);
           if (newDyingProgress >= 1) {
             enemiesToRemove.push(enemy.id);
             enemiesToRemoveSet.add(enemy.id);
@@ -1150,6 +1156,7 @@ export function GameManager() {
         const age = currentTime - (enemy.moveAt ?? enemy.spawnTime);
         let newX = enemy.position.x;
         let newZ = enemy.position.z;
+        let jefaQuiet = false;
         
         // Patinete: entra, se coloca y ataca de cuatro maneras (ver scooterMoves.ts)
         if (enemy.type === "scooter") {
@@ -1249,7 +1256,7 @@ export function GameManager() {
                     }
                     enragedUpdates.push({ id: enemy.id, enraged: true, enragedProgress: newProgress, enrageMode: enemy.enrageMode });
                   }
-                } else if (timeSinceLastEnrage >= BOSS_ENRAGE_INTERVAL) {
+                } else if (timeSinceLastEnrage >= BOSS_ENRAGE_INTERVAL && !jefaBusy()) {
                   // Alternar entre modo jump y shake
                   const nextMode: "jump" | "shake" = enemy.enrageMode === "jump" ? "shake" : "jump";
                   
@@ -1322,6 +1329,27 @@ export function GameManager() {
                 }
               }
               
+              // La jefa de la plaza se mueve y ataca según su fase (jefa.ts)
+              if (enemy.type === "boss") {
+                const step = stepJefa(enemy, playerWorldPosition.x, playerWorldPosition.z, delta, currentTime);
+                newX = step.x;
+                newZ = step.z;
+                jefaQuiet = !step.shoot;
+                for (let b = 0; b < step.fan; b++) {
+                  const angle = Math.atan2(playerPosition.x - newX, playerPosition.z - newZ) + (b - (step.fan - 1) / 2) * 0.24;
+                  bulletCounter++;
+                  enemyBulletsToAdd.push({
+                    id: `fan${bulletCounter}`,
+                    position: { x: newX + Math.sin(angle) * 1.6, y: enemy.position.y + 1, z: newZ + Math.cos(angle) * 1.6 },
+                    direction: { x: Math.sin(angle), y: 0, z: Math.cos(angle) },
+                    speed: 16,
+                    fromPlayer: false,
+                  });
+                }
+                if (step.fan) sfxEnemyShot();
+                break;
+              }
+
               // Movimiento horizontal orgánico
               const strafePhase = Math.sin(age * 1.2) * 6 + Math.sin(age * 0.5) * 3;
               
@@ -1421,7 +1449,7 @@ export function GameManager() {
           throwBarreno(newX, newZ, playerPosition.x + (Math.random() - 0.5) * 1.2, playerPosition.z + 1.2 + Math.random() * 1.5);
           return { ...enemy, shootTimer: 2.6 + Math.random() * 1.6, position: { x: newX, y: enemy.position.y, z: newZ }, lastShotTime: currentTime };
         }
-        const isAheadOfPlayer = newZ > playerPosition.z - 3 && (enemy.type !== "politician" || newZ - playerPosition.z < 46) // disparan en cuanto asoman por arriba;
+        const isAheadOfPlayer = (enemy.type === "boss" ? !jefaQuiet : newZ > playerPosition.z - 3) && (enemy.type !== "politician" || newZ - playerPosition.z < 46) // disparan en cuanto asoman por arriba;
         
         if (newShootTimer <= 0 && isAheadOfPlayer) {
           if (enemyBulletCount + enemyBulletsToAdd.length < maxEnemyBullets) {
@@ -1472,8 +1500,9 @@ export function GameManager() {
               if (!enemiesToRemoveSet.has(enemy.id)) {
                 // Scooter tiene 1.5s de invulnerabilidad al aparecer
                 if (enemy.type === "scooter" && (currentTime - enemy.spawnTime) < SCOOTER_INVULNERABILITY_DURATION) continue;
+                if (enemy.type === "boss" && enemy.dying) continue;
                 const distanceSq = vec3DistanceSq(bullet.position, enemy.position);
-                const touched = distanceSq < HIT_RADIUS_SQ || (enemy.type === "politician" && hitsPulpo(bullet, enemy, currentTime, delta, level >= 4 && level <= 6));
+                const touched = distanceSq < HIT_RADIUS_SQ || (enemy.type === "boss" && !enemy.dying && Math.hypot(bullet.position.x - enemy.position.x, bullet.position.z - enemy.position.z) < JEFA.bullet) || (enemy.type === "politician" && hitsPulpo(bullet, enemy, currentTime, delta, level >= 4 && level <= 6));
                 if (touched && !bulletsToRemoveSet.has(bullet.id)) {
                 const damage = bullet.damage || 1;
                 vfx("hitEnemy", bullet.position.x, bullet.position.y + 0.8, bullet.position.z, -bullet.direction.x, -bullet.direction.z);
@@ -1500,7 +1529,7 @@ export function GameManager() {
                       clearBattlefield();
                       setScrollPosition(315);
                       setLevel(8);
-                    }, 1500);
+                    }, 4600);
                   } else if (enemy.type === "toucan") {
                     killScore = 1000;
                     scoreToAdd += 1000;

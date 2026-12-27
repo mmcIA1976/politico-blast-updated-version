@@ -43,7 +43,7 @@ function makeBullring() {
   }
   // Puerta de toriles, al fondo: caseta de ladrillo con arco encalado y túnel negro (las hojas, aparte)
   const gz = cz + R - 0.8, gh = GATE.half, gy = GATE.h;
-  b.box([gh * 2 + 3.4, 6.1, 9], [0, 3.05, gz + 5.2], "#a8482a", 0.06);
+  b.box([gh * 2 + 3.4, 7.7, 9], [0, 3.85, gz + 5.2], "#a8482a", 0.06);
   b.box([gh * 2, gy, 0.2], [0, gy / 2, gz + 0.66], "#080407");
   for (const s of [-1, 1]) {
     b.box([0.9, gy + 0.5, 1], [s * (gh + 0.45), (gy + 0.5) / 2, gz + 0.35], "#f7ecd8", 0.05);
@@ -51,7 +51,7 @@ function makeBullring() {
     b.glow(ball, [s * (gh + 0.45), gy + 1.25, gz - 0.35], [0.3, 0.4, 0.3], "#ffcf6b");
   }
   b.box([gh * 2 + 2.6, 0.75, 1.1], [0, gy + 0.65, gz + 0.3], "#f7ecd8", 0.05);
-  b.box([gh * 2 + 3.8, 0.35, 9.4], [0, 6.2, gz + 5.1], "#ffc400", 0.05);
+  b.box([gh * 2 + 3.8, 0.35, 9.4], [0, 7.8, gz + 5.1], "#ffc400", 0.05);
 
   // Callejón y tendidos: filas escalonadas, mitad de sol y mitad de sombra, con tono alterno
   const band = (pts: THREE.Vector2[], start: number, color: string) => b.shape(new THREE.LatheGeometry(pts, 48, start, Math.PI), [0, 0, cz], [1, 1, 1], color, 0);
@@ -94,13 +94,13 @@ function makeBullring() {
   }
   // Palco del tribunal, al fondo, encima de la puerta
   const pz = cz + R + 8.6;
-  b.box([8.6, 2.2, 3.6], [0, 7.3, pz + 0.3], "#f2e6d0", 0.06);
-  b.box([7.8, 1.1, 0.16], [0, 7.95, pz - 1.6], "#c4121f", 0.04);
-  b.box([7.8, 0.22, 0.2], [0, 7.5, pz - 1.62], "#ffc400");
-  b.box([8.4, 4, 0.3], [0, 10.2, pz + 2], "#7a1f2b");
-  for (const x of [-4.1, 4.1]) b.box([0.35, 4.2, 0.35], [x, 10.2, pz - 1.4], "#f2e6d0", 0.04);
-  b.box([9.4, 0.5, 4.4], [0, 12.4, pz + 0.2], "#c4121f", 0.06);
-  for (let k = 0; k < 9; k++) b.box([0.52, 0.55, 0.12], [-4.16 + k * 1.04, 11.95, pz - 2.02], k % 2 ? "#ffc400" : "#c4121f", 0.03);
+  b.box([8.6, 2.2, 3.6], [0, 8.9, pz + 0.3], "#f2e6d0", 0.06);
+  b.box([7.8, 1.1, 0.16], [0, 9.55, pz - 1.6], "#c4121f", 0.04);
+  b.box([7.8, 0.22, 0.2], [0, 9.1, pz - 1.62], "#ffc400");
+  b.box([8.4, 4, 0.3], [0, 11.8, pz + 2], "#7a1f2b");
+  for (const x of [-4.1, 4.1]) b.box([0.35, 4.2, 0.35], [x, 11.8, pz - 1.4], "#f2e6d0", 0.04);
+  b.box([9.4, 0.5, 4.4], [0, 14, pz + 0.2], "#c4121f", 0.06);
+  for (let k = 0; k < 9; k++) b.box([0.52, 0.55, 0.12], [-4.16 + k * 1.04, 13.55, pz - 2.02], k % 2 ? "#ffc400" : "#c4121f", 0.03);
 
   // Torres de focos sobre la fachada
   for (const t of TOWERS) {
@@ -160,7 +160,7 @@ export function Bullring({ theme }: { theme: CityTheme }) {
             <meshToonMaterial color="#a5222a" gradientMap={toonRamp} />
             <Ink width={0.05} />
           </mesh>
-          {[0.8, 3.4].map((y) => (
+          {[0.8, 3, 5.3].map((y) => (
             <mesh key={y} position={[-s * GATE.half / 2, y, -0.17]}>
               <boxGeometry args={[GATE.half - 0.2, 0.28, 0.1]} />
               <meshToonMaterial color="#ffc400" gradientMap={toonRamp} />

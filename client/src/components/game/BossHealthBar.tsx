@@ -23,9 +23,9 @@ export function BossHealthBar() {
   if (!boss || cinema) return null;
 
   const isToucan = boss.type === "toucan";
-  const maxHealth = isToucan ? 20 : 15;
+  const maxHealth = boss.maxHealth;
   const healthPercentage = (boss.health / maxHealth) * 100;
-  const bossName = isToucan ? "YOLANDA DÍAZ" : "LA CHIKI";
+  const bossName = isToucan ? "YOLANDA DÍAZ" : "LA JEFA";
 
   if (isMobile) {
     return (
@@ -87,7 +87,7 @@ export function BossHealthBar() {
       <div style={{ flex: 1, height: "14px", background: "#333", borderRadius: "4px", overflow: "hidden", border: "1px solid #666" }}>
         <div style={{ width: `${healthPercentage}%`, height: "100%", background: healthPercentage > 50 ? "#ef4444" : healthPercentage > 25 ? "#f59e0b" : "#dc2626", transition: "width 0.3s ease" }}></div>
       </div>
-      <div style={{ color: "#fff", fontSize: "13px", whiteSpace: "nowrap" }}>{boss.health} / {maxHealth}</div>
+      <div style={{ color: "#fff", fontSize: "13px", whiteSpace: "nowrap" }}>{Math.max(0, boss.health)} / {maxHealth}</div>
     </div>
   );
 }

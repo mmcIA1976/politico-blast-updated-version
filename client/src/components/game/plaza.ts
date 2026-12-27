@@ -7,7 +7,7 @@ export const PLAZA_LEVEL = 7;
 export const CZ = 59 * 6 + 25, RING = 34; // centro y radio del ruedo
 export const ROWS = 10;
 export const rowR = (i: number) => RING + 2.55 + i * 1.5, rowY = (i: number) => 2.45 + i * 0.85;
-export const GATE = { half: 2.7, h: 4.3 }; // puerta de toriles, al fondo, bajo el palco
+export const GATE = { half: 3.2, h: 6.3 }; // puerta de toriles, al fondo, bajo el palco
 
 // Caras: 0 normal · 1 contento · 2 asustado · 3 abucheo · 4 alucinado
 export type Mood = { jump: number; arms: number; boo: number; scare: number; face: number; faceWas: number; faceAt: number; until: number };
@@ -52,7 +52,7 @@ export function resetPlaza() {
 }
 
 // ---- Escena de entrada ---- segundos en que pasa cada cosa
-export const S7 = { horns: 3.5, open: 5.5, out: 6.3, stop: 8.5, roar: 8.9, back: 10.3, end: 12 };
+export const S7 = { horns: 3.5, open: 5.5, out: 6.3, stop: 8.4, roar: 9.5, back: 11.1, end: 12.8 };
 export const show = { t: 0, on: false, seen: false, music: false, spoke: false };
 export const isBoss = (e: Enemy) => e.type === "boss" && !e.dying;
 export function startShow() {

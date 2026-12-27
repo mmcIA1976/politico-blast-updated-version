@@ -1,3 +1,5 @@
+import { jefa } from "./jefa";
+import { plaza as shaking } from "./plaza";
 import { grab } from "./grab";
 import { lowCamera } from "./arrival";
 import { useRef } from "react";
@@ -10,6 +12,7 @@ import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 const LOW_CAM = { y: 3.4, z: -7.5 };
 const LOW_LOOK = { y: 3, z: 12 };
 
+// Más temblor cuando la jefa ruge o se estrella
 export const PLAZA_CAM = { y: 12.5, z: -14.5, look: 11 };
 
 export function Camera() {
@@ -20,6 +23,7 @@ export function Camera() {
   const smoothLookAt = useRef(new THREE.Vector3(0, 0, 0));
   const look = useRef(new THREE.Vector3());
   const initialized = useRef(false);
+  const wide = useRef(0);
   
   useFrame((_, delta) => {
     if (phase !== "playing") return;
@@ -32,13 +36,16 @@ export function Camera() {
     const cameraHeight = plaza ? PLAZA_CAM.y : isBossLevel ? 22 : 16;
     const cameraOffset = plaza ? PLAZA_CAM.z : isBossLevel ? -16 : -11;
     const ahead = plaza ? PLAZA_CAM.look : 5;
+    // Si la jefa se queda detrás de ti, la cámara se aleja para que la sigas viendo
+    const behind = plaza && jefa.id ? Math.max(0, Math.min(24, playerWorldPosition.z - jefa.z + 4)) : 0;
+    wide.current += (behind - wide.current) * (1 - Math.exp(-smoothDelta * 4));
     const maxLateralBound = isBossLevel ? 28 : 18;
     
     const clampedPlayerX = Math.max(-maxLateralBound, Math.min(maxLateralBound, playerWorldPosition.x));
     
     const targetCamX = clampedPlayerX;
-    const targetCamY = cameraHeight;
-    const targetCamZ = playerWorldPosition.z + cameraOffset;
+    const targetCamY = cameraHeight + wide.current * 0.45;
+    const targetCamZ = playerWorldPosition.z + cameraOffset - wide.current * 0.85;
     
     // Al empezar, o si el jugador cambia de sitio de golpe, la cámara va directa sin recorrer el camino
     if (!initialized.current || Math.abs(targetCamZ - smoothCamPos.current.z) > 30) {
@@ -53,7 +60,7 @@ export function Camera() {
     
     const targetLookX = clampedPlayerX;
     const targetLookY = 0;
-    const targetLookZ = playerWorldPosition.z + ahead;
+    const targetLookZ = playerWorldPosition.z + ahead - wide.current * 0.9;
     
     smoothLookAt.current.x += (targetLookX - smoothLookAt.current.x) * smoothFactor;
     smoothLookAt.current.y += (targetLookY - smoothLookAt.current.y) * smoothFactor;
@@ -74,6 +81,11 @@ export function Camera() {
       look.current.z -= 4.4 * grab.zoom;
       look.current.y += 1.6 * grab.zoom;
       camera.position.lerp(look.current, 0.36 * grab.zoom);
+    }
+    if (plaza && shaking.shake > 0.02) {
+      const t = performance.now() / 1000, k = shaking.shake * 0.35;
+      camera.position.x += Math.sin(t * 61) * k;
+      camera.position.y += Math.sin(t * 73) * k;
     }
     camera.lookAt(look.current);
   });

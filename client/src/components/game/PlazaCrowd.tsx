@@ -296,7 +296,7 @@ function makeCrowd() {
     }
   }
   // Tribunal del palco
-  for (let k = 0; k < 4; k++) bins[0].push({ x: (k - 1.5) * 1.55 + 0.01, y: 8.35, z: CZ + RING + 8.35, yaw: Math.PI, size: 1.35, side: k % 2, seed: 0.2 + k * 0.17 });
+  for (let k = 0; k < 4; k++) bins[0].push({ x: (k - 1.5) * 1.55 + 0.01, y: 9.95, z: CZ + RING + 8.35, yaw: Math.PI, size: 1.35, side: k % 2, seed: 0.2 + k * 0.17 });
   const faces = faceAtlas(), mat = crowdMaterial(faces), dummy = new THREE.Object3D(), col = new THREE.Color();
   const place = (m: THREE.InstancedMesh, i: number, q: P) => {
     dummy.position.set(q.x, q.y, q.z);

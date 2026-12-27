@@ -9,6 +9,7 @@ import { sfxScene, startCrowd } from "@/lib/retroSfx";
 import { Ink, toonRamp } from "./comic";
 import { kinded } from "./surface";
 import { PLAZA_CAM } from "./Camera";
+import { JEFA, jefa, resetJefa } from "./jefa";
 import { scene as intro } from "./introScene";
 import { curtain } from "./SpeedTransition";
 import { CZ, PLAZA_LEVEL, RING, S7, endShow, feel, isBoss, plaza, resetPlaza, show, startShow, stepMood } from "./plaza";
@@ -46,10 +47,11 @@ function Stage() {
   const cinema = useArcadeGame((s) => s.phase === "cinema");
   const run = useRef({ entered: false, hp: 0, lives: 0, armor: 0, raging: false, dead: false, nextWave: 9, nextBad: 7, nextGift: 5, gift: 0, ole: -9, crowd: null as ReturnType<typeof startCrowd>, was: 0 });
   const items = useMemo<Item[]>(() => Array.from({ length: 7 }, () => ({ on: false, kind: "tomato", t: 0, fly: 1, x0: 0, y0: 0, z0: 0, x1: 0, z1: 0, down: 0, used: false, seed: 0 })), []);
-  const refs = useRef<(THREE.Group | null)[]>([]), marks = useRef<(THREE.Mesh | null)[]>([]), stains = useRef<(THREE.Mesh | null)[]>([]), puffs = useRef<(THREE.Mesh | null)[]>([]);
+  const warn = useRef<(THREE.Mesh | null)[]>([]), refs = useRef<(THREE.Group | null)[]>([]), marks = useRef<(THREE.Mesh | null)[]>([]), stains = useRef<(THREE.Mesh | null)[]>([]), puffs = useRef<(THREE.Mesh | null)[]>([]);
   const M = useMemo(() => ({
     tomato: toon("#e8291c"), leaf: toon("#3c9a3c"), cushion: toon("#e0a020"), stripe: toon("#c4121f"), gift: toon("#37a84a"), ribbon: toon("#ffd34d"),
     mark: new THREE.MeshBasicMaterial({ color: "#ff2a1a", transparent: true, opacity: 0.5, depthWrite: false }), good: new THREE.MeshBasicMaterial({ color: "#8dff6a", transparent: true, opacity: 0.55, depthWrite: false }),
+    fill: new THREE.MeshBasicMaterial({ color: "#ff2a1a", transparent: true, opacity: 0.2, depthWrite: false }),
     stain: new THREE.MeshBasicMaterial({ color: "#a3150d", transparent: true, opacity: 0.9, depthWrite: false }), smoke: kinded(new THREE.MeshToonMaterial({ color: "#cfc6e4", gradientMap: toonRamp, transparent: true, opacity: 0.62, depthWrite: false }), "none"),
   }), []);
 
@@ -59,6 +61,7 @@ function Stage() {
     return () => {
       r.crowd?.stop();
       r.crowd = null;
+      jefa.id = "";
       if (show.on) endShow(true);
     };
   }, []);
@@ -116,14 +119,18 @@ function Stage() {
       if (hit(S7.open)) sfxScene("plazaPorton", 0.8);
       if (hit(S7.open + 0.6)) music();
       if (hit(S7.out + 0.7)) feel("foe", "cheer", 3), feel("friend", "scare", 3.6), sfxScene("plazaSusto", 0.55);
-      if (hit(S7.roar)) line(), sfxScene("rugido", 0.8), (plaza.shake = 1);
+      if (hit(S7.roar + 0.7)) line();
+      if (hit(S7.roar)) sfxScene("rugido", 0.8), (plaza.shake = 1);
       plaza.gate = smooth(t, S7.open, S7.open + 0.9);
       plaza.smoke = smooth(t, S7.open + 0.2, S7.out) * (1 - smooth(t, S7.stop + 0.6, S7.roar + 1.6));
       plaza.rage += ((t > S7.roar && t < S7.back + 0.4 ? 1 : 0) - plaza.rage) * Math.min(1, dt * 6);
-      const bz = lerp(CZ + RING + 5, CZ + 20, smooth(t, S7.out, S7.stop)), hop = t > S7.out && t < S7.stop ? Math.abs(Math.sin(t * 7)) * 0.25 : 0;
-      put(boss.id, bz, hop);
+      put(boss.id, lerp(CZ + RING + 9, CZ + 20, smooth(t, S7.out - 0.3, S7.stop)));
+      // Sale reptando, se enrosca, se yergue y ruge
+      const coil = clamp((t - S7.stop) / (S7.roar - S7.stop), 0, 1), roar = t > S7.roar - 0.15 && t < S7.back + 0.2;
+      Object.assign(jefa, { yaw: Math.PI, clip: t < S7.stop ? "Reptar" : coil < 1 ? "Desenroscar" : "Reposo", time: t > S7.stop && coil < 1 ? (1 - coil) * 1.75 : null, gesture: roar ? "rugir" : t < S7.stop ? "senalar" : "punos", laugh: 0, rage: plaza.rage });
       if (t >= S7.end) {
         endShow();
+        resetJefa(boss.id);
         r.nextWave = plaza.t + 9;
         r.nextBad = plaza.t + 6;
         r.nextGift = plaza.t + 4;
@@ -134,7 +141,8 @@ function Stage() {
       line();
       plaza.gate = 1;
       plaza.smoke = plaza.rage = 0;
-      put(boss.id, CZ + 20, 0);
+      put(boss.id, CZ + 20);
+      resetJefa(boss.id);
       feel("friend", "cheer", 2);
       r.nextWave = plaza.t + 9;
       r.nextBad = plaza.t + 6;
@@ -172,7 +180,7 @@ function Stage() {
       }
       r.lives = st.lives;
       r.armor = st.armorCharges;
-      plaza.rage += ((r.raging && !r.dead ? 1 : 0) - plaza.rage) * Math.min(1, dt * 4);
+      plaza.rage += ((r.dead ? 0 : jefa.rage) - plaza.rage) * Math.min(1, dt * 4);
       if (plaza.t > r.nextWave) {
         r.nextWave = plaza.t + 17 + Math.random() * 6;
         plaza.wave = plaza.t;
@@ -241,6 +249,21 @@ function Stage() {
     });
     for (const it of items) if (it.on && !it.down) { const g = refs.current[items.indexOf(it)]; g?.scale.setScalar(1); }
 
+    // Avisos en la arena: el círculo del coletazo y la calle de la embestida
+    const ring = warn.current[0], fill = warn.current[1], lane = warn.current[2], fight = !show.on && !r.dead && !!boss;
+    if (ring && fill && lane) {
+      ring.visible = fill.visible = fight && jefa.ring > 0;
+      for (const m of [ring, fill]) m.position.set(jefa.x, m === ring ? 0.05 : 0.045, jefa.z);
+      ring.scale.setScalar(JEFA.tail.reach);
+      fill.scale.setScalar(Math.max(0.01, JEFA.tail.reach * jefa.ring));
+      lane.visible = fight && jefa.lane > 0;
+      const len = RING * 1.5;
+      lane.position.set(jefa.x + Math.sin(jefa.yaw) * len * 0.5, 0.05, jefa.z + Math.cos(jefa.yaw) * len * 0.5);
+      lane.rotation.set(-Math.PI / 2, 0, jefa.yaw);
+      lane.scale.set(JEFA.charge.hit * 2 * (0.4 + 0.6 * jefa.lane), len, 1);
+      M.fill.opacity = 0.16 + (Math.sin(plaza.t * 22) > 0 ? 0.12 : 0) * Math.max(jefa.ring, jefa.lane);
+    }
+
     // Humo de la puerta
     puffs.current.forEach((m, i) => {
       if (!m) return;
@@ -259,7 +282,7 @@ function Stage() {
     if (!show.spoke) say([30, 31, 32], 1);
     show.spoke = true;
   };
-  const put = (id: string, z: number, y: number) => useArcadeGame.getState().mutateEnemies((l) => l.map((e) => (e.id === id ? { ...e, position: { x: 0, y: 0.7 + y, z }, initialX: 0, lastEnrageTime: clock.current } : e)));
+  const put = (id: string, z: number) => useArcadeGame.getState().mutateEnemies((l) => l.map((e) => (e.id === id ? { ...e, position: { x: 0, y: 0.7, z }, initialX: 0, lastEnrageTime: clock.current } : e)));
   const clock = useRef(0);
   useFrame((s) => void (clock.current = s.clock.elapsedTime));
 
@@ -282,11 +305,11 @@ function Stage() {
       pos.set(lerp(3.4, 5.4, k), lerp(1.7, 2.5, k), CZ + lerp(17, 8.5, k));
       look.set(0, lerp(2.9, 3.1, k), CZ + lerp(RING, 21, k));
     } else {
-      // El rugido, visto por detrás del soldado con toda la plaza roja (el primer plano queda para el modelo nuevo)
-      const k = smooth(t, S7.stop, S7.back), pz = playerWorldPosition.z;
-      pos.set(lerp(-3.4, -2.2, k), lerp(2.3, 2.8, k), pz - lerp(6, 7, k));
-      look.set(0, 4.6, CZ + 20);
-      const s = plaza.shake * 0.16;
+      // Primer plano mientras se yergue y ruge
+      const k = smooth(t, S7.stop, S7.roar);
+      pos.set(lerp(4.6, 1.5, k), lerp(2.6, 4.3, k), CZ + 20 - lerp(12, 7.6, k));
+      look.set(0, lerp(3, 4.7, k), CZ + 20);
+      const s = plaza.shake * 0.1;
       pos.x += Math.sin(t * 83) * s;
       pos.y += Math.sin(t * 71) * s;
       // Y de vuelta detrás del soldado
@@ -306,6 +329,9 @@ function Stage() {
 
   return (
     <>
+      <mesh ref={(el) => (warn.current[0] = el)} material={M.mark} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={3}><ringGeometry args={[0.96, 1, 64]} /></mesh>
+      <mesh ref={(el) => (warn.current[1] = el)} material={M.fill} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={3}><circleGeometry args={[1, 64]} /></mesh>
+      <mesh ref={(el) => (warn.current[2] = el)} material={M.fill} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={3}><planeGeometry /></mesh>
       {items.map((_, i) => (
         <group key={i}>
           <group ref={(el) => (refs.current[i] = el)} visible={false}>

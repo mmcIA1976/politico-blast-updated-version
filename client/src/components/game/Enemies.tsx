@@ -10,7 +10,7 @@ import { PhotoHead } from "./PhotoHead";
 import { PulpoPolitico, PulpoReady } from "./PulpoPolitico";
 import { CangrejoVivo, VivoReady } from "./CangrejoVivo";
 import { CangrejoPolitico, CangrejoReady } from "./CangrejoPolitico";
-import { CentipedeBody } from "./CreatureBodies";
+import { Jefa, JefaReady } from "./JefaViva";
 import { PatinadorEnemy } from "./PatinadorEnemy";
 import { BoothStand } from "./BoothStand";
 import { cityTheme } from "./cityThemes";
@@ -31,37 +31,6 @@ function PoliticianEnemy({ level, isSpecial, health, maxHealth, dying }: { level
   // Pulpos en general; en Valencia y Bilbao, el cangrejo de la escena; en Sevilla, el dibujado
   const Politico = level === 4 || level === 6 ? CangrejoVivo : level === 5 ? CangrejoPolitico : PulpoPolitico;
   return <Politico health={health} maxHealth={maxHealth} special={isSpecial} dying={dying} hitColor={hitColor} />;
-}
-
-function BossEnemy({ bossFaceTexture, enraged, enragedProgress, enrageMode }: { bossFaceTexture: THREE.Texture; enraged?: boolean; enragedProgress?: number; enrageMode?: "jump" | "shake" }) {
-  // Cuando está enraged: color rojo brillante
-  const bodyColor = enraged ? "#ff0000" : "#ef4444";
-  const emissiveColor = enraged ? "#ff0000" : "#000000";
-  const emissiveIntensity = enraged ? 1.5 : 0;
-  
-  // Animación según el modo de furia
-  let offsetY = 0;
-  let offsetX = 0;
-  let shakeRotation = 0;
-  
-  if (enraged && enragedProgress !== undefined) {
-    if (enrageMode === "jump") {
-      // Modo salto: sube y baja
-      offsetY = Math.sin(enragedProgress * Math.PI) * 3;
-    } else if (enrageMode === "shake") {
-      // Modo temblor: vibra rápidamente y se mueve de lado a lado
-      offsetX = Math.sin(enragedProgress * Math.PI * 8) * 2; // Movimiento lateral rápido
-      shakeRotation = Math.sin(enragedProgress * Math.PI * 20) * 0.15; // Temblor
-    }
-  }
-  
-  return (
-    <group position={[offsetX, offsetY, 0]} rotation={[0, 0, shakeRotation]}>
-      {/* La jefa final: cuerpo de ciempiés */}
-      <CentipedeBody color={enraged ? "#ff2a2a" : "#7a2fb8"} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} scale={1.35} />
-      <PhotoHead texture={bossFaceTexture} radius={1.35} position={[0, 2.5, -0.9]} emissive={emissiveColor} emissiveIntensity={emissiveIntensity} />
-    </group>
-  );
 }
 
 function GorillaEnemy({ faceTexture, isSpecial, health, maxHealth }: { faceTexture: THREE.Texture; isSpecial?: boolean; health: number; maxHealth: number }) {
@@ -224,7 +193,6 @@ function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }
 export function Enemies() {
   const enemies = useArcadeGame(s => s.enemies);
   const level = useArcadeGame(s => s.level);
-  const bossFaceTexture = useTexture("/textures/boss_face.png");
   const oscarPuenteFace = useTexture("/textures/oscar_puente_face.png");
   const felixBolanosFace = useTexture("/textures/felix_bolanos_face.jpg");
   const yolandaDiazFace = useTexture("/textures/yolanda_diaz_face.png");
@@ -235,10 +203,11 @@ export function Enemies() {
       <PulpoReady />
       <CangrejoReady />
       <VivoReady />
+      <JefaReady />
       {enemies.map((enemy) => {
         // Calcular rotación para animación de muerte (caer hacia adelante, cara hacia arriba)
         // (las activistas y el del patinete tienen su propia caída)
-        const ownFall = enemy.type === "militante" || enemy.type === "scooter";
+        const ownFall = enemy.type === "militante" || enemy.type === "scooter" || enemy.type === "boss";
         const dyingRotation = enemy.dying && !ownFall ? (enemy.dyingProgress || 0) * (Math.PI / 2) : 0;
         const dyingY = enemy.dying && !ownFall ? -(enemy.dyingProgress || 0) * 0.8 : 0;
         
@@ -263,7 +232,7 @@ export function Enemies() {
               </SpawnFx>
             )}
             {enemy.type === "boss" && (
-              <BossEnemy bossFaceTexture={bossFaceTexture} enraged={enemy.enraged} enragedProgress={enemy.enragedProgress} enrageMode={enemy.enrageMode} />
+              <Jefa id={enemy.id} />
             )}
             {enemy.type === "gorilla" && (
               <AttackPose id={enemy.id} mouth={[0, 1.6, -1.1]}>

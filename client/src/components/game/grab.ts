@@ -1,3 +1,4 @@
+import { pushJefa } from "./jefa";
 import { playerDodge, playerFall, playerGrab, playerSafe } from "@/lib/stores/playerPositionRef";
 import { useArcadeGame, type Enemy } from "@/lib/stores/useArcadeGame";
 import { roadX } from "./roadLimits";
@@ -70,6 +71,7 @@ const out: Body = { x: 0, y: 0.5, z: 0, spin: 0, tilt: 0 };
 const solid = (e: Enemy, now: number, level: number) => e.type === "politician" && !e.dying && e.position.y < 1.1 && now - e.spawnTime > (level > 3 ? 1.5 : 1.15);
 // Aparta al soldado de cualquier cuerpo en el que se haya metido
 export function pushOut(p: { x: number; z: number }, now: number, level: number) {
+  if (level === 7) return pushJefa(p);
   if (level > 6) return false;
   let any = false;
   for (const e of useArcadeGame.getState().enemies) {
