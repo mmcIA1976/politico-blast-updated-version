@@ -1,7 +1,8 @@
 import { useAudio } from "@/lib/stores/useAudio";
 
 // Frases de los personajes. Las voces sintéticas se quitaron: cada número está en silencio hasta
-// que tenga su grabación en RECORDINGS. («¡Granada!» sigue siendo sintética, en useAudio.)
+// que tenga su grabación en RECORDINGS. Siguen siendo sintéticas «¡Granada!» (en useAudio) y las de la
+// jefa final (SYNTH), que hacían más gracia.
 export const PHRASES: Record<number, string> = {
   1: "¡No os metáis con Jésica, que es muy trabajadora!",
   2: "¡Jésica es inocente!",
@@ -32,13 +33,13 @@ export const PHRASES: Record<number, string> = {
   27: "¡Un segarro amego!",
   28: "¡De las pagas cobro más que tú pringao!",
   29: "¡Tu racista!",
-  30: "¡Soy la chiki, María Jesús Montero!",
+  30: "¡Soy la jefa, y vengo a por tu dinero!",
   31: "¡Te voy a subir los impuestos quiero tu dinero!",
   32: "¡Hacienda viene a por ti facha!",
   33: "¡Vas a saber lo que es hacienda!",
   34: "¡Te voy a crujir a impuestos!",
   35: "¡Tu dinero es mío fascista!",
-  36: "¡La chiki siempre gana!",
+  36: "¡La jefa siempre gana!",
   37: "¡Paga tus impuestos facha!",
   38: "¡Hacienda somos todos!",
   39: "¡Me cago en la mar llena de fascistas!",
@@ -52,6 +53,13 @@ export const PHRASES: Record<number, string> = {
 
 // Grabaciones que ya tenemos: número → tomas de la misma frase, que se van alternando
 const RECORDINGS: Record<number, string[]> = {};
+// Voz del navegador, con el tono y la velocidad que tenía cada frase al principio
+const SYNTH: Record<number, { rate: number; pitch: number; volume: number }> = {
+  39: { rate: 1.1, pitch: 1.3, volume: 1 },
+  40: { rate: 1.3, pitch: 1.5, volume: 1 },
+};
+for (const id of [30, 31, 32]) SYNTH[id] = { rate: 1, pitch: 0.8, volume: 1 };
+for (const id of [33, 34, 35, 36, 37, 38]) SYNTH[id] = { rate: 1, pitch: 0.9, volume: 1 };
 const VOLUME = 0.34;
 const turn: Record<number, number> = {};
 const nextTake = (id: number) => {
@@ -71,6 +79,14 @@ let lastTime = 0;
 export function say(ids: number | number[], times = 1) {
   const id = Array.isArray(ids) ? pick(ids, last) : ids;
   last = id;
+  const synth = SYNTH[id];
+  if (synth && !RECORDINGS[id]) {
+    const audio = useAudio.getState();
+    if (audio.isMuted || audio.speechQueue.length > 1) return; // que no se le acumulen
+    lastTime = Date.now();
+    for (let i = 0; i < times; i++) audio.enqueueSpeech({ text: PHRASES[id], ...synth });
+    return;
+  }
   if (!RECORDINGS[id] || useAudio.getState().isMuted) return;
   lastTime = Date.now(); // las que aún no están grabadas no hacen esperar a las demás
   const play = () => {
