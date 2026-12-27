@@ -9,6 +9,15 @@ export const ROWS = 10;
 export const rowR = (i: number) => RING + 2.55 + i * 1.5, rowY = (i: number) => 2.45 + i * 0.85;
 export const GATE = { half: 3.2, h: 6.3 }; // puerta de toriles, al fondo, bajo el palco
 
+// Escaleras y vomitorios de los tendidos, en ángulo (x = cos, z = sen; la puerta, en 90°), y galería de arcos
+export const AISLE_W = 1.6;
+export const AISLES = Array.from({ length: 14 }, (_, k) => Math.PI / 2 + ((k + 0.5) / 14) * Math.PI * 2);
+export const VOMS = Array.from({ length: 13 }, (_, k) => Math.PI / 2 + ((k + 1) / 14) * Math.PI * 2).filter((_, k) => k % 2 === 1 && k !== 6);
+export const GALLERY = { n: 60, r: RING + 17.4, y: 10.35, h: 5.1, w: ((RING + 17.4) * Math.PI * 2) / 60 };
+// ¿Cae ahí una escalera o una boca? (a: ángulo; r: radio; fila)
+const off = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+export const taken = (a: number, r: number, row: number) => AISLES.some((q) => off(a, q) * r < AISLE_W / 2 + 0.45) || (row >= 3 && row <= 7 && VOMS.some((q) => off(a, q) * r < 2.3));
+
 // Caras: 0 normal · 1 contento · 2 asustado · 3 abucheo · 4 alucinado
 export type Mood = { jump: number; arms: number; boo: number; scare: number; face: number; faceWas: number; faceAt: number; until: number };
 const mood = (): Mood => ({ jump: 0, arms: 0, boo: 0, scare: 0, face: 0, faceWas: 0, faceAt: -9, until: 0 });

@@ -92,6 +92,13 @@ export function builder() {
         ink.push(o);
       }
     },
+    // Contorno hecho aparte, ya con su tamaño
+    line(geometry: THREE.BufferGeometry, pos: V3) {
+      const o = geometry.clone().toNonIndexed();
+      o.deleteAttribute("uv");
+      o.translate(...pos);
+      ink.push(o);
+    },
     // Pieza que solo da sombra (no se ve): sencilla y algo más pequeña que la de verdad
     cast(geometry: THREE.BufferGeometry, pos: V3, scale: V3) {
       const g = geometry.clone().toNonIndexed();

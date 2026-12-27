@@ -6,7 +6,7 @@ import { CZ, RING, plaza } from "./plaza";
 
 // Luces de la noche de gala: haces de los focos (pintados, no son luces de verdad, para no frenar el
 // juego), charcos de luz en la arena bajo el jefe y el jugador, confeti y estrellas.
-const RF = RING + 17.6;
+const RF = RING + 21.5;
 export const TOWERS = [0.6, -0.6, 2.35, -2.35].map((a) => new THREE.Vector3(Math.sin(a) * RF, 23, CZ + Math.cos(a) * RF));
 const RAGE = new THREE.Color("#ff2a18");
 
