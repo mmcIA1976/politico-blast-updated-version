@@ -99,7 +99,7 @@ const shawl = (w: number, h: number) => {
 };
 
 export function makePlaza() {
-  const b = builder(), near = builder(), rnd = seeded(11);
+  const b = builder(), near = builder(), wood = builder(), rnd = seeded(11);
   const front = (a: number) => Math.sin(a) < -0.3; // lado de la cámara
   const gateGap = (a: number, r: number, w: number) => Math.sin(a) > 0 && Math.abs(Math.cos(a) * r) < w;
 
@@ -112,12 +112,12 @@ export function makePlaza() {
   for (let i = 0; i < N; i++) {
     const a = (i / N) * TAU;
     if (gateGap(a, R, GATE.half + 0.9)) continue;
-    slab(b, R, a, [seg + 0.05, 1.5, 0.3], 0.75, i % 2 ? "#ab2a2a" : "#a02626", 0.02);
-    for (const u of [-0.25, 0.25]) slab(b, R, a, [0.05, 1.3, 0.04], 0.78, "#6a1616", 0, u * seg, -0.16);
-    slab(b, R, a, [seg + 0.05, 0.14, 0.52], 1.56, "#f3e6cb", 0.02);
-    slab(b, R, a, [seg + 0.05, 0.12, 0.3], 0.42, "#ffffff", 0.015, 0, -0.3);
+    slab(wood, R, a, [seg + 0.05, 1.5, 0.3], 0.75, i % 2 ? "#ab2a2a" : "#a02626", 0.02);
+    for (const u of [-0.25, 0.25]) slab(wood, R, a, [0.05, 1.3, 0.04], 0.78, "#6a1616", 0, u * seg, -0.16);
+    slab(wood, R, a, [seg + 0.05, 0.14, 0.52], 1.56, "#f3e6cb", 0.02);
+    slab(wood, R, a, [seg + 0.05, 0.12, 0.3], 0.42, "#ffffff", 0.015, 0, -0.3);
     if (i % 2) continue;
-    slab(b, R, a, [0.3, 1.72, 0.42], 0.86, "#7c1c1c", 0.02, seg / 2);
+    slab(wood, R, a, [0.3, 1.72, 0.42], 0.86, "#7c1c1c", 0.02, seg / 2);
     for (const y of [0.75, 1.3]) ring(b, pearl.clone().scale(0.07, 0.07, 0.05), R, a, y, "#ffc400", 0, seg / 2, -0.23);
   }
   // Burladeros: tablones con marco crema y una estrella
@@ -126,10 +126,10 @@ export function makePlaza() {
   const starGeo = extrude(star, 0.05);
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU + 0.2;
-    slab(b, R - 1.3, a, [3.2, 1.75, 0.26], 0.9, "#a52a2a", 0.05);
-    for (const u of [-0.8, 0, 0.8]) slab(b, R - 1.3, a, [0.05, 1.5, 0.03], 0.9, "#6a1616", 0, u, -0.14);
-    slab(b, R - 1.3, a, [3.4, 0.16, 0.42], 1.82, "#f3e6cb", 0.03);
-    for (const u of [-1.62, 1.62]) slab(b, R - 1.3, a, [0.22, 1.95, 0.4], 0.97, "#f3e6cb", 0.03, u);
+    slab(wood, R - 1.3, a, [3.2, 1.75, 0.26], 0.9, "#a52a2a", 0.05);
+    for (const u of [-0.8, 0, 0.8]) slab(wood, R - 1.3, a, [0.05, 1.5, 0.03], 0.9, "#6a1616", 0, u, -0.14);
+    slab(wood, R - 1.3, a, [3.4, 0.16, 0.42], 1.82, "#f3e6cb", 0.03);
+    for (const u of [-1.62, 1.62]) slab(wood, R - 1.3, a, [0.22, 1.95, 0.4], 0.97, "#f3e6cb", 0.03, u);
     ring(b, starGeo, R - 1.3, a, 1, "#ffc400", 0.02, 0, -0.17);
   }
 
@@ -354,5 +354,5 @@ export function makePlaza() {
     for (const u of [-1.4, 1.4]) b.glow(win.clone().scale(1.2, 2.6, 1).rotateY(UP - a), [Math.cos(a) * 96.6 + Math.sin(a) * u, h + 4, CZ + Math.sin(a) * 96.6 - Math.cos(a) * u], [1, 1, 1], "#ffcf6b");
   }
   b.setGlowColors(null);
-  return { main: b.build(), near: near.build(), signs: mergeGeometries(signs)! };
+  return { main: b.build(), near: near.build(), wood: wood.build(), signs: mergeGeometries(signs)! };
 }
