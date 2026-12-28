@@ -9,25 +9,34 @@ import { vfx } from "./Vfx";
 import { throwPlayer } from "./fly";
 
 // La jefa final (nivel 7). Dispara siempre; además tiene tres fases según la vida que le queda:
-//  1 mitin: suelta su discurso, te señala y lanza abanicos de balas
-//  2 ciempiés: repta a tu alrededor y da coletazos girando sobre sí misma
-//  3 furia: embiste; si no te alcanza, se estrella contra la barrera y queda aturdida
+//  1 mitin: suelta su discurso y te señala
+//  2 ciempiés: repta a tu alrededor antes de barrer con la cola
+//  3 furia: lo mismo, con menos descanso
+// En todas embiste en línea recta (si se estrella contra la barrera queda aturdida), barre y lanza abanicos.
 // Todo se esquiva rodando. Este archivo decide; JefaViva la dibuja y PlazaStage pinta los avisos.
 export const JEFA = {
-  hp: 45, dist: 12, body: 2, girth: 1.75, bullet: 2.1,
-  tail: { wind: 0.85, spin: 0.75, reach: 11.6, near: 6 },
-  charge: { wind: 1, lock: 0.7, speed: 27, hit: 2.6, stun: 3 },
+  hp: 45, dist: 15, body: 2, girth: 1.75, bullet: 2.1,
+  tail: { wind: 1, spin: 0.75, reach: 11.6, near: 9.5 },
+  charge: { wind: 0.8, lock: 0.62, speed: 38, hit: 2.6, stun: 2 },
 };
-type Mode = "mitin" | "lanza" | "ruge" | "repta" | "acerca" | "avisa" | "giro" | "apunta" | "embiste" | "aturdida";
+// El orden de los ataques: dos embestidas y barrido, tres y barrido, una y barrido; entre medias, un abanico
+// de balas. En la segunda fase llega al barrido reptando a tu alrededor
+const plan = (sweep: "acerca" | "repta") => ["apunta", "apunta", sweep, "lanza", "apunta", "apunta", "apunta", sweep, "lanza", "apunta", sweep] as const;
+const PLAN = [plan("acerca"), plan("repta"), plan("acerca")];
+// Lo lejos que tiene que estar de ti para empezar cada ataque: si no, se aparta primero
+const ROOM = { apunta: 13, lanza: 14, repta: 9.5, acerca: 9 };
+type Mode = "aleja" | "mitin" | "lanza" | "ruge" | "repta" | "acerca" | "avisa" | "giro" | "apunta" | "embiste" | "aturdida";
 export const jefa = {
-  id: "", x: 0, z: CZ + 20, yaw: Math.PI, phase: 1, mode: "mitin" as Mode, t: 0, next: 4, turn: 0, a0: 0, a1: 0, dx: 0, dz: 0, done: false, was: 0, hurtAt: -9,
+  id: "", x: 0, z: CZ + 20, yaw: Math.PI, phase: 1, mode: "mitin" as Mode, t: 0, next: 4, turn: 0, a0: 0, a1: 0, dx: 0, dz: 0, done: false, was: 0, then: "apunta" as keyof typeof ROOM, away: 99, // away: distancia a ti
+  hurtAt: -9,
   clip: "Reposo" as JefaClip, time: null as number | null, gesture: "discurso" as JefaGesture, k: 0, laugh: 0, rage: 0,
   ring: 0, lane: 0, // avisos en la arena: 0 no hay, hasta 1 a punto de atacar
 };
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-export const jefaBusy = () => jefa.mode !== "mitin" && jefa.mode !== "repta";
+// Ocupada con un ataque, o demasiado cerca para soltar una ráfaga especial
+export const jefaBusy = () => (jefa.mode !== "mitin" && jefa.mode !== "repta") || jefa.away < 12;
 export function resetJefa(id: string) {
-  Object.assign(jefa, { id, x: 0, z: CZ + 20, yaw: Math.PI, phase: 1, mode: "mitin", t: 0, next: 4, turn: 0, clip: "Reposo", time: null, gesture: "discurso", k: 0, laugh: 0, rage: 0, ring: 0, lane: 0, hurtAt: -9 });
+  Object.assign(jefa, { id, x: 0, z: CZ + 20, yaw: Math.PI, phase: 1, mode: "mitin", t: 0, next: 3.5, turn: 0, clip: "Reposo", time: null, gesture: "discurso", k: 0, laugh: 0, rage: 0, ring: 0, lane: 0, hurtAt: -9 });
 }
 const go = (m: Mode) => {
   Object.assign(jefa, { mode: m, t: 0, done: false, time: null, k: 0, ring: 0, lane: 0 });
@@ -73,38 +82,73 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
   }
   const dx = px - j.x, dz = pz - j.z, d = Math.hypot(dx, dz) || 1, to = Math.atan2(dx, dz);
   const face = (speed: number) => void (j.yaw += wrap(to - j.yaw) * Math.min(1, dt * speed));
-  // Se coloca delante de ti, a distancia, balanceándose de lado a lado
+  j.away = d;
+  // Se coloca a esa distancia, mejor por delante de ti y balanceándose; si ahí no hay plaza, busca el hueco más
+  // cercano. Para cambiar de lado da un rodeo, sin pasarte por encima
   const hover = (dist: number, speed: number) => {
-    const age = now - e.spawnTime;
-    let tx = px * 0.75 + Math.sin(age * 0.9) * 6, tz = Math.min(pz + dist, CZ + RING - 7);
-    // Si se ha quedado detrás de ti, vuelve dando un rodeo, sin pasarte por encima
-    if (j.z < pz + 5) {
-      tx = px + (j.x >= px ? 1 : -1) * 9;
-      if (Math.abs(j.x - px) < 6) tz = j.z;
+    const at = Math.atan2(j.x - px, j.z - pz), sway = Math.sin((now - e.spawnTime) * 0.7) * 0.35, side = at >= 0 ? 1 : -1;
+    let want = sway;
+    for (let k = 0; k <= 20; k++) {
+      const a = sway + side * (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.31;
+      if (Math.hypot(px + Math.sin(a) * dist, pz + Math.cos(a) * dist - CZ) > RING - 6) continue;
+      want = a;
+      break;
     }
-    const mx = tx - j.x, mz = tz - j.z, m = Math.hypot(mx, mz), v = Math.min(m * 1.6, j.z < pz + 5 ? speed + 5 : speed);
+    const a = at + Math.max(-0.7, Math.min(0.7, wrap(want - at)));
+    const mx = px + Math.sin(a) * dist - j.x, mz = pz + Math.cos(a) * dist - j.z, m = Math.hypot(mx, mz), v = Math.min(m * 1.8, d < dist - 4 ? Math.max(speed, 14) : speed);
     if (m > 0.01) (j.x += (mx / m) * v * dt), (j.z += (mz / m) * v * dt);
     return v;
   };
   const rush = j.phase === 3 ? 0.75 : 1;
   switch (j.mode) {
     case "mitin": {
-      const v = hover(JEFA.dist, 6 + j.phase);
+      const v = hover(JEFA.dist, 8 + j.phase);
       face(5);
       j.clip = v > 4.2 ? "Reptar" : "Reposo";
       const g = Math.floor(now / 2.6) % 4;
       j.gesture = e.enraged ? "rugir" : j.laugh > 0 ? "jarras" : j.phase === 1 ? (["discurso", "senalar", "discurso", "aplaudir"] as const)[g] : j.phase === 2 ? (["senalar", "discurso", "punos", "senalar"] as const)[g] : "punos";
       if (j.next <= 0 && !e.enraged) {
         j.turn++;
-        if (j.phase === 1) go("lanza");
-        else if (j.phase === 2) go(j.turn % 2 ? "repta" : "acerca");
-        else go(j.turn % 3 === 2 ? "acerca" : "apunta");
-        if (j.phase === 2 && j.turn % 2) {
+        const next = PLAN[j.phase - 1][(j.turn - 1) % PLAN[0].length];
+        if (d < ROOM[next]) go("aleja"), (j.then = next);
+        else go(next);
+        if (next === "repta") {
           // Rodeo: pasa de un lado a otro de ti sin ponerse detrás
           j.a0 = Math.atan2(j.x - px, j.z - pz);
           j.a1 = (j.a0 > 0 ? -1 : 1) * 1.15;
         }
       }
+      break;
+    }
+    case "aleja": {
+      // Coge distancia antes de atacar. Si no lo consigue, lo deja para luego
+      // Escapa hacia el lado del ruedo opuesto a ti, rodeándote si estás en medio
+      const c = Math.hypot(px, pz - CZ) || 1, far = c < 3 ? 0 : (RING - 8) / c;
+      let gx = (far ? -px * far : Math.sin(j.yaw) * -20) - j.x, gz = (far ? -(pz - CZ) * far : Math.cos(j.yaw) * -20) + CZ - j.z;
+      const g = Math.hypot(gx, gz) || 1;
+      (gx /= g), (gz /= g);
+      const ahead = gx * dx + gz * dz, off = gx * dz - gz * dx;
+      if (ahead > 0 && Math.abs(off) < 6 && d < 10) {
+        // off > 0: quedas a un lado del camino; se desvía hacia el otro
+        const k = (off >= 0 ? 1 : -1) * (1.8 - Math.abs(off) / 5), x = gx;
+        gx += gz * k;
+        gz -= x * k;
+        const n = Math.hypot(gx, gz) || 1;
+        (gx /= n), (gz /= n);
+      }
+      const v = 21 * Math.min(1, 0.4 + j.t * 2);
+      j.x += gx * v * dt;
+      j.z += gz * v * dt;
+      face(6);
+      j.clip = "Reptar";
+      j.gesture = "senalar";
+      if (d >= ROOM[j.then]) {
+        go(j.then);
+        if (j.then === "repta") {
+          j.a0 = Math.atan2(j.x - px, j.z - pz);
+          j.a1 = (j.a0 > 0 ? -1 : 1) * 1.15;
+        }
+      } else if (j.t > 3) go("mitin"), j.turn--, (j.next = 0.8);
       break;
     }
     case "lanza": {
@@ -114,7 +158,7 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
       j.gesture = "lanzar";
       j.k = Math.min(1, j.t / 0.9);
       if (j.k > 0.6 && !j.done) (j.done = true), (fan = 5);
-      if (j.t > 1.25) go("mitin"), (j.next = 3.6);
+      if (j.t > 1.25) go("mitin"), (j.next = 3.2);
       break;
     }
     case "ruge": {
@@ -125,7 +169,7 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
       break;
     }
     case "repta": {
-      const u = Math.min(1, j.t / 2.4), a = j.a0 + (j.a1 - j.a0) * u * u * (3 - 2 * u), r = JEFA.dist - 1;
+      const u = Math.min(1, j.t / 2.4), a = j.a0 + (j.a1 - j.a0) * u * u * (3 - 2 * u), r = JEFA.dist - 2;
       const tx = px + Math.sin(a) * r, tz = pz + Math.cos(a) * r, k = Math.min(1, dt * 5);
       j.x += (tx - j.x) * k;
       j.z += (tz - j.z) * k;
@@ -166,7 +210,7 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
       const me = ((to - j.a0 - tail) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2);
       if (d < JEFA.tail.reach && ((me > j.was && me <= a + 0.2) || tailHits(px, pz))) hurt(px, pz, now, dx * 0.7 + dz * 0.75, dz * 0.7 - dx * 0.75, true); // hacia fuera y en el sentido en que barre
       j.was = a;
-      if (u >= 1) (j.yaw = wrap(j.yaw)), go("mitin"), (j.next = j.phase === 3 ? 2 : 3.2);
+      if (u >= 1) (j.yaw = wrap(j.yaw)), go("mitin"), (j.next = j.phase === 3 ? 2.4 : 3.4);
       break;
     }
     case "apunta": {
@@ -188,7 +232,7 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
       j.clip = "Embestida";
       j.time = Math.min(1.05, 0.5 + j.t * 2.4);
       j.gesture = "rugir";
-      const v = JEFA.charge.speed * Math.min(1, 0.3 + j.t * 4);
+      const v = JEFA.charge.speed * Math.min(1, 0.5 + j.t * 5);
       j.x += j.dx * v * dt;
       j.z += j.dz * v * dt;
       if (Math.random() < dt * 25) vfx("hitEnemy", j.x - j.dx * 2, 0.3, j.z - j.dz * 2);
@@ -215,13 +259,13 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
       j.clip = "Golpe_recibido";
       j.time = 0.22 + Math.sin(j.t * 5) * 0.06;
       j.gesture = "susto";
-      if (j.t > JEFA.charge.stun) go("mitin"), (j.next = 2.6);
+      if (j.t > JEFA.charge.stun) go("mitin"), (j.next = j.phase === 3 ? 2.4 : 3.6);
       break;
     }
   }
   keep(RING - 4.4);
   j.rage += ((j.phase === 3 || e.enraged || j.mode === "ruge" ? 1 : 0) - j.rage) * Math.min(1, dt * 5);
-  return { x: j.x, z: j.z, shoot: j.mode !== "aturdida" && j.mode !== "embiste" && j.mode !== "giro", fan };
+  return { x: j.x, z: j.z, shoot: j.mode !== "aturdida" && j.mode !== "embiste" && j.mode !== "giro" && d > 8, fan };
 }
 
 // Su cuerpo de verdad, de la cabeza a la punta de la cola: puntos medidos desde ella (f hacia delante, s de
@@ -268,7 +312,7 @@ export function pushJefa(p: { x: number; z: number }, now: number) {
     else if (deep <= 0.005) break;
   }
   // Al embestir va tan rápida que te aparta en varios fotogramas, sin dar un salto de golpe
-  const gone = Math.hypot(p.x - x0, p.z - z0), lim = 34 * dt;
+  const gone = Math.hypot(p.x - x0, p.z - z0), lim = 40 * dt;
   if (charge && gone > lim && gone > 0) (p.x = x0 + ((p.x - x0) * lim) / gone), (p.z = z0 + ((p.z - z0) * lim) / gone);
   return gone > 0;
 }
