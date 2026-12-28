@@ -41,13 +41,12 @@ export function resetJefa(id: string) {
 const go = (m: Mode) => {
   Object.assign(jefa, { mode: m, t: 0, done: false, time: null, k: 0, ring: 0, lane: 0 });
 };
-function hurt(px: number, pz: number, now: number, kx: number, kz: number, fly = false) {
+function hurt(px: number, pz: number, now: number, kx: number, kz: number, speed: number, up?: number, turns?: number) {
   if (playerSafe() || now - jefa.hurtAt < 1.2) return;
   jefa.hurtAt = now;
   jefa.laugh = 1.6;
-  const k = Math.hypot(kx, kz) || 1;
-  if (fly) throwPlayer(kx, kz, 11), (plaza.shake = 1.2);
-  else Object.assign(knock, { x: (kx / k) * 13, z: (kz / k) * 13, t: 0.28 });
+  throwPlayer(kx, kz, speed, up, turns); // sales volando
+  plaza.shake = 1.2;
   const st = useArcadeGame.getState();
   vfx("hitPlayer", px, 1, pz);
   useAudio.getState().playPlayerDamage();
@@ -208,7 +207,7 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
       j.ring = 1;
       j.yaw = j.a0 + a;
       const me = ((to - j.a0 - tail) % (Math.PI * 2) + Math.PI * 4) % (Math.PI * 2);
-      if (d < JEFA.tail.reach && ((me > j.was && me <= a + 0.2) || tailHits(px, pz))) hurt(px, pz, now, dx * 0.7 + dz * 0.75, dz * 0.7 - dx * 0.75, true); // hacia fuera y en el sentido en que barre
+      if (d < JEFA.tail.reach && ((me > j.was && me <= a + 0.2) || tailHits(px, pz))) hurt(px, pz, now, dx * 0.7 + dz * 0.75, dz * 0.7 - dx * 0.75, 11); // hacia fuera y en el sentido en que barre
       j.was = a;
       if (u >= 1) (j.yaw = wrap(j.yaw)), go("mitin"), (j.next = j.phase === 3 ? 2.4 : 3.4);
       break;
@@ -240,7 +239,7 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
       const ahead = Math.max(0, Math.min(2.2, dx * j.dx + dz * j.dz));
       if (Math.hypot(dx - j.dx * ahead, dz - j.dz * ahead) < JEFA.charge.hit) {
         const side = dx * j.dz - dz * j.dx >= 0 ? 1 : -1;
-        hurt(px, pz, now, j.dz * side, -j.dx * side);
+        hurt(px, pz, now, j.dz * side + j.dx * 0.6, -j.dx * side + j.dz * 0.6, 13, 9, 1); // a un lado y hacia delante, más bajo que con la cola
       }
       // Se estrella si va contra la barrera; si solo la roza, resbala por ella y sigue
       const out = (j.x * j.dx + (j.z - CZ) * j.dz) / (Math.hypot(j.x, j.z - CZ) || 1);
@@ -271,7 +270,6 @@ export function stepJefa(e: Enemy, px: number, pz: number, dt: number, now: numb
 // Su cuerpo de verdad, de la cabeza a la punta de la cola: puntos medidos desde ella (f hacia delante, s de
 // lado). Los pone JefaViva en cada fotograma según el esqueleto, así el choque coincide con lo que se ve
 export const jefaBody: { f: number; s: number; r: number }[] = [];
-const knock = { x: 0, z: 0, t: 0 };
 let last = 0;
 const MAX = RING - 2; // hasta donde llega el soldado
 // El cuerpo entero es sólido: no se puede atravesar, ni andando ni rodando. Dos excepciones para que se
@@ -279,14 +277,7 @@ const MAX = RING - 2; // hasta donde llega el soldado
 export function pushJefa(p: { x: number; z: number }, now: number) {
   const dt = Math.min(0.1, Math.max(0, now - last)), x0 = p.x, z0 = p.z;
   last = now;
-  if (!useArcadeGame.getState().enemies.some((e) => e.type === "boss")) return (knock.t = 0), false;
-  if (knock.t > 0) {
-    // El golpe te lanza
-    const k = Math.min(dt, knock.t);
-    p.x += knock.x * k;
-    p.z += knock.z * k;
-    knock.t -= dt;
-  }
+  if (!useArcadeGame.getState().enemies.some((e) => e.type === "boss")) return false;
   const c = Math.cos(jefa.yaw), s = Math.sin(jefa.yaw), charge = jefa.mode === "embiste";
   const side = (p.x - jefa.x) * jefa.dz - (p.z - jefa.z) * jefa.dx >= 0 ? 1 : -1;
   for (let n = 0; n < 5; n++) {
