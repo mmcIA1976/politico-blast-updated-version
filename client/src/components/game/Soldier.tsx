@@ -8,6 +8,7 @@ import { muzzleOffset, playerDodge, playerFall, playerFly, playerGrab, playerSli
 import { playerBump } from "./solidMap";
 import { kinded, uFire } from "./surface";
 import { toonRamp } from "./comic";
+import { eject, puff } from "./SoldierFx";
 import { pickLamps } from "./lampLights";
 import { SOLDIER_TEX, soldierMaterial } from "./soldierSkin";
 import { SCALE, makeSoldierRig, poseSoldier, type SoldierInput, type SoldierMode } from "./soldierPose";
@@ -42,7 +43,7 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     }
     return { root, rig, flag: attachFlag(rig.B.head) };
   }, [scene, sheets]);
-  const s = useRef({ x: playerWorldPosition.x, z: playerWorldPosition.z, vx: 0, vz: 0, bullet: null as unknown, ride: rideFx.shot, shooting: 0, flash: 0, light: 0, wave: 0, lamps: true });
+  const s = useRef({ x: playerWorldPosition.x, z: playerWorldPosition.z, vx: 0, vz: 0, bullet: null as unknown, ride: rideFx.shot, shooting: 0, flash: 0, light: 0, wave: 0, lamps: true, step: 0 });
   useEffect(() => () => void (uFire.value.w = 0), []);
   const input = useMemo<SoldierInput>(() => ({ mode, vx: 0, vz: 0, aim: false, shots: 0, tuck: 0, flail: 0, bank: 0 }), [mode]);
 
@@ -94,6 +95,24 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     w.wave += dt * (5 + wind * 11);
     flag.cloth.rotation.y = Math.sin(w.wave) * 0.22 + wind * 0.25;
 
+    if (body.current && (foot || mode === "techo")) {
+      const M = body.current.matrixWorld;
+      body.current.updateWorldMatrix(true, false);
+      if (shot) {
+        // El casquillo sale por la ventana del fusil, a un lado
+        tip.set(0.08, 0.15, 0.2).applyQuaternion(rig.gunQ).add(rig.gunP).applyMatrix4(M);
+        side.set(1, 0, 0).applyQuaternion(rig.gunQ).transformDirection(M);
+        eject(tip.x, tip.y, tip.z, side.x, side.z, input.vx, input.vz, size * SCALE * 1.25);
+      }
+      // Polvo en cada pisada cuando corre
+      const step = Math.floor(rig.st.phase * 2), speed = Math.hypot(input.vx, input.vz);
+      if (foot && step !== w.step && speed > 3.5 && !input.tuck) {
+        tip.copy(rig.footP[step ? 0 : 1]).applyMatrix4(M);
+        for (let i = 0; i < 3; i++) puff(tip.x + (Math.random() - 0.5) * 0.3, tip.z + (Math.random() - 0.5) * 0.3, -input.vx * 0.1 + (Math.random() - 0.5) * 1.6, -input.vz * 0.1 + (Math.random() - 0.5) * 1.6, 0.09 + Math.random() * 0.11, i * 0.02);
+      }
+      w.step = step;
+    }
+
     // Boca del fusil: de ahí salen el fogonazo y las balas dibujadas
     if (!body.current) return;
     if (foot) {
@@ -132,7 +151,7 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     </group>
   );
 }
-const tip = new THREE.Vector3();
+const tip = new THREE.Vector3(), side = new THREE.Vector3();
 
 // La llama del fogonazo: una lengua de fuego hacia delante y una estrella alrededor de la bocacha, en tres capas
 // (naranja, amarillo y blanco). Todo en una sola malla

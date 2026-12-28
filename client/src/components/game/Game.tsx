@@ -1,3 +1,4 @@
+import { SoldierFx } from "./SoldierFx";
 import { CrabOverlay, CrabStage } from "./CrabScene";
 import { IntroOverlay, IntroStage } from "./IntroScene";
 import { Manholes } from "./Manholes";
@@ -126,6 +127,7 @@ export function Game() {
           <Lights />
           <AutoQuality mobile={isMobile} />
           <VfxManager />
+          <SoldierFx />
           
           <Suspense fallback={null}>
             {riding ? (

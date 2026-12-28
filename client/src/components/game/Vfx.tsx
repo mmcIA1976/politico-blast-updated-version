@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { burst } from "./SoldierFx";
 import {
   BatchedRenderer,
   ParticleSystem,
@@ -30,6 +31,7 @@ export type VfxKind = "muzzle" | "hitPlayer" | "hitEnemy" | "explosion";
 type Req = { kind: VfxKind; x: number; y: number; z: number; dx: number; dz: number; scale: number };
 const queue: Req[] = [];
 export function vfx(kind: VfxKind, x: number, y: number, z: number, dx = 0, dz = 1, scale = 1) {
+  if (kind === "hitEnemy") burst(x, y, z, dx, dz, 8);
   if (queue.length < 64) queue.push({ kind, x, y, z, dx, dz, scale });
 }
 
