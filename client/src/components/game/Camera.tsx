@@ -1,8 +1,9 @@
+import { cityTheme } from "./cityThemes";
 import { jefa } from "./jefa";
 import { plaza as shaking } from "./plaza";
 import { grab } from "./grab";
 import { lowCamera } from "./arrival";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -13,18 +14,32 @@ const LOW_CAM = { y: 3.4, z: -7.5 };
 const LOW_LOOK = { y: 3, z: 12 };
 
 // Más temblor cuando la jefa ruge o se estrella
+// Vista normal de las ciudades: unos 35 grados de inclinación (antes, 45, casi desde arriba)
+export const CITY_CAM = { y: 13, z: -13.5, look: 5 };
 export const PLAZA_CAM = { y: 12.5, z: -14.5, look: 11 };
 
 export function Camera() {
   const { camera } = useThree();
-  const { phase, level } = useArcadeGame();
+  const { phase, level } = useArcadeGame(), riding = useArcadeGame((s) => !!s.ride || s.launching);
   
-  const smoothCamPos = useRef(new THREE.Vector3(0, 16, -11));
+  const smoothCamPos = useRef(new THREE.Vector3(0, CITY_CAM.y, CITY_CAM.z));
   const smoothLookAt = useRef(new THREE.Vector3(0, 0, 0));
   const look = useRef(new THREE.Vector3());
   const initialized = useRef(false);
   const wide = useRef(0);
   
+  // En las ciudades no se dibuja lo que la niebla ya tapa por completo: con la cámara más baja se ve mucho más lejos
+  const theme = level <= 6 ? cityTheme(level) : null, reach = theme && !riding ? theme.fog[1] + 4 : 500;
+  useEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    cam.far = phase === "playing" || phase === "paused" ? reach : 500;
+    cam.updateProjectionMatrix();
+    return () => {
+      cam.far = 500;
+      cam.updateProjectionMatrix();
+    };
+  }, [camera, phase, reach]);
+
   useFrame((_, delta) => {
     if (phase !== "playing") return;
     
@@ -33,9 +48,9 @@ export function Camera() {
     
     const isBossLevel = level === 7 || level === 14;
     const plaza = level === 7; // en la plaza la cámara va más baja, para que se vean las gradas
-    const cameraHeight = plaza ? PLAZA_CAM.y : isBossLevel ? 22 : 16;
-    const cameraOffset = plaza ? PLAZA_CAM.z : isBossLevel ? -16 : -11;
-    const ahead = plaza ? PLAZA_CAM.look : 5;
+    const cameraHeight = plaza ? PLAZA_CAM.y : isBossLevel ? 22 : CITY_CAM.y;
+    const cameraOffset = plaza ? PLAZA_CAM.z : isBossLevel ? -16 : CITY_CAM.z;
+    const ahead = plaza ? PLAZA_CAM.look : CITY_CAM.look;
     // Si la jefa se queda detrás de ti, la cámara se aleja para que la sigas viendo
     const behind = plaza && jefa.id ? Math.max(0, Math.min(24, playerWorldPosition.z - jefa.z + 4)) : 0;
     wide.current += (behind - wide.current) * (1 - Math.exp(-smoothDelta * 4));
@@ -71,8 +86,8 @@ export function Camera() {
     camera.position.copy(smoothCamPos.current);
     look.current.copy(smoothLookAt.current);
     if (low > 0) {
-      camera.position.y += (LOW_CAM.y - 16) * low;
-      camera.position.z += (LOW_CAM.z + 11) * low;
+      camera.position.y += (LOW_CAM.y - CITY_CAM.y) * low;
+      camera.position.z += (LOW_CAM.z - CITY_CAM.z) * low;
       look.current.y += LOW_LOOK.y * low;
       look.current.z += (LOW_LOOK.z - 5) * low;
     }

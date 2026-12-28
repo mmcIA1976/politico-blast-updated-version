@@ -1,3 +1,4 @@
+import { CITY_CAM } from "./Camera";
 import { useEffect, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
@@ -78,7 +79,7 @@ function Stage({ playing }: { playing: boolean }) {
     const breath = Math.sin(t * 1.7) * 0.025 * (1 - up);
     const hit = (from: number) => (t > from && t < from + 0.4 ? (1 - (t - from) / 0.4) * 0.05 : 0);
     const shake = Math.sin(t * 70) * (hit(9.25) + hit(10.95) + hit(SCENE.burst) * 2);
-    a.eye.set(0.25 * (1 - rise), lerp(lerp(0.75, 1.95, up) + watch * 3.4 + breath + shake, 16, 1 - (1 - rise) * (1 - high)), lerp(PZ + 0.1, PZ - 11, rise));
+    a.eye.set(0.25 * (1 - rise), lerp(lerp(0.75, 1.95, up) + watch * 3.4 + breath + shake, CITY_CAM.y, 1 - (1 - rise) * (1 - high)), lerp(PZ + 0.1, PZ + CITY_CAM.z, rise));
     a.look.set(-0.2 * (1 - rise), lerp(lerp(1.35, 1.5, up) + 0.4 * smooth(t, 9.8, 10.9) * (1 - smooth(t, 11.5, 12.3)) + watch * 2.3, 0, rise), lerp(POL.z, PZ + 5, rise) + Math.sin(Math.min(1, rise * 1.15) * Math.PI) * 17 * (rise < 0.87 ? 1 : 0)); // mientras sube, lo sigue con la vista
     camera.position.copy(a.eye);
     camera.lookAt(a.look);

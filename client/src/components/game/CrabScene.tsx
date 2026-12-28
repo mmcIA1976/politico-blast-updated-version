@@ -1,3 +1,4 @@
+import { CITY_CAM } from "./Camera";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
@@ -163,7 +164,7 @@ function Stage() {
     pos.set(-lx * S, ly * S, g.position.z - lz * S);
     a.look.set(0, ty * S, g.position.z);
     // Al final sube a la vista del juego
-    pos.lerp(a.base.set(a.x, 16, a.z - 11), rise);
+    pos.lerp(a.base.set(a.x, CITY_CAM.y, a.z + CITY_CAM.z), rise);
     a.look.lerp(a.base.set(a.x, 0, a.z + 5), rise);
     pos.y += shakeAt(t) * (1 - rise * 0.6);
     camera.position.copy(pos);

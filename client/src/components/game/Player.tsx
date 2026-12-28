@@ -24,6 +24,8 @@ const ROLL_TIME = 0.42;
 const ROLL_DIST = 4.2;
 const ROLL_COOLDOWN = 0.55;
 const ROLL_PIVOT = 0.9;
+// Tamaño del soldado: en las ciudades, un 15 % más grande; en la plaza, más, porque la cámara está lejos
+const playerSize = (level: number) => (level === 7 || level === 14 ? 1.4 : 1.15);
 const flyAxis = new THREE.Vector3();
 
 enum Controls {
@@ -356,7 +358,7 @@ export function Player() {
       meshRef.current.visible = left <= 0 || Math.sin(left * 34) > -0.35;
     } else if (!meshRef.current.visible) meshRef.current.visible = true;
 
-    const playerScale = (level === 7 || level === 14) ? 1.4 : 1;
+    const playerScale = playerSize(level);
     meshRef.current.scale.set(playerScale, playerScale, playerScale);
     
     const baseSpeed = 10.8; // más ágil (antes 8,6; al principio 7)
@@ -521,9 +523,12 @@ export function Player() {
     <>
       <group ref={meshRef} position={[0, 0.5, 0]} visible={!launching}>
         {/* Pivote a media altura para la voltereta lateral */}
-        <group ref={rollRef} position={[0, ROLL_PIVOT, 0]}>
-          <group position={[0, -ROLL_PIVOT, 0]}>
-            <Soldier />
+        {/* Al agrandarlo, los pies siguen a ras de suelo */}
+        <group position={[0, 0.5 - 0.5 / playerSize(level), 0]}>
+          <group ref={rollRef} position={[0, ROLL_PIVOT, 0]}>
+            <group position={[0, -ROLL_PIVOT, 0]}>
+              <Soldier />
+            </group>
           </group>
         </group>
       </group>

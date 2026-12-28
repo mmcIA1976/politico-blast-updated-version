@@ -63,7 +63,9 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     // Velocidad de verdad: lo que ha avanzado desde el fotograma anterior
     const dx = playerWorldPosition.x - w.x, dz = playerWorldPosition.z - w.z;
     (w.x = playerWorldPosition.x), (w.z = playerWorldPosition.z);
-    const jump = Math.hypot(dx, dz) > 2, k = delta > 0.001 ? 1 / delta : 0;
+    const jump = Math.hypot(dx, dz) > 2;
+    // Cuanto más grande se ve, más corta le sale la zancada en proporción
+    const e0 = body.current?.matrixWorld.elements, size = e0 ? Math.hypot(e0[0], e0[1], e0[2]) / SCALE : 1, k = delta > 0.001 ? 1 / delta / Math.max(0.5, size) : 0;
     input.vx = foot && !jump ? dx * k : 0;
     input.vz = foot && !jump ? dz * k : 0;
     if (foot) {
