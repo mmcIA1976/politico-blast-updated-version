@@ -82,13 +82,13 @@ export const Motorbike = forwardRef<THREE.Group[], { color?: string }>(function 
       {/* Faro y manillar */}
       <P geo={G.light} color="#c9ccd6" at={[0, 1.15, 0.98]} />
       <mesh geometry={G.lens} material={glow} position={[0, 1.15, 1.06]} />
-      <P geo={G.tube} color="#2b2830" at={[0, 1.36, 0.72]} scale={[0.035, 1.0, 0.035]} rot={[0, 0, Math.PI / 2]} />
-      <P geo={G.tube} color="#1e1b22" at={[0.5, 1.36, 0.72]} scale={[0.055, 0.2, 0.055]} rot={[0, 0, Math.PI / 2]} />
-      <P geo={G.tube} color="#1e1b22" at={[-0.5, 1.36, 0.72]} scale={[0.055, 0.2, 0.055]} rot={[0, 0, Math.PI / 2]} />
-      <P geo={G.ball} color="#c9ccd6" at={[0.42, 1.45, 0.66]} scale={[0.07, 0.05, 0.03]} />
-      <P geo={G.ball} color="#c9ccd6" at={[-0.42, 1.45, 0.66]} scale={[0.07, 0.05, 0.03]} />
+      <P geo={G.tube} color="#2b2830" at={[0, 1.36, 0.6]} scale={[0.035, 1.0, 0.035]} rot={[0, 0, Math.PI / 2]} />
+      <P geo={G.tube} color="#1e1b22" at={[0.5, 1.36, 0.6]} scale={[0.055, 0.2, 0.055]} rot={[0, 0, Math.PI / 2]} />
+      <P geo={G.tube} color="#1e1b22" at={[-0.5, 1.36, 0.6]} scale={[0.055, 0.2, 0.055]} rot={[0, 0, Math.PI / 2]} />
+      <P geo={G.ball} color="#c9ccd6" at={[0.42, 1.45, 0.54]} scale={[0.07, 0.05, 0.03]} />
+      <P geo={G.ball} color="#c9ccd6" at={[-0.42, 1.45, 0.54]} scale={[0.07, 0.05, 0.03]} />
       {/* Estriberas */}
-      <P geo={G.tube} color="#8a8d99" at={[0, 0.42, -0.1]} scale={[0.035, 0.85, 0.035]} rot={[0, 0, Math.PI / 2]} line={0.03} />
+      <P geo={G.tube} color="#8a8d99" at={[0, 0.58, -0.08]} scale={[0.035, 0.85, 0.035]} rot={[0, 0, Math.PI / 2]} line={0.03} />
     </group>
   );
 });

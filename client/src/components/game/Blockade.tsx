@@ -214,7 +214,7 @@ export function Blockade() {
               <Helicopter ref={heliRotors} />
               {launching && (
                 <group position={[0.62, 0.6, 0.35]} scale={0.8}>
-                  <Soldier riding noFlag />
+                  <Soldier mode="heli" noFlag />
                 </group>
               )}
             </group>
@@ -224,7 +224,7 @@ export function Blockade() {
               <CarSunroof />
               {launching && (
                 <group position={[0, 1.42, -0.55]}>
-                  <Soldier riding standing />
+                  <Soldier mode="techo" />
                 </group>
               )}
             </>
@@ -233,7 +233,7 @@ export function Blockade() {
               <ElectricScooter ref={wheels} />
               {launching && (
                 <group position={[0, 0.8, -0.05]}>
-                  <Soldier riding standing />
+                  <Soldier mode="patin" />
                 </group>
               )}
             </>
@@ -242,7 +242,7 @@ export function Blockade() {
               <Motorbike ref={wheels} />
               {launching && (
                 <group position={[0, RIDER_Y, -0.32]}>
-                  <Soldier riding />
+                  <Soldier mode="moto" />
                 </group>
               )}
             </>

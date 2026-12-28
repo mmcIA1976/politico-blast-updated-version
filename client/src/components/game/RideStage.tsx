@@ -2262,7 +2262,7 @@ export function RideStage() {
             <group scale={0.77}>
               <Helicopter ref={rotors} />
               <group position={[0.62, 0.6, 0.35]} scale={0.8}>
-                <Soldier riding noFlag />
+                <Soldier mode="heli" noFlag />
               </group>
             </group>
           ) : carRide ? (
@@ -2270,21 +2270,21 @@ export function RideStage() {
               <KenneyCar model="hatchback-sports" />
               <CarSunroof />
               <group position={[0, 1.42, -0.55]}>
-                <Soldier riding standing />
+                <Soldier mode="techo" />
               </group>
             </>
           ) : scooter ? (
             <>
               <ElectricScooter ref={wheels} />
               <group position={[0, 0.8, -0.05]}>
-                <Soldier riding standing />
+                <Soldier mode="patin" />
               </group>
             </>
           ) : (
             <>
               <Motorbike ref={wheels} />
               <group position={[0, RIDER_Y, -0.32]}>
-                <Soldier riding />
+                <Soldier mode="moto" />
               </group>
             </>
           )}
