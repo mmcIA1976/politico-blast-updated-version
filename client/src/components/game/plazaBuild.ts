@@ -99,7 +99,7 @@ const shawl = (w: number, h: number) => {
 };
 
 export function makePlaza() {
-  const b = builder(), near = builder(), wood = builder(), rnd = seeded(11);
+  const b = builder(), near = builder(), wood = builder(), stone = builder(), rnd = seeded(11);
   const front = (a: number) => Math.sin(a) < -0.3; // lado de la cámara
   const gateGap = (a: number, r: number, w: number) => Math.sin(a) > 0 && Math.abs(Math.cos(a) * r) < w;
 
@@ -135,7 +135,7 @@ export function makePlaza() {
 
   // ---- Callejón y contrabarrera ----
   const band = (pts: [number, number][], start: number, len: number, color: string) =>
-    b.shape(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), Math.max(6, Math.round((len / TAU) * 96)), start, len), [0, 0, CZ], [1, 1, 1], color, 0);
+    stone.shape(new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), Math.max(6, Math.round((len / TAU) * 96)), start, len), [0, 0, CZ], [1, 1, 1], color, 0);
   const halves: [number, string, string, string][] = [[0, "#e9c46a", "#c99a3e", "#ffe3a0"], [Math.PI, "#9aa2c2", "#6d759a", "#c3caea"]]; // sol y sombra: asiento, contrahuella y canto
   const wallY = 2.45, r0 = R + 2;
   for (const [s, seat, riser, lip] of halves) {
@@ -162,10 +162,10 @@ export function makePlaza() {
   for (const a of AISLES) {
     for (let i = 0; i < ROWS; i++) {
       const r = r0 + i * 1.5, y = 1.6 + (i + 1) * 0.85;
-      slab(b, r + 0.75, a, [AISLE_W, 0.06, 1.5], y + 0.03, "#f1e7d2", 0);
-      slab(b, r - 0.36, a, [AISLE_W, 0.45, 0.72], y - 0.6, "#f1e7d2", 0.02);
-      slab(b, r - 0.7, a, [AISLE_W, 0.07, 0.08], y - 0.37, "#c4121f");
-      slab(b, r + 0.03, a, [AISLE_W, 0.07, 0.08], y + 0.05, "#c4121f");
+      slab(stone, r + 0.75, a, [AISLE_W, 0.06, 1.5], y + 0.03, "#f1e7d2", 0);
+      slab(stone, r - 0.36, a, [AISLE_W, 0.45, 0.72], y - 0.6, "#f1e7d2", 0.02);
+      slab(stone, r - 0.7, a, [AISLE_W, 0.07, 0.08], y - 0.37, "#c4121f");
+      slab(stone, r + 0.03, a, [AISLE_W, 0.07, 0.08], y + 0.05, "#c4121f");
       if (i % 2 === 0) slab(b, r + 0.7, a, [0.07, 1.05, 0.07], y + 0.52, "#2c2430");
     }
     const len = Math.hypot(ROWS * 1.5 - 1.5, (ROWS - 1) * 0.85);
@@ -354,5 +354,5 @@ export function makePlaza() {
     for (const u of [-1.4, 1.4]) b.glow(win.clone().scale(1.2, 2.6, 1).rotateY(UP - a), [Math.cos(a) * 96.6 + Math.sin(a) * u, h + 4, CZ + Math.sin(a) * 96.6 - Math.cos(a) * u], [1, 1, 1], "#ffcf6b");
   }
   b.setGlowColors(null);
-  return { main: b.build(), near: near.build(), wood: wood.build(), signs: mergeGeometries(signs)! };
+  return { main: b.build(), near: near.build(), wood: wood.build(), stone: stone.build(), signs: mergeGeometries(signs)! };
 }

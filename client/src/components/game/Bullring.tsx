@@ -7,7 +7,7 @@ import { CZ, GATE, RING, glare, plaza } from "./plaza";
 import { PlazaCrowd } from "./PlazaCrowd";
 import { PlazaLights } from "./PlazaLights";
 import { useTexture } from "@react-three/drei";
-import { PBR, pbrTexture, sandMaterial, woodMaterial } from "./pbr";
+import { PBR, pbrTexture, sandMaterial, stoneMaterial, woodMaterial } from "./pbr";
 import { makePlaza, signTexture } from "./plazaBuild";
 
 // Plaza de toros para el jefe final: el edificio se construye en plazaBuild.ts, el público está en
@@ -21,7 +21,8 @@ export function Bullring({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
   const geo = useMemo(() => (built ??= makePlaza()), []);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp, side: THREE.DoubleSide }), []);
-  const [sand, ring, wood] = useTexture([PBR.sand, PBR.ring, PBR.wood]);
+  const [sand, ring, wood, stone] = useTexture([PBR.sand, PBR.ring, PBR.wood, PBR.stone]);
+  const stoneMat = useMemo(() => stoneMaterial(pbrTexture(stone, true, 4)), [stone]);
   const [woodMat, doorMat] = useMemo(() => {
     const t = pbrTexture(wood, true, 8);
     return [woodMaterial(t), woodMaterial(t, "#a5222a")];
@@ -62,6 +63,8 @@ export function Bullring({ theme }: { theme: CityTheme }) {
         </group>
       ))}
       <mesh material={sandMat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, CZ]} receiveShadow><circleGeometry args={[RING + 0.1, 96]} /></mesh>
+      <mesh geometry={geo.stone.fill} material={stoneMat} receiveShadow />
+      <mesh geometry={geo.stone.ink} material={inkMat} />
       <mesh geometry={geo.wood.fill} material={woodMat} receiveShadow />
       <mesh geometry={geo.wood.ink} material={inkMat} />
       <mesh geometry={geo.signs} material={signMat} />
@@ -84,4 +87,4 @@ export function Bullring({ theme }: { theme: CityTheme }) {
     </>
   );
 }
-useTexture.preload([PBR.sand, PBR.ring, PBR.wood]);
+useTexture.preload([PBR.sand, PBR.ring, PBR.wood, PBR.stone]);

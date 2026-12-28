@@ -4,7 +4,7 @@ import { CZ, RING, glare } from "./plaza";
 
 // Materiales PBR: relieve y brillo que responden a los focos y a los cohetes. Cada textura lleva el relieve en
 // rojo y verde, y en azul el tono (arena) o lo mate que es (caparazón). Fabricadas para el juego
-export const PBR = { sand: "/textures/pbr_arena.webp", ring: "/textures/pbr_ruedo.webp", shell: "/textures/pbr_caparazon.webp", wood: "/textures/pbr_madera.webp" };
+export const PBR = { sand: "/textures/pbr_arena.webp", ring: "/textures/pbr_ruedo.webp", shell: "/textures/pbr_caparazon.webp", wood: "/textures/pbr_madera.webp", stone: "/textures/pbr_piedra.webp" };
 const flood = { get value() { return glare.flood; }, set value(_) {} } as THREE.IUniform; // focos encendidos, de 0 a 1
 export function pbrTexture(t: THREE.Texture, tile: boolean, sharp: number) {
   t.colorSpace = THREE.NoColorSpace;
@@ -66,6 +66,38 @@ export function woodMaterial(wood: THREE.Texture, flat?: string) {
       .replace("#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * vec3(1., .9, .8) * (.1 + .3 * uFlood);\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => `maderaPBR${flat ? 1 : 0}`;
+  return m;
+}
+
+// Piedra de las gradas: losas con juntas, poros, grietas y manchas. Relieve suave, que detrás está el público.
+// En los rincones (al pie de cada escalón) se junta la suciedad, y los cantos están gastados
+export function stoneMaterial(stone: THREE.Texture) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uStone: { value: stone }, uLow, uFlood: flood });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vAt;").replace("#include <begin_vertex>", `#include <begin_vertex>\nvAt = position - vec3(0., 0., ${CZ.toFixed(1)});`);
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uStone; uniform float uLow, uFlood; varying vec3 vAt; vec3 sn, face, along; bool top;")
+      .replace("#include <map_fragment>", `
+        float r = length(vAt.xz); along = vec3(vAt.z, 0., -vAt.x) / r;
+        face = normalize(cross(dFdx(vAt), dFdy(vAt)));
+        if (dot(face, (vec4(vViewPosition, 0.) * viewMatrix).xyz) < 0.) face = -face;
+        top = abs(face.y) > .6;
+        vec2 q = vec2(atan(-vAt.x, -vAt.z) * ${(RING + 6).toFixed(1)}, top ? r : -vAt.y) / 4.;
+        // Las coordenadas dan un salto detrás del palco: se mide el tamaño del dibujo sin ese salto
+        vec2 dx = dFdx(q), dy = dFdy(q); if (abs(dx.x) > 8.) dx.x = 0.; if (abs(dy.x) > 8.) dy.x = 0.;
+        sn = textureGrad(uStone, q, dx, dy).rgb;
+        float step = fract((r - ${(RING + 2).toFixed(1)}) / 1.5), up = fract((vAt.y - 1.6) / .85), dirt = top ? smoothstep(.86, 1., step) * .32 : smoothstep(.45, 0., up) * .22;
+        diffuseColor.rgb *= vec3(1.16, 1., .96) * (1. + (sn.b - .5) * 1.9) * (vAt.y > 1.7 ? 1. - dirt : 1.);`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness - (sn.b - .5) * .6, .6, 1.);")
+      .replace("#include <normal_fragment_maps>", `{
+        vec2 g = uLow < 1.5 ? (sn.xy * 2. - 1.) * 1.25 : vec2(0.); vec3 N = face;
+        N += top ? -along * g.x + vec3(vAt.x, 0., vAt.z) / r * g.y : -along * g.x - vec3(0., 1., 0.) * g.y;
+        normal = normalize((viewMatrix * vec4(N, 0.)).xyz);
+      }`)
+      .replace("#include <opaque_fragment>", "outgoingLight += diffuseColor.rgb * vec3(1., .94, .86) * (.06 + .2 * uFlood);\n#include <opaque_fragment>");
+  };
+  m.customProgramCacheKey = () => "piedraPBR";
   return m;
 }
 
