@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useQuality } from "./quality";
-import { AISLES, CZ, GALLERY, GATE, RING, ROWS, plaza, rowR, rowY, taken, type Mood } from "./plaza";
+import { AISLES, CZ, GALLERY, GATE, RING, ROWS, glare, plaza, rowR, rowY, taken, type Mood } from "./plaza";
 import { ACT, KINDS, S, faceAtlas, makePerson } from "./plazaPeople";
 
 // Público de la plaza. Las personas se fabrican en plazaPeople.ts; aquí se sientan en su sitio y se
@@ -48,6 +48,7 @@ const v4 = () => ({ value: new THREE.Vector4() }), v3 = () => ({ value: new THRE
 const U = {
   uT: { value: 0 }, uFriend: v4(), uFoe: v4(), uFaceFriend: v3(), uFaceFoe: v3(), uWave: { value: -9 }, uRage: { value: 0 }, uParty: { value: 0 },
   uAmb: { value: new THREE.Color() }, uFog: { value: new THREE.Color("#000") }, uFogR: { value: new THREE.Vector2(70, 170) }, uBeam: { value: new THREE.Vector2() },
+  uKey: { value: glare.key }, uFill: { value: glare.fill }, uFire: { value: glare.fire }, uFireDir: { value: glare.dir }, uFlood: { value: 1 },
 };
 const MOVE = /* glsl */ `
 uniform float uT, uWave, uRage; uniform vec4 uFriend, uFoe;
@@ -63,11 +64,15 @@ void pose(vec3 at, float seed, float side, out vec4 m, out float up, out float h
   hop = hop * .38 + ola * .42;
 }`;
 const LIGHT = /* glsl */ `
-uniform vec3 uAmb, uFog; uniform vec2 uFogR, uBeam; uniform float uRage;
-vec3 lit(vec3 c, float ramp, vec3 wp) {
+uniform vec3 uAmb, uFog, uKey, uFill, uFire, uFireDir; uniform vec2 uFogR, uBeam; uniform float uRage, uFlood;
+// Tres tonos, según lo de cara que esté a los focos de las torres
+float floods(vec3 n) { float d = max(dot(n, uKey), dot(n, uFill) * .85); return d > .42 ? 1.06 : d > .05 ? .84 : .6; }
+// Lo que le llega del resplandor de un cohete
+float glow(vec3 n) { float d = dot(n, uFireDir); return d > .45 ? 1. : d > 0. ? .6 : .2; }
+vec3 lit(vec3 c, float ramp, vec3 wp, float fire) {
   float a = atan(wp.x, wp.z - ${CZ.toFixed(1)});
   float b = max(cos(a - uBeam.x), cos(a - uBeam.y));
-  c *= uAmb * ramp * (1. + smoothstep(.965, .985, b) * .75); // focos que barren las gradas
+  c *= uAmb * ramp * (.34 + .66 * uFlood) * (1. + smoothstep(.965, .985, b) * .75) + uFire * fire * .85; // focos que barren las gradas
   c = mix(c, vec3(dot(c, vec3(.4, .5, .3))) * vec3(2.1, .28, .2), uRage * .62);
   return mix(c, uFog, smoothstep(uFogR.x, uFogR.y, distance(cameraPosition, wp)));
 }`;
@@ -171,7 +176,7 @@ function crowdMaterial(faces: THREE.Texture, ink = false) {
       ${LIGHT}
       void main() {
         #ifdef INK
-          gl_FragColor = vec4(lit(vec3(.008, .005, .007), 1., vP), 1.);
+          gl_FragColor = vec4(lit(vec3(.008, .005, .007), 1., vP, .5), 1.);
         #else
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP), c = vCol;
         if (!gl_FrontFacing) n = -n;
@@ -183,13 +188,13 @@ function crowdMaterial(faces: THREE.Texture, ink = false) {
           else if (k > 3.5 && k < 4.5) c = mix(c, min(c * 1.9 + .06, vec3(1.)), step(.88, fract(q.x * 13.)));
           else if (k > 4.5) { vec2 g = q.xy * 6.5 + vec2(floor(q.y * 6.5) * .5, 0.), w = fract(g) - .5; float a = atan(w.y, w.x), r = length(w); c = mix(c, r < .1 ? vec3(1., .75, .1) : vTwo, step(r, .23 + .09 * cos(a * 5.))); }
         }
-        float d = dot(n, normalize(vec3(-.35, .75, -.55))), ramp = d > .32 ? 1.04 : d > -.12 ? .84 : .62;
+        float d = max(dot(n, uKey), dot(n, uFill)), ramp = floods(n);
         if (vKind.x > 5.5 && vKind.x < 6.5) { vec4 t = texture2D(uMap, vUv); if (t.a < .02) discard; c = mix(c, t.rgb, smoothstep(.1, .55, t.a) * t.a / max(t.a, .001) * min(1., t.a * 1.15)); }
         else if (vKind.x > 1.5 && vKind.x < 2.5) c *= .86 + .3 * step(.55, fract((atan(vO.x, vO.z + .06) * 4.) + vO.y * 1.5)) * step(0., d); // mechones
         #ifdef RIM
           if (dot(n, v) < .27 && (vKind.x < 5.5 || vKind.x > 6.5)) c *= .14;
         #endif
-        gl_FragColor = vec4(lit(c, ramp * vKind.z, vP), 1.);
+        gl_FragColor = vec4(lit(c, ramp * vKind.z, vP, glow(n) * vKind.z), 1.);
         #endif
         #include <colorspace_fragment>
       }`,
@@ -218,7 +223,7 @@ function signMaterial(map: THREE.Texture) {
       ${LIGHT}
       void main() {
         vec3 c = vStick > .5 ? vec3(.12, .06, .03) : gl_FrontFacing ? texture2D(uMap, vUv).rgb : vec3(.3, .22, .14);
-        gl_FragColor = vec4(lit(c, 1.05, vP), 1.);
+        gl_FragColor = vec4(lit(c, 1.05, vP, .7), 1.);
         #include <colorspace_fragment>
       }`,
   });
@@ -399,6 +404,7 @@ export function PlazaCrowd() {
     U.uT.value = plaza.t;
     U.uWave.value = plaza.wave;
     U.uRage.value = plaza.rage;
+    U.uFlood.value = glare.flood;
     U.uAmb.value.copy(night);
     U.uBeam.value.set(plaza.t * 0.45, -plaza.t * 0.33 + 2);
     const fog = scene.fog as THREE.Fog | null;

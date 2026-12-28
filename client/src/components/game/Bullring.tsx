@@ -3,9 +3,11 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Ink, toonRamp } from "./comic";
 import type { CityTheme } from "./cityThemes";
-import { CZ, GATE, RING, plaza } from "./plaza";
+import { CZ, GATE, RING, glare, plaza } from "./plaza";
 import { PlazaCrowd } from "./PlazaCrowd";
 import { PlazaLights } from "./PlazaLights";
+import { useTexture } from "@react-three/drei";
+import { PBR, pbrTexture, sandMaterial } from "./pbr";
 import { makePlaza, signTexture } from "./plazaBuild";
 
 // Plaza de toros para el jefe final: el edificio se construye en plazaBuild.ts, el público está en
@@ -19,6 +21,8 @@ export function Bullring({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
   const geo = useMemo(() => (built ??= makePlaza()), []);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp, side: THREE.DoubleSide }), []);
+  const [sand, ring] = useTexture([PBR.sand, PBR.ring]);
+  const sandMat = useMemo(() => sandMaterial(pbrTexture(sand, true, 8), pbrTexture(ring, false, 4)), [sand, ring]);
   const signMat = useMemo(() => new THREE.MeshBasicMaterial({ map: signTexture(), color: "#e4dcd2" }), []);
   const nearSide = useRef<THREE.Group>(null);
   const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true }), []);
@@ -30,6 +34,9 @@ export function Bullring({ theme }: { theme: CityTheme }) {
     doors.current.forEach((d, i) => d && (d.rotation.y = (i ? 1 : -1) * plaza.gate * 1.75));
     // Con el jefe furioso se enrojece también el cielo
     fog.current?.color.copy(tones.calm).lerp(tones.rage, plaza.rage);
+    // Los fuegos tiñen un poco el cielo
+    if (fog.current) (fog.current.color.r += glare.fire.r * 0.026), (fog.current.color.g += glare.fire.g * 0.026), (fog.current.color.b += glare.fire.b * 0.026);
+    signMat.color.set("#e4dcd2").multiplyScalar(0.45 + 0.55 * glare.flood);
     if (scene.background instanceof THREE.Color) scene.background.copy(fog.current?.color ?? tones.calm);
   });
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
@@ -50,6 +57,7 @@ export function Bullring({ theme }: { theme: CityTheme }) {
           {g.glow && <mesh geometry={g.glow} material={glowMat} />}
         </group>
       ))}
+      <mesh material={sandMat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, CZ]} receiveShadow><circleGeometry args={[RING + 0.1, 96]} /></mesh>
       <mesh geometry={geo.signs} material={signMat} />
       {[-1, 1].map((s, i) => (
         <group key={s} ref={(el) => (doors.current[i] = el)} position={[s * GATE.half, 0, CZ + RING - 1]}>
@@ -71,3 +79,4 @@ export function Bullring({ theme }: { theme: CityTheme }) {
     </>
   );
 }
+useTexture.preload([PBR.sand, PBR.ring]);

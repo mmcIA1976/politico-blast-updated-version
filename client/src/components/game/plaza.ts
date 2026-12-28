@@ -1,3 +1,4 @@
+import { Color, Vector3 } from "three";
 import { useArcadeGame, type Enemy } from "@/lib/stores/useArcadeGame";
 import { stopSceneSfx } from "@/lib/retroSfx";
 
@@ -17,6 +18,16 @@ export const GALLERY = { n: 60, r: RING + 17.4, y: 10.35, h: 5.1, w: ((RING + 17
 // ¿Cae ahí una escalera o una boca? (a: ángulo; r: radio; fila)
 const off = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 export const taken = (a: number, r: number, row: number) => AISLES.some((q) => off(a, q) * r < AISLE_W / 2 + 0.45) || (row >= 3 && row <= 7 && VOMS.some((q) => off(a, q) * r < 2.3));
+
+// Luz de la plaza. key y fill: los focos de dos torres (hacia dónde están); flood: lo encendidos que están;
+// fire: el resplandor de cohetes y explosiones, con su color y la dirección de la que viene
+const from = (a: number, up: number) => new Vector3(Math.sin(a), up, Math.cos(a)).normalize();
+export const glare = { key: from(2.35, 1), fill: from(-0.6, 0.75), flood: 1, fire: new Color(0, 0, 0), dir: new Vector3(0, 1, 0) };
+// Fogonazo suelto (una explosión): ilumina desde ahí y se apaga solo
+export function flash(color: string, k: number, dx: number, dy: number, dz: number) {
+  glare.fire.set(color).multiplyScalar(k);
+  glare.dir.set(dx, dy, dz).normalize();
+}
 
 // Caras: 0 normal · 1 contento · 2 asustado · 3 abucheo · 4 alucinado
 export type Mood = { jump: number; arms: number; boo: number; scare: number; face: number; faceWas: number; faceAt: number; until: number };
@@ -58,6 +69,8 @@ export function resetPlaza() {
   Object.assign(plaza.friend, mood());
   Object.assign(plaza.foe, mood());
   goal.friend = goal.foe = SET.calm;
+  glare.flood = 1;
+  glare.fire.set(0, 0, 0);
 }
 
 // ---- Escena de entrada ---- segundos en que pasa cada cosa

@@ -1,0 +1,55 @@
+import * as THREE from "three";
+import { uLow } from "./surface";
+import { CZ, glare } from "./plaza";
+
+// Materiales PBR: relieve y brillo que responden a los focos y a los cohetes. Cada textura lleva el relieve en
+// rojo y verde, y en azul el tono (arena) o lo mate que es (caparazón). Fabricadas para el juego
+export const PBR = { sand: "/textures/pbr_arena.webp", ring: "/textures/pbr_ruedo.webp", shell: "/textures/pbr_caparazon.webp" };
+export function pbrTexture(t: THREE.Texture, tile: boolean, sharp: number) {
+  t.colorSpace = THREE.NoColorSpace;
+  t.flipY = false;
+  t.wrapS = t.wrapT = tile ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  t.anisotropy = sharp;
+  t.needsUpdate = true;
+  return t;
+}
+
+// La arena: granos y ondas en mosaico (a dos tamaños, para que no se repita) y, encima, las huellas y los
+// arrastres de todo el ruedo
+export function sandMaterial(sand: THREE.Texture, ring: THREE.Texture) {
+  const m = new THREE.MeshStandardMaterial({ color: "#e2b56a", roughness: 0.9, metalness: 0 });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uSand: { value: sand }, uRing: { value: ring }, uLow });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xz;");
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uSand, uRing; uniform float uLow; varying vec2 vAt; vec3 sa, sb, sr;")
+      .replace("#include <map_fragment>", `
+        sr = texture2D(uRing, (vAt - vec2(0., ${CZ.toFixed(1)})) / 72. + .5).rgb;
+        sa = texture2D(uSand, vAt / 5.).rgb;
+        sb = uLow < .5 ? texture2D(uSand, mat2(.8, .6, -.6, .8) * vAt / 13.7).rgb : vec3(.5);
+        diffuseColor.rgb *= vec3(1.24, 1.2, 1.1) * (1. + (sa.b - .5) * 1.25 + (sb.b - .5) * .5 + (sr.b - .5) * 1.7);`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness - (sa.b - .5) * .5, .5, 1.);")
+      .replace("#include <normal_fragment_maps>", `if (uLow < 1.5) {
+        vec2 g = (sa.xy - .5) * 3.2 + (sb.xy - .5) * 2.2 + (sr.xy - .5) * 2.6;
+        normal = normalize((viewMatrix * vec4(g.x, 1., g.y, 0.)).xyz);
+      }`);
+  };
+  m.customProgramCacheKey = () => "arenaPBR";
+  return m;
+}
+
+// El caparazón: surcos, poros y brillo de bicho. tint: lo que cada material cambia en su propio color
+export function shellPatch(s: { uniforms: Record<string, THREE.IUniform>; fragmentShader: string }) {
+  s.uniforms.uFlood = { get value() { return glare.flood; }, set value(_) {} } as THREE.IUniform;
+  s.fragmentShader = s.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform float uFlood;")
+    .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness * texture2D(normalMap, vNormalMapUv).b, .12, 1.);")
+    .replace("#include <normal_fragment_maps>", `{
+      vec2 g = (texture2D(normalMap, vNormalMapUv).xy * 2. - 1.) * normalScale;
+      normal = normalize(tbn * vec3(g, sqrt(max(.05, 1. - dot(g, g)))));
+    }`)
+    // Reflejo del cielo de noche en los bordes
+    .replace("#include <opaque_fragment>", `{ float f = pow(1. - max(dot(normal, normalize(vViewPosition)), 0.), 3.5);
+      outgoingLight += vec3(.3, .26, .4) * f * (1. - roughnessFactor) * (.3 + .5 * uFlood); }
+      #include <opaque_fragment>`);
+}

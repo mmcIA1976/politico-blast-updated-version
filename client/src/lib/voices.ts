@@ -49,6 +49,7 @@ export const PHRASES: Record<number, string> = {
   43: "¡La izquierda es feminista!",
   44: "¡Viva el comunismo!",
   45: "¡Sumar!",
+  46: "¡Esto... no desgrava!",
 };
 
 // Grabaciones que ya tenemos: número → tomas de la misma frase, que se van alternando
@@ -60,6 +61,7 @@ const SYNTH: Record<number, { rate: number; pitch: number; volume: number }> = {
 };
 for (const id of [30, 31, 32]) SYNTH[id] = { rate: 1, pitch: 0.8, volume: 1 };
 for (const id of [33, 34, 35, 36, 37, 38]) SYNTH[id] = { rate: 1, pitch: 0.9, volume: 1 };
+SYNTH[46] = { rate: 0.8, pitch: 0.75, volume: 1 };
 const VOLUME = 0.34;
 const turn: Record<number, number> = {};
 const nextTake = (id: number) => {

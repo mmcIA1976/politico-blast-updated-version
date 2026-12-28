@@ -6,11 +6,13 @@ import { toonRamp } from "./comic";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { JEFA, jefa, jefaBody } from "./jefa";
+import { fallPose } from "./finale";
+import { PBR, pbrTexture, shellPatch } from "./pbr";
 import { reach, spin } from "./CangrejoVivo";
 
 // La jefa final: medio político, medio ciempiés (models/jefa.glb). El cuerpo de ciempiés lleva sus
 // animaciones; los brazos, la cabeza y la cara de la mujer se calculan aquí según el momento.
-const MODEL = "/models/jefa.glb", TEX = ["/textures/jefa_cuerpo.webp", "/textures/jefa_torso.webp", "/textures/jefa_furia.webp"];
+const MODEL = "/models/jefa.glb", TEX = ["/textures/jefa_cuerpo.webp", "/textures/jefa_torso.webp", "/textures/jefa_furia.webp", PBR.shell];
 const HEAD = 1.55, HAND = 1.3; // cabezona y de manos grandes, para que se le lean los gestos
 export type JefaClip = "Reposo" | "Reptar" | "Coletazo" | "Desenroscar" | "Embestida" | "Golpe_recibido" | "Muerte";
 export type JefaGesture = "discurso" | "senalar" | "punos" | "jarras" | "aplaudir" | "rugir" | "lanzar" | "susto";
@@ -23,7 +25,8 @@ type Arm = { x: number; y: number; z: number; curl: number; index: number; aim: 
 
 function makeRig(gltf: any, tex: THREE.Texture[]) {
   const scene = gltf.scene as THREE.Group, u = { uFury: { value: 0 }, uFuryMap: { value: tex[2] } }, b: Record<string, THREE.Object3D> = {};
-  for (const t of tex) (t.colorSpace = THREE.SRGBColorSpace), (t.flipY = false), (t.anisotropy = 4), (t.needsUpdate = true);
+  pbrTexture(tex[3], false, 4);
+  for (const t of tex.slice(0, 3)) (t.colorSpace = THREE.SRGBColorSpace), (t.flipY = false), (t.anisotropy = 4), (t.needsUpdate = true);
   // three.js quita los puntos de los nombres: se recuperan los del archivo
   const real = new Map<string, string>(gltf.parser.json.nodes.map((n: any) => [THREE.PropertyBinding.sanitizeNodeName(n.name ?? ""), n.name]));
   const skins: THREE.SkinnedMesh[] = [];
@@ -33,9 +36,11 @@ function makeRig(gltf: any, tex: THREE.Texture[]) {
   });
   const torso = skins.find((m) => m.morphTargetInfluences?.length)!, body = skins.find((m) => m !== torso)!;
   const mats = [body, torso].map((m, i) => {
-    const mat = new THREE.MeshToonMaterial({ map: tex[i], gradientMap: toonRamp, emissive: "#ffffff", emissiveMap: tex[i], emissiveIntensity: i ? 0.45 : 0.6, side: THREE.DoubleSide });
-    mat.onBeforeCompile = (s) => {
+    // El cuerpo de ciempiés es PBR; la mujer sigue en estilo cómic
+    const mat = !i ? new THREE.MeshStandardMaterial({ map: tex[0], normalMap: tex[3], normalScale: new THREE.Vector2(1.7, 1.7), roughness: 0.78, emissive: "#ffffff", emissiveMap: tex[0], emissiveIntensity: 0.42, side: THREE.DoubleSide }) : new THREE.MeshToonMaterial({ map: tex[i], gradientMap: toonRamp, emissive: "#ffffff", emissiveMap: tex[i], emissiveIntensity: i ? 0.45 : 0.6, side: THREE.DoubleSide });
+    mat.onBeforeCompile = (s: Parameters<THREE.Material["onBeforeCompile"]>[0]) => {
       Object.assign(s.uniforms, u);
+      if (!i) shellPatch(s);
       // La mujer cambia a su textura de furia; el cuerpo, que no tiene, se tiñe de rojo vivo
       const rage = i ? "vec3 rage = texture2D(uFuryMap, vMapUv).rgb;" : "vec3 base = texture2D(map, vMapUv).rgb; vec3 rage = base * vec3(1.9, .62, .5) + vec3(.10, 0., 0.);";
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uFury; uniform sampler2D uFuryMap;")
@@ -228,7 +233,7 @@ export function Jefa({ id }: { id: string }) {
       Object.assign((jefaBody[n] ??= { f: 0, s: 0, r: 0 }), { f: 0.4, s: 0, r: JEFA.body });
     }
     const spins = jefa.mode === "giro", look = spins ? 0 : Math.atan2(playerWorldPosition.x - e.position.x, playerWorldPosition.z - e.position.z) - jefa.yaw;
-    Object.assign(p, { clip: e.dying ? "Muerte" : jefa.clip, time: e.dying ? null : jefa.time, gesture: jefa.gesture, k: jefa.k, rage: e.dying ? 0 : jefa.rage, laugh: jefa.laugh > 0 && !e.dying ? 1 : 0, hit: hit.current, look: clamp(Math.atan2(Math.sin(look), Math.cos(look)), -0.9, 0.9) });
+    Object.assign(p, { ...(e.dying ? fallPose() : { clip: jefa.clip, time: jefa.time }), gesture: jefa.gesture, k: jefa.k, rage: e.dying ? 0 : jefa.rage, laugh: jefa.laugh > 0 && !e.dying ? 1 : 0, hit: hit.current, look: clamp(Math.atan2(Math.sin(look), Math.cos(look)), -0.9, 0.9) });
     stars.current.visible = jefa.mode === "aturdida" && !e.dying;
     stars.current.children.forEach((m, i) => {
       const a = state.clock.elapsedTime * 4 + (i / 4) * Math.PI * 2;

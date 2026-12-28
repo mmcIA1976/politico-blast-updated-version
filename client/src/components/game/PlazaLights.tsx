@@ -2,7 +2,7 @@ import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
-import { CZ, RING, plaza } from "./plaza";
+import { CZ, RING, glare, plaza } from "./plaza";
 
 // Luces de la noche de gala: haces de los focos (pintados, no son luces de verdad, para no frenar el
 // juego), charcos de luz en la arena bajo el jefe y el jugador, confeti y estrellas.
@@ -84,7 +84,7 @@ export function PlazaLights() {
       m.scale.set(r, r, from.distanceTo(aim[i]));
       const u = mats.beams[i].uniforms;
       u.uCol.value.copy(boss ? warm : cool).lerp(RAGE, boss ? plaza.rage : plaza.rage * 0.6);
-      u.uK.value = (i < 2 ? 0.2 : 0.09) + plaza.rage * 0.12;
+      u.uK.value = ((i < 2 ? 0.2 : 0.09) + plaza.rage * 0.12) * (1.5 - 0.5 * glare.flood);
     });
     [aim[0], aim[1]].forEach((a, i) => {
       const m = pools.current[i];

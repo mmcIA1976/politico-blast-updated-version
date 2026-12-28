@@ -335,6 +335,8 @@ export function makePlaza() {
 
   // ---- La ciudad detrás ---- casas y dos torres con ventanas encendidas
   const win = new THREE.BoxGeometry(1, 1.5, 0.1);
+  // Está fuera de la plaza: los focos no la alumbran, así que va con su color tal cual
+  b.setGlowColors(["#2b2b5c", "#33305f", "#262a55", "#3f3a70", "#4a3a66", "#574478", "#6a4a80"]);
   for (let i = 0; i < 44; i++) {
     const a = ((i + rnd() * 0.6) / 44) * TAU, r = 84 + rnd() * 26, w = 9 + rnd() * 7, h = 20 + rnd() * 20;
     if (front(a)) continue;
@@ -351,5 +353,6 @@ export function makePlaza() {
     ring(b, new THREE.ConeGeometry(5, 8, 4).rotateY(Math.PI / 4), 100, a, h + 12, "#6a4a80", 0.15);
     for (const u of [-1.4, 1.4]) b.glow(win.clone().scale(1.2, 2.6, 1).rotateY(UP - a), [Math.cos(a) * 96.6 + Math.sin(a) * u, h + 4, CZ + Math.sin(a) * 96.6 - Math.cos(a) * u], [1, 1, 1], "#ffcf6b");
   }
+  b.setGlowColors(null);
   return { main: b.build(), near: near.build(), signs: mergeGeometries(signs)! };
 }

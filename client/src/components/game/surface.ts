@@ -101,7 +101,7 @@ function noiseTexture() {
 }
 const uNz = { value: noiseTexture() };
 export const surfaceTime = { value: 0 };
-const uLow = { value: 0 };
+export const uLow = { value: 0 };
 // 0 completa · 1 sin relieve ni brillos · 2 básica
 export const setSurfaceLevel = (level: number) => (uLow.value = level);
 

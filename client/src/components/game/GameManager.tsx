@@ -1,4 +1,5 @@
 import { JEFA, jefaBusy, stepJefa } from "./jefa";
+import { finale } from "./finale";
 import { hitsPulpo } from "./pulpoHit";
 import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";
@@ -604,12 +605,12 @@ export function GameManager() {
                       bossKillScore = 500;
                       addScore(500);
                       stopBossMusic();
-                      setTimeout(() => {
+                      finale.done = () => {
                         releaseAllEnemies();
                         clearBattlefield();
                         setScrollPosition(315);
                         setLevel(8);
-                      }, 4600);
+                      }; // al acabar la escena final (Finale.tsx)
                     } else if (e.type === "toucan") {
                       bossKillScore = 750;
                       addScore(750);
@@ -631,7 +632,7 @@ export function GameManager() {
                     }
                     const isBoss1 = e.type === "boss";
                     const isBoss2 = e.type === "toucan";
-                    sayTaunt(level, isBoss2 ? 2 : isBoss1 ? 1 : 0);
+                    if (!isBoss1) sayTaunt(level, isBoss2 ? 2 : 0);
                     if (isBoss1) result.push({ ...e, health: 0, dying: true, dyingProgress: 0 }); // cae despacio
                     else releaseEnemyToPool(e);
                     continue;
@@ -1524,12 +1525,12 @@ export function GameManager() {
                     killScore = 500;
                     scoreToAdd += 500;
                     stopBossMusic();
-                    setTimeout(() => {
+                    finale.done = () => {
                       releaseAllEnemies();
                       clearBattlefield();
                       setScrollPosition(315);
                       setLevel(8);
-                    }, 4600);
+                    }; // al acabar la escena final (Finale.tsx)
                   } else if (enemy.type === "toucan") {
                     killScore = 1000;
                     scoreToAdd += 1000;

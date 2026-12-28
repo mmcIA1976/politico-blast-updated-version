@@ -10,9 +10,11 @@ import { Ink, toonRamp } from "./comic";
 import { kinded } from "./surface";
 import { PLAZA_CAM } from "./Camera";
 import { JEFA, jefa, resetJefa } from "./jefa";
+import { FIN, endFinale, finale, startFinale } from "./finale";
+import { Finale } from "./Finale";
 import { scene as intro } from "./introScene";
 import { curtain } from "./SpeedTransition";
-import { CZ, PLAZA_LEVEL, RING, S7, endShow, feel, isBoss, plaza, resetPlaza, show, startShow, stepMood } from "./plaza";
+import { CZ, PLAZA_LEVEL, RING, S7, endShow, feel, glare, isBoss, plaza, resetPlaza, show, startShow, stepMood } from "./plaza";
 
 // Lo que pasa en la plaza: la escena de entrada, cómo reacciona el público a la pelea y lo que tira.
 const { lerp, clamp, smoothstep: smooth } = THREE.MathUtils;
@@ -91,7 +93,7 @@ function Stage() {
     stepMood(dt);
     const boss = st.enemies.find((e) => e.type === "boss"), px = playerWorldPosition.x, pz = playerWorldPosition.z;
     r.crowd ??= startCrowd();
-    r.crowd?.set(live && !useAudio.getState().isMuted ? 0.16 + 0.12 * Math.max(plaza.friend.jump, plaza.foe.jump) : 0);
+    r.crowd?.set(live && !useAudio.getState().isMuted ? (finale.on && finale.t > FIN.oh + 1.3 && finale.t < FIN.party ? 0 : 1) * 0.16 + 0.12 * Math.max(plaza.friend.jump, plaza.foe.jump) : 0);
     if (!live) return;
 
     // ---- Entrada ----
@@ -149,6 +151,8 @@ function Stage() {
       r.nextGift = plaza.t + 4;
     }
     if (!show.on) plaza.smoke *= 1 - Math.min(1, dt * 2);
+    if (finale.on) plaza.rage *= 1 - Math.min(1, dt * 3);
+    if (!finale.on || finale.t < FIN.sky - 0.6) glare.fire.multiplyScalar(Math.exp(-dt * 5)); // los fogonazos se apagan
     plaza.shake *= 1 - Math.min(1, dt * 1.6);
     plaza.boss.on = !!boss && (!show.on || t > S7.out - 0.4);
     if (boss) (plaza.boss.x = boss.position.x), (plaza.boss.z = boss.position.z);
@@ -168,10 +172,8 @@ function Stage() {
         r.raging = raging;
       } else if (r.hp > 0 && !r.dead) {
         r.dead = true;
-        plaza.party = plaza.t;
-        feel("friend", "cheer", 30);
-        feel("foe", "scare", 30);
-        sfxScene("plazaOvacion", 0.8);
+        items.forEach((q) => (q.on = false));
+        startFinale();
       }
       if (st.lives < r.lives || st.armorCharges < r.armor) {
         feel("friend", "boo", 2);
@@ -180,6 +182,7 @@ function Stage() {
       }
       r.lives = st.lives;
       r.armor = st.armorCharges;
+      if (r.dead) return;
       plaza.rage += ((r.dead ? 0 : jefa.rage) - plaza.rage) * Math.min(1, dt * 4);
       if (plaza.t > r.nextWave) {
         r.nextWave = plaza.t + 17 + Math.random() * 6;
@@ -329,6 +332,7 @@ function Stage() {
 
   return (
     <>
+      <Finale />
       <mesh ref={(el) => (warn.current[0] = el)} material={M.mark} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={3}><ringGeometry args={[0.96, 1, 64]} /></mesh>
       <mesh ref={(el) => (warn.current[1] = el)} material={M.fill} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={3}><circleGeometry args={[1, 64]} /></mesh>
       <mesh ref={(el) => (warn.current[2] = el)} material={M.fill} rotation={[-Math.PI / 2, 0, 0]} visible={false} renderOrder={3}><planeGeometry /></mesh>
@@ -365,7 +369,7 @@ export function PlazaOverlay() {
   const on = useArcadeGame((s) => s.phase === "cinema" && s.level === PLAZA_LEVEL);
   useEffect(() => {
     if (!on) return;
-    const t0 = performance.now(), skip = () => performance.now() - t0 > 600 && endShow(true);
+    const t0 = performance.now(), last = finale.on, skip = () => (last ? performance.now() - t0 > FIN.skip * 1000 && endFinale(true) : performance.now() - t0 > 600 && endShow(true));
     const key = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || ["Shift", "Control", "Alt", "Meta"].includes(e.key) || /^F\d/.test(e.key)) return;
       if (e.code === "Escape") e.stopImmediatePropagation();
@@ -381,8 +385,9 @@ export function PlazaOverlay() {
   if (!on) return null;
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 1000, fontFamily: "'Inter', sans-serif", userSelect: "none" }}>
-      <style>{"@keyframes plaza-hint { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 0.75; } }"}</style>
-      <div style={{ position: "absolute", right: 18, bottom: 14, color: "#fff", fontSize: 13, fontWeight: 600, letterSpacing: 0.5, textShadow: "0 1px 3px #000", opacity: 0, animation: "plaza-hint 5s 1s ease-in-out" }}>Pulsa para saltar</div>
+      {finale.on && <div style={{ position: "absolute", inset: 0, background: "#fff", opacity: 0, animation: "plaza-flash 0.7s ease-out" }} />}
+      <style>{"@keyframes plaza-flash { from { opacity: 0.95; } to { opacity: 0; } } @keyframes plaza-hint { 0%, 100% { opacity: 0; } 12%, 80% { opacity: 0.75; } }"}</style>
+      <div style={{ position: "absolute", right: 18, bottom: 14, color: "#fff", fontSize: 13, fontWeight: 600, letterSpacing: 0.5, textShadow: "0 1px 3px #000", opacity: 0, animation: `plaza-hint 5s ${finale.on ? FIN.skip : 1}s ease-in-out` }}>Pulsa para saltar</div>
     </div>
   );
 }

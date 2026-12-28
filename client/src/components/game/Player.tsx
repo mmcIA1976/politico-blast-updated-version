@@ -223,6 +223,11 @@ export function Player() {
       const { x, y, z } = localPos.current;
       meshRef.current.position.set(x, y, z);
       meshRef.current.visible = scene.soldier;
+      if (level === 7 && rollRef.current) {
+        // La escena final puede pillarlo rodando o por los aires
+        rollRef.current.rotation.set(0, 0, 0);
+        rollRef.current.position.y = ROLL_PIVOT;
+      }
       updatePlayerWorldPosition(x, y, z);
       return;
     }

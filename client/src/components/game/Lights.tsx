@@ -4,6 +4,9 @@ import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { surfaceTime } from "./surface";
+import { PLAZA_LEVEL, glare } from "./plaza";
+import { finale } from "./finale";
+import { jefa } from "./jefa";
 import { cityTheme, type CityTheme } from "./cityThemes";
 
 // Luz de atardecer; las sombras acompañan al jugador
@@ -92,13 +95,42 @@ function SunsetLights({ theme }: { theme: CityTheme }) {
   );
 }
 
+// La plaza de noche: dos focos de verdad, desde dos torres opuestas (el cálido hace las sombras), y una luz
+// más que solo se enciende con los cohetes y las explosiones, con su color y desde donde estallan
+function PlazaFloods({ theme }: { theme: CityTheme }) {
+  const key = useRef<THREE.DirectionalLight>(null), fill = useRef<THREE.DirectionalLight>(null), fire = useRef<THREE.DirectionalLight>(null), sky = useRef<THREE.HemisphereLight>(null);
+  useFrame(() => {
+    if (!key.current || !fill.current || !fire.current || !sky.current) return;
+    const p = finale.on ? jefa : playerWorldPosition, x = p.x, z = p.z + (finale.on ? 0 : 8), f = glare.flood;
+    for (const [l, d] of [[key.current, glare.key], [fill.current, glare.fill], [fire.current, glare.dir]] as const) {
+      l.target.position.set(x, 0, z);
+      l.position.set(x, 0, z).addScaledVector(d, 55);
+      l.target.updateMatrixWorld();
+    }
+    key.current.intensity = 1.95 * f;
+    fill.current.intensity = 0.85 * f;
+    sky.current.intensity = theme.hemi[2] * (0.42 + 0.4 * f);
+    const k = Math.max(glare.fire.r, glare.fire.g, glare.fire.b);
+    fire.current.intensity = k * 2.4;
+    if (k > 0.001) fire.current.color.copy(glare.fire).multiplyScalar(1 / k);
+  });
+  return (
+    <>
+      <hemisphereLight ref={sky} args={theme.hemi} />
+      <directionalLight ref={key} color="#ffe0b0" castShadow shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-camera-far={110} shadow-camera-left={-30} shadow-camera-right={30} shadow-camera-top={30} shadow-camera-bottom={-30} shadow-bias={-0.0006} shadow-radius={4} />
+      <directionalLight ref={fill} color="#a9c4ff" />
+      <directionalLight ref={fire} intensity={0} />
+    </>
+  );
+}
+
 export function Lights() {
   const level = useArcadeGame((s) => s.level);
   const theme = cityTheme(level);
   return (
     <>
       <SurfaceClock />
-      {!theme ? <DefaultLights /> : theme.treeShadows ? <StreetSun key="street" theme={theme} /> : <SunsetLights key="sunset" theme={theme} />}
+      {!theme ? <DefaultLights /> : level === PLAZA_LEVEL ? <PlazaFloods key="plaza" theme={theme} /> : theme.treeShadows ? <StreetSun key="street" theme={theme} /> : <SunsetLights key="sunset" theme={theme} />}
     </>
   );
 }
