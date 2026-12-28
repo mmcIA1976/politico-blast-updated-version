@@ -1,6 +1,6 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { useGLTF } from "@react-three/drei";
+import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
@@ -8,6 +8,7 @@ import { muzzleOffset, playerDodge, playerFall, playerFly, playerGrab, playerSli
 import { playerBump } from "./solidMap";
 import { kinded } from "./surface";
 import { toonRamp } from "./comic";
+import { SOLDIER_TEX, soldierMaterial } from "./soldierSkin";
 import { SCALE, makeSoldierRig, poseSoldier, type SoldierInput, type SoldierMode } from "./soldierPose";
 
 // El soldado: modelo propio hecho en Blender sobre el esqueleto del "Toon Shooter Game Kit" de Quaternius
@@ -18,12 +19,11 @@ const MODEL_URL = "/models/soldado.glb";
 export const rideFx = { shot: 0 };
 
 export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode; noFlag?: boolean } = {}) {
-  const { scene } = useGLTF(MODEL_URL);
+  const { scene } = useGLTF(MODEL_URL), sheets = useTexture(SOLDIER_TEX);
   const twist = useRef<THREE.Group>(null), body = useRef<THREE.Group>(null), flash = useRef<THREE.Group>(null);
   const { root, rig, flag } = useMemo(() => {
     const model = cloneSkinned(scene), root = new THREE.Group();
     root.add(model);
-    const fill = kinded(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), "none");
     const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
     ink.onBeforeCompile = (s) => void (s.vertexShader = s.vertexShader.replace("#include <begin_vertex>", "vec3 transformed = position + normal * .012;"));
     ink.customProgramCacheKey = () => "soldadoTinta";
@@ -32,15 +32,15 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     const rig = makeSoldierRig(model);
     root.add(rig.gun);
     for (const m of meshes) {
-      const skin = m as THREE.SkinnedMesh, line = skin.isSkinnedMesh ? new THREE.SkinnedMesh(m.geometry, ink) : new THREE.Mesh(m.geometry, ink);
+      const skin = m as THREE.SkinnedMesh, skinnedMesh = skin.isSkinnedMesh, line = skinnedMesh ? new THREE.SkinnedMesh(m.geometry, ink) : new THREE.Mesh(m.geometry, ink);
       if (skin.isSkinnedMesh) (line as unknown as THREE.SkinnedMesh).bind(skin.skeleton, skin.bindMatrix), skin.parent!.add(line);
       else rig.gun.add(m, line);
-      m.material = fill;
+      m.material = soldierMaterial(sheets.image, !skinnedMesh);
       m.castShadow = true;
       m.frustumCulled = line.frustumCulled = false; // la caja de la piel no sigue a la postura
     }
     return { root, rig, flag: attachFlag(rig.B.head) };
-  }, [scene]);
+  }, [scene, sheets]);
   const s = useRef({ x: playerWorldPosition.x, z: playerWorldPosition.z, vx: 0, vz: 0, bullet: null as unknown, ride: rideFx.shot, shooting: 0, flash: 0, wave: 0 });
   const input = useMemo<SoldierInput>(() => ({ mode, vx: 0, vz: 0, aim: false, shots: 0, tuck: 0, flail: 0, bank: 0 }), [mode]);
 
@@ -171,3 +171,4 @@ function attachFlag(head: THREE.Object3D) {
 }
 
 useGLTF.preload(MODEL_URL);
+useTexture.preload(SOLDIER_TEX);
