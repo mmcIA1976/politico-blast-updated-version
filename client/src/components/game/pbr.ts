@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { uLow } from "./surface";
+import { FIRE_LIGHT, uFire, uLow } from "./surface";
 import { CZ, RING, glare } from "./plaza";
 
 // Materiales PBR: relieve y brillo que responden a los focos y a los cohetes. Cada textura lleva el relieve en
@@ -20,10 +20,10 @@ export function pbrTexture(t: THREE.Texture, tile: boolean, sharp: number) {
 export function sandMaterial(sand: THREE.Texture, ring: THREE.Texture) {
   const m = new THREE.MeshStandardMaterial({ color: "#e2b56a", roughness: 0.9, metalness: 0 });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uSand: { value: sand }, uRing: { value: ring }, uLow });
+    Object.assign(s.uniforms, { uSand: { value: sand }, uRing: { value: ring }, uLow, uFire });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vAt;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = (modelMatrix * vec4(position, 1.)).xz;");
     s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uSand, uRing; uniform float uLow; varying vec2 vAt; vec3 sa, sb, sr;")
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uSand, uRing; uniform float uLow; uniform vec4 uFire; varying vec2 vAt; vec3 sa, sb, sr;")
       .replace("#include <map_fragment>", `
         sr = texture2D(uRing, (vAt - vec2(0., ${CZ.toFixed(1)})) / 72. + .5).rgb;
         sa = texture2D(uSand, vAt / 5.).rgb;
@@ -33,7 +33,8 @@ export function sandMaterial(sand: THREE.Texture, ring: THREE.Texture) {
       .replace("#include <normal_fragment_maps>", `if (uLow < 1.5) {
         vec2 g = (sa.xy - .5) * 3.2 + (sb.xy - .5) * 2.2 + (sr.xy - .5) * 2.6;
         normal = normalize((viewMatrix * vec4(g.x, 1., g.y, 0.)).xyz);
-      }`);
+      }`)
+      .replace("#include <opaque_fragment>", FIRE_LIGHT("normal", "vec3(vAt.x, 0., vAt.y)").replace("uFire.w * fs", "uFire.w * .5 * fs") + "\n#include <opaque_fragment>");
   };
   m.customProgramCacheKey = () => "arenaPBR";
   return m;

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF, useTexture } from "@react-three/drei";
 import * as THREE from "three";
@@ -6,8 +6,9 @@ import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { muzzleOffset, playerDodge, playerFall, playerFly, playerGrab, playerSlip, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { playerBump } from "./solidMap";
-import { kinded } from "./surface";
+import { kinded, uFire } from "./surface";
 import { toonRamp } from "./comic";
+import { pickLamps } from "./lampLights";
 import { SOLDIER_TEX, soldierMaterial } from "./soldierSkin";
 import { SCALE, makeSoldierRig, poseSoldier, type SoldierInput, type SoldierMode } from "./soldierPose";
 
@@ -41,7 +42,8 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     }
     return { root, rig, flag: attachFlag(rig.B.head) };
   }, [scene, sheets]);
-  const s = useRef({ x: playerWorldPosition.x, z: playerWorldPosition.z, vx: 0, vz: 0, bullet: null as unknown, ride: rideFx.shot, shooting: 0, flash: 0, wave: 0 });
+  const s = useRef({ x: playerWorldPosition.x, z: playerWorldPosition.z, vx: 0, vz: 0, bullet: null as unknown, ride: rideFx.shot, shooting: 0, flash: 0, light: 0, wave: 0, lamps: true });
+  useEffect(() => () => void (uFire.value.w = 0), []);
   const input = useMemo<SoldierInput>(() => ({ mode, vx: 0, vz: 0, aim: false, shots: 0, tuck: 0, flail: 0, bank: 0 }), [mode]);
 
   useFrame((state, delta) => {
@@ -55,7 +57,7 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
       shot = newest !== null && newest !== w.bullet;
       w.bullet = newest;
     } else if (rideFx.shot !== w.ride) (w.ride = rideFx.shot), (shot = true);
-    if (shot) (w.shooting = 0.6), (w.flash = 0.06), input.shots++;
+    if (shot) (w.shooting = 0.6), (w.flash = 0.055), (w.light = 1), input.shots++;
     w.shooting -= dt;
     w.flash -= dt;
     input.aim = w.shooting > 0;
@@ -84,6 +86,8 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     }
     poseSoldier(rig, input, delta);
 
+    if (foot || w.lamps) pickLamps(useArcadeGame.getState().level, playerWorldPosition, foot), (w.lamps = foot);
+
     // La bandera ondea más cuanto más rápido va
     flag.pole.visible = !noFlag;
     const wind = foot ? Math.min(1, Math.hypot(input.vx, input.vz) / 10) : 1;
@@ -100,9 +104,19 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
     if (flash.current) {
       flash.current.visible = w.flash > 0;
       if (w.flash > 0) {
-        flash.current.position.copy(rig.muzzle);
-        flash.current.rotation.z = Math.random() * Math.PI;
-        flash.current.scale.setScalar((0.8 + Math.random() * 0.6) / SCALE);
+        // En la moto, el patinete y el helicóptero dispara el vehículo, por delante
+        if (foot || mode === "techo") flash.current.position.copy(rig.muzzle), flash.current.quaternion.copy(rig.gunQ);
+        else flash.current.position.set(0.3, 1.35, 1.75);
+        flash.current.rotateZ(Math.random() * Math.PI * 2);
+        const k = 0.8 + Math.random() * 0.45;
+        flash.current.scale.set(k, k, k * (0.8 + Math.random() * 0.5));
+      }
+      // Alumbra alrededor y se apaga un poco después que la llama
+      if (w.light > 0) {
+        tip.set(0, 0, 0.35).applyQuaternion(flash.current.quaternion).add(flash.current.position).applyMatrix4(body.current.matrixWorld);
+        uFire.value.set(tip.x, tip.y, tip.z, 5 * w.light);
+        w.light = w.light < 0.06 ? 0 : w.light * Math.exp(-dt * 20);
+        if (!w.light) uFire.value.w = 0;
       }
     }
   });
@@ -112,20 +126,51 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
       <group ref={body} position={[0, -0.5, 0]} scale={SCALE}>
         <primitive object={root} />
         <group ref={flash} visible={false}>
-          <mesh rotation={[-Math.PI / 2.6, 0, 0]}>
-            <circleGeometry args={[0.32, 6]} />
-            <meshBasicMaterial color="#ffd23a" side={THREE.DoubleSide} toneMapped={false} />
-          </mesh>
-          <mesh rotation={[-Math.PI / 2.6, 0, 0.5]} position={[0, 0.01, 0]}>
-            <circleGeometry args={[0.17, 6]} />
-            <meshBasicMaterial color="#ffffff" side={THREE.DoubleSide} toneMapped={false} />
-          </mesh>
+          <mesh geometry={flame()} material={flameMat} />
         </group>
       </group>
     </group>
   );
 }
 const tip = new THREE.Vector3();
+
+// La llama del fogonazo: una lengua de fuego hacia delante y una estrella alrededor de la bocacha, en tres capas
+// (naranja, amarillo y blanco). Todo en una sola malla
+const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false, fog: false, name: "fogonazo" });
+let flameGeo: THREE.BufferGeometry | null = null;
+function flame() {
+  if (flameGeo) return flameGeo;
+  const P: number[] = [], C: number[] = [], c = new THREE.Color();
+  const tri = (...v: number[]) => (P.push(...v), [0, 1, 2].forEach(() => C.push(c.r, c.g, c.b)));
+  const LAYERS: [string, number, number][] = [["#ff7a14", 1, 1], ["#ffc933", 0.74, 1.5], ["#fffbe0", 0.46, 2]];
+  LAYERS.forEach(([color, k, glow], n) => {
+    c.set(color).multiplyScalar(glow);
+    // Lengua: tres hojas cruzadas con picos a los lados
+    const side: [number, number][] = [[0.05, 0], [0.15, 0.12], [0.1, 0.2], [0.19, 0.36], [0.09, 0.42], [0.1, 0.6], [0, 0.92]];
+    for (let b = 0; b < 3; b++) {
+      const a = (b / 3) * Math.PI, ca = Math.cos(a), sa = Math.sin(a), lift = n * 0.012;
+      for (const s of [1, -1]) for (let i = 0; i + 1 < side.length; i++) {
+        const [r0, z0] = side[i], [r1, z1] = side[i + 1], A = [ca * r0 * k * s, sa * r0 * k * s, z0 * k], B = [ca * r1 * k * s, sa * r1 * k * s, z1 * k];
+        for (const o of n ? [lift, -lift] : [0]) {
+          const ox = -sa * o, oy = ca * o;
+          tri(ox, oy, z0 * k, A[0] + ox, A[1] + oy, A[2], B[0] + ox, B[1] + oy, B[2]);
+          tri(ox, oy, z0 * k, B[0] + ox, B[1] + oy, B[2], ox, oy, z1 * k);
+        }
+      }
+    }
+    // Estrella de siete puntas desiguales, echada hacia delante como un cono abierto
+    const N = 7, len = [0.36, 0.24, 0.32, 0.22, 0.38, 0.26, 0.3];
+    for (let i = 0; i < N; i++) for (const o of n ? [1, -1] : [0]) {
+      const a = (i / N) * Math.PI * 2, d = Math.PI / N, z = 0.04 - o * n * 0.012;
+      tri(0, 0, z, Math.cos(a - d) * 0.1 * k, Math.sin(a - d) * 0.1 * k, z + 0.02, Math.cos(a) * len[i] * k, Math.sin(a) * len[i] * k, z + 0.1 * k);
+      tri(0, 0, z, Math.cos(a) * len[i] * k, Math.sin(a) * len[i] * k, z + 0.1 * k, Math.cos(a + d) * 0.1 * k, Math.sin(a + d) * 0.1 * k, z + 0.02);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  return (flameGeo = g);
+}
 
 // Banderita de España en un mástil sujeto al casco. Va enganchada al hueso de la cabeza
 // para que siga sus movimientos. Las medidas están en unidades del juego.

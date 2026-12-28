@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { kinded, uLow } from "./surface";
+import { uLampAt, uLampColor } from "./lampLights";
 import { toonRamp } from "./comic";
 
 // De qué está hecho el soldado: tela, cuero, metal, goma, cristal y madera, cada cosa con su relieve y su brillo.
@@ -30,7 +31,8 @@ const HEAD = `
 precision highp sampler2DArray;
 uniform sampler2DArray uSheets;
 varying vec3 vRest, vRestN, vCanto;
-float kRough = 1., kMetal = 0., kSpec = 0.; vec3 kShine = vec3(0.), kBump = vec3(0.);
+uniform vec4 uLampAt[4]; uniform vec3 uLampColor[4];
+float kPaint = 0., kRough = 1., kMetal = 0., kSpec = 0.; vec3 kShine = vec3(0.), kBump = vec3(0.);
 // Una lámina proyectada por los tres lados. Devuelve la inclinación (xyz, en la postura de partida) y el tono
 vec4 sheet(vec3 p, vec3 w, float k) {
   vec3 a = texture(uSheets, vec3(p.zy, k)).rgb - .5, b = texture(uSheets, vec3(p.xz, k)).rgb - .5, c = texture(uSheets, vec3(p.xy, k)).rgb - .5;
@@ -43,6 +45,7 @@ const surface = (gun: boolean) => `
   float id = floor(vColor.a * 8.), low = uLow;
   bool skin = id == 3., paint = vColor.g > vColor.r * 1.12 && vColor.g > vColor.b * 1.2; // el metal verde es chapa pintada
   kRough = id == 0. ? .95 : id == 1. ? .5 : id == 2. ? (paint ? .5 : .32) : id == 3. ? .6 : id == 4. ? .6 : id == 5. ? .12 : .42;
+  kPaint = id == 2. && paint ? 1. : 0.;
   kMetal = id == 2. && !paint ? .75 : 0.;
   kSpec = id == 0. ? .012 : id == 1. ? .05 : id == 3. ? .025 : .04;
   if (low < 1.5) {
@@ -129,6 +132,12 @@ const LIGHT = THREE.ShaderChunk.lights_toon_pars_fragment.replace("reflectedLigh
     vec3 fr = kShine + (1. - kShine) * pow(1. - max(dot(h, geometryViewDir), 0.), 5.) * (1. - kRough);
     reflectedLight.directSpecular += min(a2 / (3.14159 * dn * dn) * vis * nl, 6.) * fr * directLight.color;
   }
+  {
+    // Borde de luz: el sol o el foco que le da desde atrás o de lado le dibuja el canto, con su color
+    vec3 rn = normalize(vNormal); float edge = 1. - max(dot(rn, geometryViewDir), 0.);
+    float rim = smoothstep(.5, .64, edge) * smoothstep(-.05, .3, dot(rn, directLight.direction));
+    reflectedLight.directSpecular += rim * directLight.color * mix(material.diffuseColor, vec3(.6), .25) * .75;
+  }
   reflectedLight.directDiffuse += irradiance`);
 
 const REFLECT = `
@@ -142,6 +151,20 @@ if (uLow < .5) {
 }
 #endif
 outgoingLight += reflectedLight.directSpecular;
+if (uLow < 1.5) {
+  // Farolas y guirnaldas: luz cálida a escalones por su lado, canto encendido y su reflejo en lo pulido (sobre todo
+  // en el casco), que se mueve según pasa
+  vec3 v = normalize(vViewPosition), rn = normalize(vNormal); float edge = smoothstep(.45, .6, 1. - max(dot(rn, v), 0.));
+  float ro = mix(kRough, .3, kPaint), a2 = pow(ro, 4.); vec3 sh = max(kShine, vec3(.07) * kPaint);
+  for (int i = 0; i < 4; i++) {
+    float w = uLampAt[i].w; if (w <= 0.) continue;
+    vec3 l = normalize(mat3(viewMatrix) * (uLampAt[i].xyz - vEW)), h = normalize(l + v), c = uLampColor[i] * w;
+    float nl = dot(normal, l), nh = max(dot(normal, h), 0.), dn = nh * nh * (a2 - 1.) + 1.;
+    outgoingLight += c * diffuseColor.rgb * (.12 * smoothstep(0., .08, nl) + .62 * smoothstep(.38, .46, nl));
+    outgoingLight += c * edge * smoothstep(-.05, .3, dot(rn, l)) * mix(diffuseColor.rgb, vec3(.6), .3) * 1.5;
+    outgoingLight += c * sh * min(a2 / (3.14159 * dn * dn) * .5, 12.) * smoothstep(0., .1, nl);
+  }
+}
 `;
 
 export function soldierMaterial(img: HTMLImageElement, gun: boolean) {
@@ -150,6 +173,8 @@ export function soldierMaterial(img: HTMLImageElement, gun: boolean) {
     base.call(m, s, r); // sombras y calidades, como todo lo demás
     s.uniforms.uSheets = { value: layers(img) };
     s.uniforms.uLow = uLow;
+    s.uniforms.uLampAt = uLampAt;
+    s.uniforms.uLampColor = uLampColor;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 _canto; varying vec3 vRest, vRestN, vCanto;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position; vRestN = normal; vCanto = _canto;");

@@ -1,8 +1,9 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { cityTheme, monumentZone } from "./cityThemes";
+import { addLamp, keepLamp, removeLamp } from "./lampLights";
 import { levelStart } from "./rideConfig";
 import { COLGANTE } from "./bilbao2";
 
@@ -139,6 +140,11 @@ export function BilbaoAmbience({ level }: { level: number }) {
   const streakMat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3, toneMapped: false }), [poolTex]);
   const mistMat = useMemo(() => new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.25, fog: true }), [mistTex]);
   const lamps = useRef<(THREE.Group | null)[]>([]);
+  const lights = useMemo(() => Array.from({ length: LAMPS }, () => addLamp(LAMP_X, LAMP_Y, 0, false)), []);
+  useEffect(() => {
+    lights.forEach((l) => keepLamp(l));
+    return () => lights.forEach(removeLamp);
+  }, [lights]);
   const tram = useRef<THREE.Group>(null);
   const quay = useRef<THREE.Group>(null);
   const tramZ = useRef(NaN);
@@ -155,6 +161,7 @@ export function BilbaoAmbience({ level }: { level: number }) {
     for (let k = first; k < first + 5 && n < LAMPS; k++) {
       if (skip.has(k)) continue;
       for (const lz of [5, 15, 25]) {
+        Object.assign(lights[n], { z: k * SEG + lz, on: true });
         const g = lamps.current[n++];
         if (!g) continue;
         g.visible = true;
@@ -164,6 +171,7 @@ export function BilbaoAmbience({ level }: { level: number }) {
         if (n >= LAMPS) break;
       }
     }
+    for (let i = n; i < LAMPS; i++) lights[i].on = false;
     for (; n < LAMPS; n++) if (lamps.current[n]) lamps.current[n]!.visible = false;
     if (gond.current && mons.colg) gond.current.position.set(mons.colg.x, 0, mons.colg.z + Math.sin(t * 0.22) * 6.2);
     // Vía del tranvía (se mueve con el jugador a saltos de 15 m) y el tranvía, que viene de

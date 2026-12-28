@@ -1,6 +1,7 @@
+import { addLamp, removeLamp } from "./lampLights";
 import * as THREE from "three";
 import { useNoReflect } from "./noReflect";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Ink, toonRamp } from "./comic";
 
@@ -38,7 +39,11 @@ const lampPoolTex = (() => {
 const lampPool = new THREE.MeshBasicMaterial({ color: "#ffb04a", map: lampPoolTex, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
 
 export function ComicLamp({ position, variant, night = false }: { position: Pos; variant?: "modernista"; night?: boolean }) {
-  const arm = position[0] > 0 ? -1 : 1;
+  const arm = position[0] > 0 ? -1 : 1, [lx, , lz] = position, two = variant === "modernista";
+  useEffect(() => {
+    const l = addLamp(two ? lx : lx + arm, two ? 4.5 : 3.4, lz);
+    return () => removeLamp(l);
+  }, [lx, lz, arm, two]);
   if (variant === "modernista") {
     // Farola modernista del Eixample: fuste verde oscuro con anillos dorados, volutas y dos globos
     return (

@@ -102,6 +102,19 @@ function noiseTexture() {
 const uNz = { value: noiseTexture() };
 export const surfaceTime = { value: 0 };
 export const uLow = { value: 0 };
+// Fogonazo del fusil: dónde está en el mundo y con cuánta fuerza alumbra (w). No es un foco más: cada superficie
+// mira si le llega, y con w = 0 no cuesta nada
+export const uFire = { value: new THREE.Vector4() };
+export const FIRE_LIGHT = (n: string, at: string) => `
+if (uFire.w > 0.0 && uLow < 1.5) {
+  vec3 fd = uFire.xyz - ${at}; float fl = length(fd), fr = max(0.0, 1.0 - fl / 5.5);
+  if (fr > 0.0) {
+    float fn = dot(${n}, normalize(mat3(viewMatrix) * fd));
+    float fs = 0.35 * smoothstep(-0.05, 0.05, fn) + 0.65 * smoothstep(0.1, 0.55, fn);
+    outgoingLight += diffuseColor.rgb * vec3(1.0, 0.66, 0.3) * uFire.w * fs * fr * fr / (0.35 + fl * 0.45);
+  }
+}
+`;
 // 0 completa · 1 sin relieve ni brillos · 2 básica
 export const setSurfaceLevel = (level: number) => (uLow.value = level);
 
@@ -142,7 +155,7 @@ const VERT_BODY = `
 }
 `;
 const FRAG_HEAD = `
-uniform sampler2D uNz; uniform float uT; uniform float uLow; uniform vec4 uGround;
+uniform sampler2D uNz; uniform float uT; uniform float uLow; uniform vec4 uFire; uniform vec4 uGround;
 varying vec3 vEW; varying vec3 vEN; varying vec3 vEO; varying vec3 vEM; varying vec3 vEG; varying float vEK;
 float eGloss = 0.0; vec3 eSky = vec3(0.0);
 #ifdef USE_MAP
@@ -363,6 +376,7 @@ export function installSurface() {
     s.uniforms.uNz = uNz;
     s.uniforms.uT = surfaceTime;
     s.uniforms.uLow = uLow;
+    s.uniforms.uFire = uFire;
     s.uniforms.uKind = { value: kind };
     s.uniforms.uGround = { value: new THREE.Vector4(g.untile ?? 0, g.relief ?? 0, g.patches ?? 0, 0) };
     s.vertexShader = (this.userData.grain ? "#define HAS_GRAIN\n" : "") + VERT_HEAD + s.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n" + VERT_BODY);
@@ -371,7 +385,7 @@ export function installSurface() {
       .replace("#include <shadowmap_pars_fragment>", SHADOW_CHUNK)
       .replace("#include <map_fragment>", FRAG_MAP)
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + FRAG_BODY)
-      .replace("#include <opaque_fragment>", FRAG_LIGHT + "\n#include <opaque_fragment>");
+      .replace("#include <opaque_fragment>", FRAG_LIGHT + FIRE_LIGHT("normal", "vEW") + "\n#include <opaque_fragment>");
   };
   P.customProgramCacheKey = function (this: THREE.MeshToonMaterial) {
     return "sup" + (this.userData.grain ? "g" : "") + (this.userData.sway ? "s" : "");
