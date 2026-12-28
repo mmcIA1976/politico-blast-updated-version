@@ -37,7 +37,7 @@ export function Soldier({ mode = "foot", noFlag = false }: { mode?: SoldierMode;
       if (skin.isSkinnedMesh) (line as unknown as THREE.SkinnedMesh).bind(skin.skeleton, skin.bindMatrix), skin.parent!.add(line);
       else rig.gun.add(m, line);
       m.material = soldierMaterial(sheets.image, !skinnedMesh);
-      m.castShadow = true;
+      m.castShadow = m.receiveShadow = true;
       m.frustumCulled = line.frustumCulled = false; // la caja de la piel no sigue a la postura
     }
     return { root, rig, flag: attachFlag(rig.B.head) };

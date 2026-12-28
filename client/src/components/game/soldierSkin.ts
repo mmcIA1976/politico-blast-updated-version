@@ -32,6 +32,7 @@ precision highp sampler2DArray;
 uniform sampler2DArray uSheets;
 varying vec3 vRest, vRestN, vCanto;
 uniform vec4 uLampAt[4]; uniform vec3 uLampColor[4];
+float kSun = 1.; int kLight = 0; // cuánto sol le llega, según las sombras del escenario
 float kPaint = 0., kRough = 1., kMetal = 0., kSpec = 0.; vec3 kShine = vec3(0.), kBump = vec3(0.);
 // Una lámina proyectada por los tres lados. Devuelve la inclinación (xyz, en la postura de partida) y el tono
 vec4 sheet(vec3 p, vec3 w, float k) {
@@ -124,12 +125,15 @@ if (dot(kBump, kBump) > 0.) {
 `;
 
 const LIGHT = THREE.ShaderChunk.lights_toon_pars_fragment.replace("reflectedLight.directDiffuse += irradiance", `
+  #if NUM_DIR_LIGHTS > 0
+  if (kLight++ == 0) { vec3 full = directionalLights[0].color; kSun = clamp(dot(directLight.color, vec3(1.)) / max(dot(full, vec3(1.)), 1e-4), 0., 1.); }
+  #endif
   // Brillo según lo pulido que esté (GGX), con la luz de cada escenario
   if (uLow < .5) {
     float nl = max(dot(geometryNormal, directLight.direction), 0.), nv = max(dot(geometryNormal, geometryViewDir), .05);
-    vec3 h = normalize(directLight.direction + geometryViewDir); float nh = max(dot(geometryNormal, h), 0.), al = kRough * kRough, a2 = al * al;
+    vec3 h = normalize(directLight.direction + geometryViewDir); float nh = max(dot(geometryNormal, h), 0.), ro = mix(kRough, .3, kPaint), al = ro * ro, a2 = al * al;
     float dn = nh * nh * (a2 - 1.) + 1., k = al * .5, vis = .25 / ((nl * (1. - k) + k) * (nv * (1. - k) + k));
-    vec3 fr = kShine + (1. - kShine) * pow(1. - max(dot(h, geometryViewDir), 0.), 5.) * (1. - kRough);
+    vec3 sh = max(kShine, vec3(.26) * kPaint), fr = sh + (1. - sh) * pow(1. - max(dot(h, geometryViewDir), 0.), 5.) * (1. - kRough);
     reflectedLight.directSpecular += min(a2 / (3.14159 * dn * dn) * vis * nl, 6.) * fr * directLight.color;
   }
   {
@@ -151,6 +155,8 @@ if (uLow < .5) {
 }
 #endif
 outgoingLight += reflectedLight.directSpecular;
+// A la sombra de una casa o de un árbol también llega menos cielo; en el casco es donde más se nota
+outgoingLight *= mix(mix(.74, .58, kPaint), 1., kSun);
 if (uLow < 1.5) {
   // Farolas y guirnaldas: luz cálida a escalones por su lado, canto encendido y su reflejo en lo pulido (sobre todo
   // en el casco), que se mueve según pasa
@@ -177,8 +183,17 @@ export function soldierMaterial(img: HTMLImageElement, gun: boolean) {
     s.uniforms.uLampColor = uLampColor;
     s.vertexShader = s.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec3 _canto; varying vec3 vRest, vRestN, vCanto;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position; vRestN = normal; vCanto = _canto;");
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position; vRestN = normal; vCanto = _canto;")
+      // Las sombras del escenario (casas, árboles, farolas) le pasan por encima. Manda la que se ve en el suelo que
+      // pisa (las casas la dan más baja de lo que son), y se mira un par de metros hacia la luz, para que no se
+      // haga sombra a sí mismo
+      .replace("#include <shadowmap_vertex>", `#include <shadowmap_vertex>
+      #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+        vec3 low = worldPosition.xyz; low.y -= .65 * clamp(low.y, 0., 2.8);
+        vDirectionalShadowCoord[0] = directionalShadowMatrix[0] * vec4(low, 1.); vDirectionalShadowCoord[0].z -= .028;
+      #endif`);
     s.fragmentShader = s.fragmentShader
+      .replace("return 0.7;", "return 1.0;")
       .replace("#include <color_fragment>", "#include <color_fragment>\n" + surface(gun).replace("uSeam", ".02"))
       .replace("#include <normal_fragment_maps>", NORMAL)
       .replace("#include <lights_toon_pars_fragment>", HEAD + LIGHT)
