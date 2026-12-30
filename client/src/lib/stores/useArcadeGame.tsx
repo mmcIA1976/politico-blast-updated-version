@@ -176,6 +176,9 @@ interface ArcadeGameState {
   consumeArmorCharge: () => boolean;
   setShowArmorUpEffect: (show: boolean) => void;
   restart: () => void;
+  continueLevel: (at: Vec3) => void;
+  turn: number; // sube con cada partida nueva o continuación: vuelve a montar el nivel de cero
+  continues: number; // veces que se ha continuado en esta partida (para el ranking)
   clearBattlefield: () => void;
   debris: Debris[];
   addDebris: (debris: Debris[]) => void;
@@ -369,7 +372,11 @@ export const useArcadeGame = create<ArcadeGameState>()(
       return { lives: newLives };
     }),
     
-    restart: () => set({
+    turn: 0,
+    continues: 0,
+    restart: () => set((state) => ({
+      turn: state.turn + 1,
+      continues: 0,
       phase: "menu",
       lives: 4,
       score: 0,
@@ -395,7 +402,30 @@ export const useArcadeGame = create<ArcadeGameState>()(
       armorUpAmount: 0,
       ride: null,
       launching: false,
-    }),
+    })),
+
+    // El mismo nivel desde el principio, con 0 puntos
+    continueLevel: (at) => set((state) => ({
+      turn: state.turn + 1,
+      continues: state.continues + 1,
+      phase: "playing",
+      lives: 4,
+      score: 0,
+      scrollPosition: at.z,
+      playerPosition: { ...at },
+      playerDirection: { ...initialPlayerDirection },
+      bullets: [],
+      enemies: [],
+      powerUps: [],
+      activePowerUps: [],
+      grenades: [],
+      grenadeCount: 3,
+      armorCharges: 0,
+      debris: [],
+      scorePopups: [],
+      ride: null,
+      launching: false,
+    })),
     
     clearBattlefield: () => set({
       bullets: [],

@@ -10,9 +10,12 @@ export function LevelTransition() {
   const [showTransition, setShowTransition] = useState(false);
   const [displayLevel, setDisplayLevel] = useState(1);
   const prevLevelRef = useRef(1);
+  const turn = useArcadeGame((s) => s.turn), prevTurn = useRef(turn); // al continuar, el mismo cartel
 
   useEffect(() => {
-    if (level !== prevLevelRef.current && level > 1) {
+    const again = turn !== prevTurn.current;
+    prevTurn.current = turn;
+    if ((again || level !== prevLevelRef.current) && level > 1) {
       setDisplayLevel(level);
       setShowTransition(true);
       setIsLevelTransitioning(true); // Pausar el juego
@@ -39,7 +42,7 @@ export function LevelTransition() {
       setShowTransition(false);
       setIsLevelTransitioning(false);
     }
-  }, [level, setIsLevelTransitioning]);
+  }, [level, turn, setIsLevelTransitioning]);
 
   if (!showTransition) return null;
 

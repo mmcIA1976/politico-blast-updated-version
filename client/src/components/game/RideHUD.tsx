@@ -100,6 +100,7 @@ export function RideHUD() {
             <div style={{ fontSize: 15, marginTop: 8, fontWeight: 800 }}>Esquiva barricadas y fuego · Salta por las rampas · ESPACIO dispara</div>
           )}
           {rideInfo.attempt > 1 && <div style={{ fontSize: 14, marginTop: 6, color: "#e8392f" }}>INTENTO {rideInfo.attempt}</div>}
+          {rideInfo.warn && <div style={{ fontSize: 15, marginTop: 6, background: "#e8392f", color: "#fff", padding: "4px 12px" }}>{rideInfo.warn}</div>}
         </div>
       )}
 
@@ -107,6 +108,7 @@ export function RideHUD() {
         <div style={{ position: "absolute", top: "36%", left: "50%", transform: "translate(-50%, -50%) rotate(4deg)", ...card, background: "#e8392f", color: "#fff", padding: "14px 30px", animation: "ridePop 0.3s ease-out" }}>
           <div style={{ fontSize: 50, lineHeight: 1, WebkitTextStroke: "2px #140d12" }}>{rideInfo.crash}</div>
           <div style={{ fontSize: 16, marginTop: 8 }}>¡Otra vez desde el principio!</div>
+          {rideInfo.penalty && <div style={{ fontSize: 19, marginTop: 10, background: "#ffd23a", color: "#140d12", border: "3px solid #140d12", padding: "6px 14px" }}>{rideInfo.penalty}</div>}
         </div>
       )}
       <style>{`@keyframes ridePop { 0% { transform: translate(-50%, -50%) scale(0.3) } 70% { transform: translate(-50%, -50%) scale(1.12) } 100% { transform: translate(-50%, -50%) scale(1) } }`}</style>

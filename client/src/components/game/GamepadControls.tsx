@@ -1,3 +1,4 @@
+import { continueGame, newGame } from "./continueGame";
 import { FIN, endFinale, finale } from "./finale";
 import { endShow, show } from "./plaza";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
@@ -84,13 +85,15 @@ export function GamepadControls() {
       const down = (i: number) => !!pressed[i];
       const tapped = (i: number) => down(i) && !prevButtons.current[i];
 
-      // Empezar, pausar, reanudar y reintentar
+      if (tapped(B.B) && st.phase === "ended") newGame();
+      // Empezar, pausar, reanudar y continuar
       if (tapped(B.START) || (tapped(B.A) && st.phase !== "playing" && st.phase !== "paused")) {
         if (st.phase === "menu" && st.intro) st.endIntro(); // primero la granada
         else if (st.phase === "menu") startGame();
         else if (st.phase === "cinema") st.level === 7 && finale.on ? finale.t > FIN.skip && endFinale(true) : st.level === 7 ? show.t > 0.6 && endShow(true) : st.level === 4 ? crab.t > 0.6 && endCrabScene(true) : scene.t > 0.6 && endScene(); // se la salta
         else if (st.phase === "playing") st.setPhase("paused");
         else if (st.phase === "paused") st.setPhase("playing");
+        else if (st.phase === "ended") continueGame();
         else st.restart();
       }
 

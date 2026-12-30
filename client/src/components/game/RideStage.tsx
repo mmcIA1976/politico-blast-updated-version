@@ -38,8 +38,9 @@ import { EnemyOrb, type OrbHandle } from "./Bullets";
 // Estado compartido con el marcador de la minifase (lo lee RideHUD)
 export const rideAmmo = { missiles: 0 }; // misiles del avión (para el marcador)
 const missileReq = { n: 0 }; // tecla Z pulsada
-export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0, remain: 99 }; // remain: segundos hasta el final
+export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0, remain: 99, penalty: "", warn: "" }; // remain: segundos hasta el final
 
+const PENALTIES: Record<number, { part: number; text: string }> = { 5: { part: 0.5, text: "la mitad de tus puntos" }, 10: { part: 1, text: "todos tus puntos" } };
 const RAMP_H = 1.1;
 export const RIDER_Y = 0.42;
 const GRAVITY = 24;
@@ -533,7 +534,8 @@ export function RideStage() {
     rideInfo.remain = 99;
     rideInfo.phase = "intro";
     rideInfo.attempt = attempt;
-    rideInfo.crash = "";
+    rideInfo.crash = rideInfo.penalty = "";
+    rideInfo.warn = startScore.current > 0 && PENALTIES[attempt] ? `Si fallas este intento, pierdes ${PENALTIES[attempt].text}` : "";
     rideInfo.startedAt = performance.now();
     useArcadeGame.getState().setScore(startScore.current);
     camPos.current.set(0, 15, -11);
@@ -560,6 +562,14 @@ export function RideStage() {
     if ((window as unknown as { __rideGod?: boolean }).__rideGod) return; // solo para pruebas
     rideInfo.phase = "crash";
     rideInfo.crash = msg;
+    // Repetir la huida no sale gratis: a los 5 intentos fallidos, la mitad de los puntos; a los 10, todos
+    const p = PENALTIES[attempt];
+    if (p && startScore.current > 0) {
+      const lost = Math.ceil(startScore.current * p.part);
+      startScore.current -= lost;
+      rideInfo.penalty = `${attempt} intentos: pierdes ${p.text} (−${lost})`;
+      useArcadeGame.getState().setScore(startScore.current);
+    }
     run.crashT = 0;
     run.burning = burn;
     stopSirens();
@@ -743,7 +753,7 @@ export function RideStage() {
         r.y = Math.max(WATER_Y - 0.45 + Math.sin(r.crashT * 7) * 0.08, r.y - dt * 5);
         r.spin += dt * 1.6;
       } else r.spin += dt * 9;
-      if (r.crashT > (r.burning ? 2.6 : 1.9)) setAttempt((a) => a + 1);
+      if (r.crashT > (rideInfo.penalty ? 4 : r.burning ? 2.6 : 1.9)) setAttempt((a) => a + 1);
     } else if (rideInfo.phase !== "done") {
       if (rideInfo.phase === "intro" && performance.now() - rideInfo.startedAt > 1200) rideInfo.phase = "go";
       r.t += dt;

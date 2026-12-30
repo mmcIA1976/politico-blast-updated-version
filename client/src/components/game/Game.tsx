@@ -16,7 +16,7 @@ import { VfxManager } from "./Vfx";
 import { GrabHUD } from "./GrabHUD";
 import { DodgeHint } from "./DodgeHint";
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useMemo } from "react";
+import { Fragment, Suspense, useMemo } from "react";
 import { KeyboardControls } from "@react-three/drei";
 import { Player } from "./Player";
 import { Bullets } from "./Bullets";
@@ -93,7 +93,7 @@ export function Game() {
   const riding = useArcadeGame((s) => !!s.ride);
   const rideFrom = useArcadeGame((s) => s.ride?.from ?? 0);
   const basic = useQuality((s) => s.level >= 1);
-  const level = useArcadeGame((s) => s.level);
+  const level = useArcadeGame((s) => s.level), turn = useArcadeGame((s) => s.turn);
   const santiago = level === 1 && !riding;
   
   const dpr = useMemo(() => {
@@ -140,7 +140,7 @@ export function Game() {
                 <Warmup key={`huida${rideFrom}`} riding />
               </>
             ) : (
-              <>
+              <Fragment key={turn}>
                 <LevelReveal />
                 <ScrollingBackground />
                 <StreetProps />
@@ -177,7 +177,7 @@ export function Game() {
                 <GameManager />
                 <Camera />
                 <Warmup key={level} riding={false} />
-              </>
+              </Fragment>
             )}
           </Suspense>
           {santiago && !isMobile && <SantiagoPostFX />}

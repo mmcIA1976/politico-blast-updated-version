@@ -3,6 +3,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { IntroScreen } from "./IntroScreen";
 import { startGame } from "./introScene";
+import { GameOver } from "./GameOver";
 
 // Cartel de poderes: el nombre que se lee al recogerlos y el color de su aro (ver PowerGlow),
 // un punto más claro para que se lea sobre el fondo negro
@@ -200,49 +201,7 @@ export function HUD() {
     );
   }
   
-  if (phase === "ended") {
-    return (
-      <div style={{
-        position: "fixed",
-        top: 0,
-        left: 0,
-        width: "100vw",
-        height: "100vh",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "rgba(0, 0, 0, 0.8)",
-        color: "white",
-        fontFamily: "Inter, sans-serif",
-        zIndex: 1000,
-        padding: "20px",
-        boxSizing: "border-box",
-      }}>
-        <h1 style={{ fontSize: isMobile ? "2rem" : "3rem", marginBottom: "1rem", color: "#ff0000" }}>
-          GAME OVER
-        </h1>
-        <p style={{ fontSize: isMobile ? "1.1rem" : "1.5rem", marginBottom: "2rem" }}>
-          Puntuación Final: {score}
-        </p>
-        <button
-          onClick={() => restart()}
-          style={{
-            padding: isMobile ? "0.8rem 1.5rem" : "1rem 2rem",
-            fontSize: isMobile ? "1.2rem" : "1.5rem",
-            background: "#ff6b6b",
-            color: "white",
-            border: "none",
-            borderRadius: "8px",
-            cursor: "pointer",
-            fontWeight: "bold",
-          }}
-        >
-          REINTENTAR
-        </button>
-      </div>
-    );
-  }
+  if (phase === "ended") return <GameOver />;
   
   if (phase === "victory") {
     return (
