@@ -160,13 +160,14 @@ export const useAudio = create<AudioState>((set, get) => ({
     
     let bossAudio = get().bossMusic;
     if (!bossAudio) {
-      bossAudio = new Audio("/sounds/commando_boss.mp3");
+      bossAudio = new Audio("/sounds/chime_circuit.mp3");
       bossAudio.loop = true;
-      bossAudio.volume = 0.11;
-      set({ bossMusic: bossAudio });
+            set({ bossMusic: bossAudio });
     }
     bossAudio.currentTime = 0;
-    bossAudio.volume = 0.11;
+    bossAudio.volume = 0.5; // por encima del público y los efectos
+    bossAudio.playbackRate = 1.08; // un poco más rápida y más aguda
+    bossAudio.preservesPitch = false;
     bossAudio.play().catch(e => console.log("Boss music play prevented:", e));
   },
   

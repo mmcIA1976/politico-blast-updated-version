@@ -5,7 +5,7 @@ import { useArcadeGame, type PowerUp } from "@/lib/stores/useArcadeGame";
 import { useAudio } from "@/lib/stores/useAudio";
 import { playerSafe, playerSlip, playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { say } from "@/lib/voices";
-import { sfxScene, startCrowd } from "@/lib/retroSfx";
+import { fightMix, sfxScene, startCrowd } from "@/lib/retroSfx";
 import { Ink, toonRamp } from "./comic";
 import { kinded } from "./surface";
 import { PLAZA_CAM } from "./Camera";
@@ -61,6 +61,7 @@ function Stage() {
     resetPlaza();
     const r = run.current;
     return () => {
+      fightMix(false);
       r.crowd?.stop();
       r.crowd = null;
       jefa.id = "";
@@ -93,7 +94,9 @@ function Stage() {
     stepMood(dt);
     const boss = st.enemies.find((e) => e.type === "boss"), px = playerWorldPosition.x, pz = playerWorldPosition.z;
     r.crowd ??= startCrowd();
-    r.crowd?.set(live && !useAudio.getState().isMuted ? (finale.on && finale.t > FIN.oh + 1.3 && finale.t < FIN.party ? 0 : 1) * 0.16 + 0.12 * Math.max(plaza.friend.jump, plaza.foe.jump) : 0);
+    const fighting = show.music && !finale.on && !r.dead; // en la pelea manda la música
+    fightMix(fighting);
+    r.crowd?.set(live && !useAudio.getState().isMuted ? (finale.on && finale.t > FIN.oh + 1.3 && finale.t < FIN.party ? 0 : 1) * (fighting ? 0.11 : 0.16) + (fighting ? 0.08 : 0.12) * Math.max(plaza.friend.jump, plaza.foe.jump) : 0);
     if (!live) return;
 
     // ---- Entrada ----

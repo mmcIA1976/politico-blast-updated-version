@@ -239,6 +239,8 @@ export function SoundManager() {
       if (isBossLevel) {
         backgroundMusic.pause();
         backgroundMusic2.pause();
+        // Al volver de la pausa o quitar el silencio, la del jefe sigue por donde iba
+        if (bossMusic && bossMusic.paused && bossMusic.currentTime > 0) bossMusic.play().catch(() => {});
       } else {
         if (bossMusic) {
           bossMusic.pause();
@@ -259,6 +261,7 @@ export function SoundManager() {
       backgroundMusic2.pause();
       if (bossMusic) {
         bossMusic.pause();
+        if (phase === "ended") bossMusic.currentTime = 0; // al continuar, vuelve a empezar con el jefe
       }
     }
   }, [phase, isMuted, backgroundMusic, backgroundMusic2, currentPhase, level, bossMusic, riding, rideFrom, intro]);

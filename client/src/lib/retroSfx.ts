@@ -291,6 +291,15 @@ function sample(names: string[], o: PlayOpts) {
   return true;
 }
 
+// Pelea contra la jefa: los efectos bajan un 25 % y las voces del público casi a la mitad, para que mande la música
+let fight = false;
+export function fightMix(on: boolean) {
+  if (on === fight || !ctx || !sfxOut) return;
+  fight = on;
+  sfxOut.gain.setTargetAtTime(SFX_LEVEL * (on ? 0.75 : 1), ctx.currentTime, 0.3);
+}
+const CROWD = ["plazaOvacion", "plazaAbucheo", "plazaSusto", "plazaOle", "plazaOh"];
+
 // Escena de Valencia: suenan tal cual se eligieron, con el volumen de la página de prueba
 const playing: AudioBufferSourceNode[] = [];
 export function sfxScene(name: string, vol: number, rate = 1, pan = 0) {
@@ -299,7 +308,7 @@ export function sfxScene(name: string, vol: number, rate = 1, pan = 0) {
   const src = c.createBufferSource(), g = c.createGain(), p = c.createStereoPanner();
   src.buffer = buf;
   src.playbackRate.value = rate;
-  g.gain.value = vol / SFX_LEVEL;
+  g.gain.value = (vol / SFX_LEVEL) * (fight && CROWD.includes(name) ? 0.7 : 1);
   p.pan.value = pan;
   src.connect(g).connect(p).connect(sfxOut!);
   src.start();
