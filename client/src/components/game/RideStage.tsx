@@ -29,16 +29,18 @@ import { GrenadeModel } from "./Grenades";
 import { curtain, speedFx } from "./SpeedTransition";
 import { entryZ,
   courseLength, rideLength, heliCorridor, HELI_LIMIT, PLANE_LIMIT, PLANE_OZ, PLANE_Y, BIKE_LIMIT, GAP_END, GAP_START, PUNK_X, RAIL_X, RAMP_L, RAMP_W, RIDES, RIDE_SPEED, ROAD_HALF,
-  buildCourse, buildHeliCourse, buildPlaneCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
+  buildCourse, buildPackCourse, buildHeliCourse, buildPlaneCourse, rideNames, type RideEvent, POLICE_AFTER_GAP, COP_SHOT_SPEED,
 } from "./rideConfig";
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, posePunk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
 import { sfxEnemyShot, startSiren, type SirenVoice } from "@/lib/retroSfx";
 import { EnemyOrb, type OrbHandle } from "./Bullets";
+import { CUT, newPack, packStart, playerShove, startPack, stepPack } from "./skatePack";
+import { SkatePack } from "./SkatePack";
 
 // Estado compartido con el marcador de la minifase (lo lee RideHUD)
 export const rideAmmo = { missiles: 0 }; // misiles del avión (para el marcador)
 const missileReq = { n: 0 }; // tecla Z pulsada
-export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0, remain: 99, penalty: "", warn: "" }; // remain: segundos hasta el final
+export const rideInfo = { progress: 0, phase: "intro" as "intro" | "go" | "crash" | "done", attempt: 1, crash: "", startedAt: 0, remain: 99, penalty: "", warn: "", cut: -1, hint: 0 }; // remain: segundos hasta el final
 
 const PENALTIES: Record<number, { part: number; text: string }> = { 5: { part: 0.5, text: "la mitad de tus puntos" }, 10: { part: 1, text: "todos tus puntos" } };
 const RAMP_H = 1.1;
@@ -434,6 +436,7 @@ function makeRun(course: RideEvent[], police = false) {
     chasers: Array.from({ length: MAX_CHASERS }, (): Chaser => ({ on: false, x: 0, z: 0, vx: 0, hp: CHASE_HP, phase: "overtake", speed: 0, next: 0, aim: 0, dieT: 0, lane: 0, hitT: 0, plan: null, planJ: 0, y: 0, vy: 0, air: false, skid: 0, ref: { current: null }, wreck: { current: null } })),
     nextChase: 3.5,
     wet: false, // ha caído al agua
+    pack: newPack(),
     chopper: {
       phase: "wait", from: Math.max(0, ...course.map((e) => e.z + (e.kind === "jump" ? GAP_END + POLICE_AFTER_GAP : 0))) + 10,
       x: 0, y: 0, z: 0, vx: 0, vy: 0, side: 1, yaw: 0, hp: CHOPPER_HP, hitT: 0, t: 0, aim: 0, next: 0, left: 0, smoke: 0, low: 0, jink: 0, stay: 0,
@@ -463,12 +466,13 @@ export function RideStage() {
   // Los obuses de los tanques van un 20 % más rápido que las balas de la policía
   const SHOT_V = heli ? COP_SHOT_SPEED * 1.2 : COP_SHOT_SPEED;
   const course = useMemo(
-    () => (RIDES[from]?.vehicle === "avion" ? buildPlaneCourse(RIDES[from]!.seed, rideLength(from)) : RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche", courseLength(from), 1, RIDES[from]?.chase ? CHASE_FREE : 0)),
+    () => (RIDES[from]?.vehicle === "avion" ? buildPlaneCourse(RIDES[from]!.seed, rideLength(from)) : RIDES[from]?.vehicle === "heli" ? buildHeliCourse(RIDES[from]!.seed, rideLength(from)) : RIDES[from]?.pack ? buildPackCourse(RIDES[from]!.seed, rideLength(from)) : buildCourse(RIDES[from]?.seed ?? from, !!RIDES[from]?.spikes, RIDES[from]?.vehicle === "coche", courseLength(from), 1, RIDES[from]?.chase ? CHASE_FREE : 0)),
     [from],
   );
   const scooter = RIDES[from]?.vehicle === "patin";
   const carRide = RIDES[from]?.vehicle === "coche";
-  const chase = !!RIDES[from]?.chase, chopper = !!RIDES[from]?.chopper;
+  const chase = !!RIDES[from]?.chase, chopper = !!RIDES[from]?.chopper, pack = !!RIDES[from]?.pack;
+  const cutSeen = useRef(false); // la escena de los patinadores, solo la primera vez
   const [attempt, setAttempt] = useState(1);
   const run = useMemo(() => makeRun(course, !!RIDES[from]?.police), [course, attempt, from]); // nuevo estado en cada intento
   const startScore = useRef(useArcadeGame.getState().score);
@@ -495,7 +499,8 @@ export function RideStage() {
   useEffect(() => () => void camera.up.set(0, 1, 0), [camera]);
   // Doble toque ←/→ (o A/D) para el alabeo del helicóptero
   useEffect(() => {
-    if (!heli && !plane) return;
+    if (!heli && !plane && !pack) return;
+    heliTap.req = 0;
     const last = { l: -9999, r: -9999 };
     const onKey = (e: KeyboardEvent) => {
 
@@ -516,7 +521,7 @@ export function RideStage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [heli, plane]);
+  }, [heli, plane, pack]);
   const missileRefs = useRef<(THREE.Group | null)[]>([]);
   const pmRefs = useRef<(THREE.Group | null)[]>([]);
   const kitRefs = useRef<(THREE.Group | null)[]>([]);
@@ -535,6 +540,8 @@ export function RideStage() {
     rideInfo.phase = "intro";
     rideInfo.attempt = attempt;
     rideInfo.crash = rideInfo.penalty = "";
+    rideInfo.cut = -1;
+    rideInfo.hint = 0;
     rideInfo.warn = startScore.current > 0 && PENALTIES[attempt] ? `Si fallas este intento, pierdes ${PENALTIES[attempt].text}` : "";
     rideInfo.startedAt = performance.now();
     useArcadeGame.getState().setScore(startScore.current);
@@ -558,7 +565,7 @@ export function RideStage() {
   useEffect(() => stopSirens, [run]); // al reintentar o salir de la transición
 
   const crash = (msg: string, burn = false, wet = false) => {
-    if (rideInfo.phase === "crash") return;
+    if (rideInfo.phase === "crash" || run.pack.cut >= 0) return;
     if ((window as unknown as { __rideGod?: boolean }).__rideGod) return; // solo para pruebas
     rideInfo.phase = "crash";
     rideInfo.crash = msg;
@@ -604,7 +611,7 @@ export function RideStage() {
       blast(c.x, 0.9, c.z, 1.6);
     }
   };
-  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chop: { ...run.chopper }, px: run.x, pz: run.z, balas: run.copShots.filter((s) => s.on).length, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, cl: run.chasers.map((c) => [c.on, c.phase, Math.round(c.x), Math.round(c.z)]), ep: run.ep.filter((e) => e.on).length, ammo: rideAmmo.missiles, pm: run.pm.filter((m) => m.on).length, epl: [...run.ep, ...run.eb].filter((e) => e.on).map((e) => [e.kind, Math.round(e.sx), Math.round(e.sy), e.ph]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
+  (window as unknown as { __rideDbg?: () => unknown }).__rideDbg = () => ({ phase: rideInfo.phase, crash: rideInfo.crash, chop: { ...run.chopper }, muro: run.walls.find((w) => w.z > run.z)?.z, muros: run.walls, pack: { cut: run.pack.cut, left: run.pack.left, downs: run.pack.downs, shoved: run.pack.shoved, list: run.pack.list.map((q) => ({ ...q })) }, px: run.x, pz: run.z, balas: run.copShots.filter((s) => s.on).length, chasers: run.chasers.filter((c) => c.on && c.phase !== "dead").length, cl: run.chasers.map((c) => [c.on, c.phase, Math.round(c.x), Math.round(c.z)]), ep: run.ep.filter((e) => e.on).length, ammo: rideAmmo.missiles, pm: run.pm.filter((m) => m.on).length, epl: [...run.ep, ...run.eb].filter((e) => e.on).map((e) => [e.kind, Math.round(e.sx), Math.round(e.sy), e.ph]), spd: run.speed, eh: run.eh.filter((h) => h.on).length, es: run.es.filter((q) => q.on).length, ms: run.missiles.filter((m) => m.on).length, spawns: run.spawnLog, walls: run.walls.map((w) => Math.round(w.z)), jumps: run.jumps.map((q) => Math.round(q.z)), shots: run.cops.reduce((a, c) => a + c.shots, 0), z: run.z, y: run.y, x: run.x, heli: { tanks: run.tanks.map((k) => [Math.round(k.z), k.hp]), sams: run.sams.map((k) => [Math.round(k.z), k.hp, k.fired]), missiles: run.missiles.filter((m) => m.on).length, roll: run.roll }, spikes: run.spikers.map((q) => [Math.round(q.z), q.side, q.full, q.strip > 0]) });
 
   const stepChopper = (dt: number) => {
     const r = run, c = r.chopper;
@@ -711,6 +718,8 @@ export function RideStage() {
     c.x += c.vx * dt;
   };
 
+  const packOut = { blast, score: (n: number) => useArcadeGame.getState().addScore(n), whoosh: playDodge };
+
   const finish = () => {
     if (finished.current) return;
     finished.current = true;
@@ -730,7 +739,7 @@ export function RideStage() {
 
   useFrame((state, delta) => {
     if (finished.current) return; // ya hemos llegado: solo falta que se desmonte
-    const dt = Math.min(delta, 0.05);
+    let dt = Math.min(delta, 0.05);
     const st = useArcadeGame.getState();
     if (st.phase !== "playing") {
       run.sirenNext?.set(0, 0, 1); // en pausa no suenan
@@ -742,10 +751,29 @@ export function RideStage() {
     const r = run;
     const t = state.clock.elapsedTime;
 
+    // Patinadores: la escena de cómic corre a cámara lenta por un tramo sin obstáculos, y conduce sola
+    const pk = r.pack, cut = pk.cut >= 0;
+    if (pack && !pk.on && rideInfo.phase === "go" && r.z >= packStart(from) && !r.air) {
+      startPack(r, !cutSeen.current);
+      cutSeen.current = true;
+      r.molos.forEach((m) => (m.on = false));
+      r.puddles.forEach((m) => (m.on = false));
+    }
+    if (cut) {
+      pk.cut += dt;
+      if (rideInfo.cut < 0 && pk.cut > 0.1) pk.cut = Math.max(pk.cut, CUT.end - CUT.out); // se la ha saltado
+      if (pk.cut >= CUT.end) (pk.cut = -1), (pk.hint = 5);
+      dt *= CUT.slow;
+    }
+    rideInfo.cut = pk.cut >= CUT.end - CUT.out ? -1 : pk.cut;
+    rideInfo.hint = pk.hint;
+    if (pack) stepPack(r, dt, packOut, rideInfo.phase === "crash", rideInfo.remain);
+
     if (rideInfo.phase === "crash") {
       r.crashT += dt;
       r.speed *= Math.pow(0.02, dt);
       r.z += r.speed * dt;
+      if (scooter && !r.wet) r.y = Math.max(0, r.y - dt * 6);
       if (r.wet) {
         // Se hunde hasta quedarse flotando, sin atravesar la otra orilla
         const j = r.jumps.find((q) => r.z > q.z && r.z < q.z + GAP_END + 6);
@@ -760,7 +788,7 @@ export function RideStage() {
       const up = !!(keys.forward || tc.forward);
       const boost = up && !scooter && !heli && !plane ? 3.5 : 0;
       // Patinete: ↑ salta (una vez por pulsación y solo con las ruedas en el suelo)
-      if (scooter && up && !r.jumpHeld && !r.air && !r.onRamp && rideInfo.phase === "go") {
+      if (scooter && up && !cut && !r.jumpHeld && !r.air && !r.onRamp && rideInfo.phase === "go") {
         r.air = true;
         r.vy = SCOOTER_JUMP;
         r.y = 0.02;
@@ -782,6 +810,23 @@ export function RideStage() {
           tx = gaps.reduce((a, b) => (Math.abs(b - r.x) < Math.abs(a - r.x) ? b : a));
         }
         steer = Math.abs(tx - r.x) < 0.3 ? 0 : Math.sign(tx - r.x);
+      }
+      if (cut) steer = Math.abs(r.x) < 0.3 ? 0 : -Math.sign(r.x) * 0.6;
+      if (pack) {
+        // Doble toque a un lado: empujón con el hombro
+        const L = !!tc.left, R = !!tc.right;
+        let req = heliTap.req || playerDodge.request;
+        heliTap.req = 0;
+        playerDodge.request = 0;
+        if (L && !r.prevL) (req = t - r.tapL < DOUBLE_TAP ? 1 : req), (r.tapL = t);
+        if (R && !r.prevR) (req = t - r.tapR < DOUBLE_TAP ? -1 : req), (r.tapR = t);
+        r.prevL = L;
+        r.prevR = R;
+        if (req && rideInfo.phase === "go") playerShove(r, req, packOut);
+        // Mientras dura un empujón recibido se manda menos en la dirección
+        if (pk.shoved < 0.35) steer *= 0.45;
+        pk.push *= Math.exp(-dt * 3.4);
+        r.x += pk.push * dt;
       }
       r.vx += (steer * (plane ? 18.2 : heli ? 14 : 11) - r.vx) * Math.min(1, dt * (r.air ? 2 : 8));
       // Avión: puede llegar a los bordes de la pantalla, sea cual sea su anchura
@@ -872,13 +917,20 @@ export function RideStage() {
       }
       r.squash = Math.max(0, r.squash - dt * 4);
 
+      // Patín: el salto solo da para las cadenas de pinchos y los empujones; barricadas y bidones no se saltan
+      if (scooter && r.air && r.y < 1.9) {
+        const hurt = r.pack.on && r.pack.shoved < 1 ? "¡TE HAN EMPUJADO!" : "¡CATACRAC!";
+        for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 && Math.abs(r.x - b.x) < 0.95) crash(hurt);
+        for (const w of r.walls) if (Math.abs(r.z - w.z) < 0.55) for (const [x0, x1] of w.segs) if (r.x > x0 - 0.45 && r.x < x1 + 0.45) crash(hurt);
+      }
       // Choques (en el aire se pasa por encima de todo)
       if (!r.air) {
         for (const j of r.jumps) if (r.z > j.z + GAP_START && r.z < j.z + GAP_END) crash("¡AL AGUA!", false, true);
         const pw = carRide ? CAR_HALF_W : 0;
-        for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 + pw * 0.8 && Math.abs(r.x - b.x) < 0.95 + pw) crash("¡CATACRAC!");
+        const hurt = r.pack.on && r.pack.shoved < 1 ? "¡TE HAN EMPUJADO!" : "¡CATACRAC!";
+        for (const b of r.barrels) if (b.alive && Math.abs(r.z - b.z) < 0.9 + pw * 0.8 && Math.abs(r.x - b.x) < 0.95 + pw) crash(hurt);
         for (const w of r.walls)
-          if (Math.abs(r.z - w.z) < 0.55 + pw) for (const [x0, x1] of w.segs) if (r.x > x0 - 0.45 - pw && r.x < x1 + 0.45 + pw) crash("¡CATACRAC!");
+          if (Math.abs(r.z - w.z) < 0.55 + pw) for (const [x0, x1] of w.segs) if (r.x > x0 - 0.45 - pw && r.x < x1 + 0.45 + pw) crash(hurt);
         for (const p of r.puddles) if (p.on && p.life > 0.15 && (r.x - p.x) ** 2 + (r.z - p.z) ** 2 < 1.5 * 1.5) crash("¡TE HAS QUEMADO!", true);
         for (const c of r.cars) if (Math.abs(r.x - c.x) < 1.5 && Math.abs(r.z - c.z) < 2.3) crash("¡CONTRA LA PATRULLA!");
         for (const c of r.cops) if (c.alive && Math.abs(r.x - c.x) < 0.6 && Math.abs(r.z - c.z) < 0.6) crash("¡DETENIDO!");
@@ -914,7 +966,7 @@ export function RideStage() {
       }
 
       // Disparo con autopuntería suave hacia el blanco más cercano por delante
-      if ((keys.shoot || tc.shooting) && t - r.lastShot > 0.16 && rideInfo.phase === "go") {
+      if ((keys.shoot || tc.shooting) && !cut && t - r.lastShot > 0.16 && rideInfo.phase === "go") {
         r.lastShot = t;
         let dx = 0;
         let dz = 1;
@@ -1987,7 +2039,7 @@ export function RideStage() {
         // Morro algo bajado al avanzar, inclinación al girar y alabeo fuerte hacia el lado del quiebro
         const rollA = r.roll > 0 ? -r.rollDir * Math.sin((1 - r.roll / ROLL_T) * Math.PI) * 0.75 : 0;
         tilt.current.rotation.set(crashed ? -r.spin * 0.3 : 0.12, crashed ? r.spin : 0, crashed ? r.spin * 0.6 : -r.vx * 0.032 + rollA);
-      } else tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -r.vx * (carRide ? 0.011 : 0.035)); // el coche bascula poco; la moto se tumba
+      } else tilt.current.rotation.set(crashed ? -r.spin * 0.3 : pitch, crashed ? r.spin : -r.vx * 0.02, crashed ? r.spin * 0.6 : -(r.vx + r.pack.push * 1.5) * (carRide ? 0.011 : 0.035)); // el coche bascula poco; la moto se tumba
       tilt.current.scale.set(1 + r.squash * 0.08, 1 - r.squash * 0.12, 1);
     }
     wheels.current.forEach((w) => w && (w.rotation.x += (r.speed * dt) / (scooter ? 0.21 : 0.46)));
@@ -2269,9 +2321,12 @@ export function RideStage() {
     // Con el helicóptero, la cámara baja VIEW_LOW sin alejarse: se ve más fondo
     const ch = r.chopper, fighting = chopper && ch.phase !== "wait" && ch.phase !== "siren";
     ch.low += ((fighting ? 1 : 0) - ch.low) * (1 - Math.exp(-dt * 1.6));
+    // Con los patinadores la vista se retrasa un poco, para ver a los que llegan por detrás
+    pk.view += ((pk.on ? 1 : 0) - pk.view) * (1 - Math.exp(-dt * 1.6));
+    const ahead = 7 - 3.2 * pk.view;
     const back = 17.5, tall = 15, far = Math.hypot(back, tall), pitch = Math.atan2(tall, back) - VIEW_LOW * ch.low;
-    camPos.current.lerp(new THREE.Vector3(r.x * cf, Math.sin(pitch) * far, r.z + 7 - Math.cos(pitch) * far), f);
-    camLook.current.lerp(new THREE.Vector3(r.x * cf, 0, r.z + 7), f);
+    camPos.current.lerp(new THREE.Vector3(r.x * cf, Math.sin(pitch) * far, r.z + ahead - Math.cos(pitch) * far), f);
+    camLook.current.lerp(new THREE.Vector3(r.x * cf, 0, r.z + ahead), f);
     camera.position.copy(camPos.current);
     camera.lookAt(camLook.current);
   });
@@ -2521,6 +2576,7 @@ export function RideStage() {
           <FirePuddle />
         </group>
       ))}
+      {pack && <SkatePack run={run} />}
       <Blasts blasts={run.blasts} />
       <Splash />
     </group>

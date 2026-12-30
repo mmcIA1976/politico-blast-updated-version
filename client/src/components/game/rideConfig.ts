@@ -16,10 +16,11 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 // police: patrullas de policía al otro lado de cada río, disparando desde los coches
 // spikes: policías en los arcenes que tiran cadenas de pinchos (hay que saltarlas)
 // chopper: en el tramo final (lo que alarga lengthMul) no hay obstáculos y sale el helicóptero de la policía
+// pack: al 30 % del recorrido te alcanza una banda de patinadores que va a empujones (skatePack.ts)
 // chase: patrullas que te adelantan, se ponen delante y disparan hacia atrás (5 impactos)
-export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number; chopper?: boolean }> = {
+export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number; chopper?: boolean; pack?: boolean }> = {
   1: { vehicle: "moto", seed: 11, police: true, chopper: true, lengthMul: 1.5 },
-  2: { vehicle: "patin", seed: 23, spikes: true },
+  2: { vehicle: "patin", seed: 23, spikes: true, pack: true, lengthMul: 1.3 },
   3: { vehicle: "coche", seed: 37, chase: true, lengthMul: 1.69 },
   4: { vehicle: "heli", seed: 41, lengthMul: 1.3 },
   5: { vehicle: "avion", seed: 59, lengthMul: 1.56 }, // un 20 % más larga que la del helicóptero
@@ -207,6 +208,36 @@ export function buildCourse(seed: number, spikes = false, wide = false, length =
       out.push({ kind: "jump", z, x: pick(-4.5, 4.5) });
       lastBlock = z + GAP_END;
       z += GAP_END + pick(18, 22) * spread;
+    }
+  }
+  return out;
+}
+
+// Patín: el primer 30 % es el de siempre; luego un respiro para la escena de cómic y, hasta el final,
+// barricadas cada poco con el paso ancho (caben dos), bidones entre medias y dos ríos. Sin pinchos ni punkis
+export const PACK_AT = 0.3;
+export function buildPackCourse(seed: number, length: number): RideEvent[] {
+  const start = length * PACK_AT;
+  const out = buildCourse(seed, true, false, RIDE_LENGTH).filter((e) => e.z < start - (e.kind === "jump" ? 28 : 8));
+  let r = seed * 6271 + 911;
+  const rnd = () => ((r = (r * 16807) % 2147483647) / 2147483647);
+  const pick = (a: number, b: number) => a + rnd() * (b - a);
+  const plan = ["wall", "barrels", "wall", "wall", "jump", "wall", "barrels", "wall", "barrels", "wall", "jump", "wall"];
+  let z = start + 62, side = 1;
+  for (let i = 0; z < length - 40; i++) {
+    const k = plan[i % plan.length];
+    if (k === "wall") {
+      out.push({ kind: "barricade", z, gaps: [{ x: side * pick(0.6, 3.6), w: pick(6.4, 7.6) }] });
+      side = -side;
+      z += pick(19, 22);
+    } else if (k === "barrels") {
+      out.push({ kind: "barrels", z, xs: [pick(4, 7), pick(-7, -4)] });
+      z += pick(16, 19);
+    } else {
+      z += 8;
+      if (z > length - 60) break;
+      out.push({ kind: "jump", z, x: pick(-3.5, 3.5) });
+      z += GAP_END + pick(24, 28);
     }
   }
   return out;

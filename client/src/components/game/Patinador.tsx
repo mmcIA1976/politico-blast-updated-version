@@ -6,7 +6,7 @@ import { cap, lathe, make, mix, smooth, torus, type Geo } from "./Activista";
 // El del patinete trucado: chándal negro con dos rayas blancas, cadena de oro, gafas de sol y
 // zapatillones. Va de pie en el patín, con las manos en el manillar; el cuerpo se agacha, se
 // inclina en las curvas y amortigua con las rodillas. Mira hacia +z.
-export type PatinadorState = { t: number; speed: number; steer: number; crouch: number; shoot: number; hit: number; fall: number; spin: number };
+export type PatinadorState = { t: number; speed: number; steer: number; crouch: number; shoot: number; hit: number; fall: number; spin: number; push?: number };
 export type PatinadorRig = { pose: (s: PatinadorState) => void };
 export type PatinadorLook = "pelo" | "gorra";
 
@@ -317,6 +317,8 @@ export const PatinadorModel = forwardRef<PatinadorRig, { look?: PatinadorLook; s
           S.h.set(sd * 0.265, 1.24, -0.125).applyAxisAngle(S.up, lean * 0.45);
           let target: V3 = [S.h.x, S.h.y, S.h.z + HEAD_Z];
           if (sd < 0) target = mix(target, [-0.2, hip[1] + 0.5, 0.62], s.shoot);
+          // Empujón: saca el brazo de ese lado (push: 1 hacia +x, −1 hacia −x)
+          if (s.push && sd === Math.sign(s.push)) target = mix(target, [sd * 0.8, hip[1] + 0.6, 0.12], Math.abs(s.push));
           target = mix(target, [sd * 0.5, hip[1] + 0.62, 0.2], s.fall);
           S.a.set(sd * 0.2, 0.41, 0).applyMatrix4(torso.matrix);
           limb(sd > 0 ? "upL" : "upR", sd > 0 ? "foL" : "foR", target, UP, FO + 0.05, [sd * 1, -0.75, -0.25]);

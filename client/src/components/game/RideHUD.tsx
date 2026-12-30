@@ -33,12 +33,18 @@ export function RideHUD() {
   const heli = RIDES[ride.from]?.vehicle === "heli";
   const avion = RIDES[ride.from]?.vehicle === "avion";
   const touch = typeof window !== "undefined" && ("ontouchstart" in window || navigator.maxTouchPoints > 0);
-  const showIntro = rideInfo.phase !== "crash" && since < ((scooter || car || heli || avion) && rideInfo.attempt === 1 ? (heli || avion ? 6500 : 5200) : 2600);
+  const showIntro = rideInfo.phase !== "crash" && rideInfo.cut < 0 && since < ((scooter || car || heli || avion) && rideInfo.attempt === 1 ? (heli || avion ? 6500 : 5200) : 2600);
 
   return (
     <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 900 }}>
+      {rideInfo.cut >= 0 && <PackScene t={rideInfo.cut} touch={touch} />}
+      {rideInfo.hint > 0 && rideInfo.phase === "go" && (
+        <div style={{ position: "absolute", bottom: "9%", left: "50%", transform: "translateX(-50%) rotate(-1.5deg)", ...card, padding: "8px 20px", fontSize: 18, whiteSpace: "nowrap" }}>
+          {touch ? "◀ ◀  ▶ ▶" : "← ←  o  → →"} <span style={{ color: "#c4362f" }}>EMPUJA</span> · {touch ? "▲" : "↑"} <span style={{ color: "#c4362f" }}>SALTA</span> y fallan
+        </div>
+      )}
       {/* Recorrido */}
-      <div style={{ position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", width: "min(560px, 70vw)", ...card, padding: "6px 14px 10px", fontSize: 14 }}>
+      <div style={{ visibility: rideInfo.cut >= 0 ? "hidden" : "visible", position: "absolute", top: 14, left: "50%", transform: "translateX(-50%)", width: "min(560px, 70vw)", ...card, padding: "6px 14px 10px", fontSize: 14 }}>
         <div style={{ display: "flex", justifyContent: "space-between", letterSpacing: 1 }}>
           <span>{from.toUpperCase()}</span>
           <span>{to.toUpperCase()}</span>
@@ -112,6 +118,29 @@ export function RideHUD() {
         </div>
       )}
       <style>{`@keyframes ridePop { 0% { transform: translate(-50%, -50%) scale(0.3) } 70% { transform: translate(-50%, -50%) scale(1.12) } 100% { transform: translate(-50%, -50%) scale(1) } }`}</style>
+    </div>
+  );
+}
+
+// Texto de la escena de los patinadores (las viñetas las pinta SkatePack.tsx sobre el juego)
+function PackScene({ t, touch }: { t: number; touch: boolean }) {
+  useEffect(() => {
+    const skip = (e: KeyboardEvent) => e.code === "Enter" && (rideInfo.cut = -1);
+    window.addEventListener("keydown", skip);
+    return () => window.removeEventListener("keydown", skip);
+  }, []);
+  return (
+    <div onPointerDown={() => (rideInfo.cut = -1)} style={{ position: "fixed", inset: 0, pointerEvents: "auto", fontFamily: "'Inter', system-ui, sans-serif", fontWeight: 900, color: "#140d12", textAlign: "center" }}>
+      {t > 0.25 && <div style={{ position: "absolute", left: "max(110px, 11%)", top: "6%", background: "#fff6d6", border: "4px solid #140d12", boxShadow: "5px 5px 0 #140d12", padding: "8px 16px", fontSize: "clamp(15px, 2vw, 26px)", transform: "rotate(-1.5deg)" }}>Mientras tanto, por detrás…</div>}
+      {t > 1.0 && <div style={{ position: "absolute", left: "5%", bottom: "6%", background: "#fff", border: "4px solid #140d12", borderRadius: 18, padding: "6px 16px", fontSize: "clamp(14px, 1.8vw, 24px)", transform: "rotate(2deg)" }}>¡A por él!</div>}
+      {t > 1.55 && (
+        <div style={{ position: "absolute", left: "52%", right: "4%", bottom: "4%", height: "33%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "1vh" }}>
+          <div style={{ fontSize: "clamp(26px, 5vw, 72px)", lineHeight: 1, color: "#e8392f", WebkitTextStroke: "0.16em #140d12", paintOrder: "stroke fill", transform: "rotate(-3deg)" }}>¡A EMPUJONES!</div>
+          <div style={{ fontSize: "clamp(13px, 1.7vw, 24px)" }}>Doble toque {touch ? "◀ ◀ o ▶ ▶" : "← ← o → →"}: empuja</div>
+          <div style={{ fontSize: "clamp(12px, 1.4vw, 19px)", fontWeight: 800 }}>Estámpalos contra las barricadas</div>
+        </div>
+      )}
+      <div style={{ position: "absolute", right: "max(76px, 7%)", top: "5.5%", fontSize: 13, background: "#fff6d6", border: "2px solid #140d12", padding: "2px 8px" }}>{touch ? "Toca" : "INTRO"}: saltar</div>
     </div>
   );
 }
