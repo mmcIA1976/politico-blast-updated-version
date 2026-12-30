@@ -21,6 +21,7 @@ import { downArrow } from "./BoothIndicator";
 import { speedFx } from "./SpeedTransition";
 import { SHOW_DISTANCE, asGoal } from "./reveal";
 import { markNoReflect } from "./noReflect";
+import { useWarm } from "./Warmup";
 import { LAUNCH_RAMP, RIDES, blockadeZ, hasRide, parkedBike } from "./rideConfig";
 
 // Final de cada ciudad: una barricada llena de enemigos y punkis corta la calle, con una
@@ -107,7 +108,8 @@ export function Blockade() {
   const rampEnd = rampStart + LAUNCH_RAMP.l;
 
   useFrame((s, delta) => {
-    const isNear = hasRide(level) && playerWorldPosition.z > parkedBike(level).z - SHOW_DISTANCE;
+    // (también un momento mientras se prepara el nivel, con la pantalla tapada: Warmup.tsx)
+    const isNear = hasRide(level) && (!useWarm.getState().ready || playerWorldPosition.z > parkedBike(level).z - SHOW_DISTANCE);
     if (isNear !== near) setNear(isNear), (warm.current = 0);
     if (!show) return;
     if (!launching && goal.current && warm.current++ % 20 === 0 && asGoal(goal.current)) (compile.current = true), markNoReflect(goal.current); // fuera del reflejo de los charcos, como la gente

@@ -1,3 +1,4 @@
+import { WarmScreen, Warmup } from "./Warmup";
 import { SoldierFx } from "./SoldierFx";
 import { CrabOverlay, CrabStage } from "./CrabScene";
 import { IntroOverlay, IntroStage } from "./IntroScene";
@@ -134,7 +135,10 @@ export function Game() {
           
           <Suspense fallback={null}>
             {riding ? (
-              <RideStage key={rideFrom} />
+              <>
+                <RideStage key={rideFrom} />
+                <Warmup key={`huida${rideFrom}`} riding />
+              </>
             ) : (
               <>
                 <LevelReveal />
@@ -172,6 +176,7 @@ export function Game() {
                 <PowerUps />
                 <GameManager />
                 <Camera />
+                <Warmup key={level} riding={false} />
               </>
             )}
           </Suspense>
@@ -184,6 +189,7 @@ export function Game() {
           {level === 6 && !riding && !isMobile && <BilbaoPostFX />}
         </Canvas>
         
+        <WarmScreen />
         <HUD />
         <IntroOverlay />
         <CrabOverlay />

@@ -5,6 +5,7 @@ import type * as THREE from "three";
 import { jefa, jefaBody } from "./jefa";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { NO_REFLECT } from "./noReflect";
+import { useWarm } from "./Warmup";
 
 // Ganchos para las pruebas de rendimiento (no hacen nada en el juego)
 export function DebugHooks() {
@@ -36,23 +37,21 @@ export function LayerSetup() {
 // Al volver al nivel tras una transición: se compilan los materiales nuevos con el telón
 // echado y, cuando ya hay un par de fotogramas dibujados, se retira el telón
 export function LevelReveal() {
-  const { gl, scene, camera } = useThree();
+  const { camera } = useThree();
   const frames = useRef(-1);
   useEffect(() => {
     if (curtain.target === 0 && curtain.value === 0) return;
     let alive = true;
-    const g = gl as unknown as { compileAsync?: (s: THREE.Object3D, c: THREE.Camera) => Promise<unknown> };
     const go = () => {
       if (alive && frames.current < 0 && curtain.target > 0) frames.current = 0;
     };
-    if (g.compileAsync) g.compileAsync(scene, camera).then(go, go);
-    else go();
-    const safety = window.setTimeout(go, 2500); // por si la compilación no avisa
+    // Warmup.tsx avisa cuando está todo preparado (y tiene su propio límite de espera)
+    const off = useWarm.subscribe((w) => w.ready && go());
     return () => {
       alive = false;
-      clearTimeout(safety);
+      off();
     };
-  }, [gl, scene, camera]);
+  }, []);
   useFrame(() => {
     if (frames.current < 0) return;
     if (++frames.current === 3) {

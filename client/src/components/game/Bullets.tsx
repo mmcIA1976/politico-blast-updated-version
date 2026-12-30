@@ -134,7 +134,7 @@ const brownMat = flat("#8B4513");
 const roseMat = flat("#ff0040");
 const greenMat = flat("#228B22");
 
-function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
+export function EnemyBullet({ id, bullet }: { id: string; bullet: Bullet }) {
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
   const start = useRef<{ t: number; x: number; y: number; z: number } | null>(null);

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { cityTheme } from "./cityThemes";
 import { ComicTitleCard } from "./StartTitle";
+import { useWarm } from "./Warmup";
 
 export function LevelTransition() {
   const level = useArcadeGame((s) => s.level);
@@ -21,13 +22,17 @@ export function LevelTransition() {
       
       prevLevelRef.current = level;
 
-      const timer = setTimeout(() => {
+      // Dos segundos y medio de cartel, y algo más si aún se está preparando el nivel (Warmup.tsx)
+      const from = performance.now();
+      const timer = setInterval(() => {
+        if (performance.now() - from < 2500 || !useWarm.getState().ready) return;
+        clearInterval(timer);
         setShowTransition(false);
         setIsLevelTransitioning(false); // Reanudar el juego
-      }, 2500); // 2.5 segundos para dar tiempo de carga
+      }, 50);
 
       return () => {
-        clearTimeout(timer);
+        clearInterval(timer);
       };
     } else if (level === 1) {
       prevLevelRef.current = 1;

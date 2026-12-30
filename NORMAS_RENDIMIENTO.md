@@ -41,13 +41,19 @@ Para que lo nuevo no vuelva a cargar el juego. Las rutas son de `client/src/comp
 - **Luces y brillos**: `fadeLate(...)`.
 - **La meta es la excepción**: vehículo, barricada y calle se ven desde lejos (`SHOW_DISTANCE`, `openFog`, `asGoal`).
 
-## 4. Ritmo (`client/src/lib/pace.ts`)
+## 4. Nada se prepara en plena partida (`Warmup.tsx`)
+
+- La gráfica prepara cada shader, textura y forma la primera vez que los ve, y eso da un tirón. Se hace con la pantalla tapada: al abrir el juego, en el cartel de cada nivel y al arrancar cada huida.
+- **Todo lo nuevo que salga en mitad de la partida** (enemigo, poder, bala, explosión, vehículo) se añade a `Showroom`. Lo que ya está montado y escondido en la escena entra solo.
+- No se encienden ni se apagan focos (`pointLight`, `spotLight`) durante la partida: al cambiar cuántos hay, se rehacen los shaders de toda la escena.
+
+## 5. Ritmo (`client/src/lib/pace.ts`)
 
 - Hay un solo `requestAnimationFrame`, que reparte las imágenes a ritmo constante. No se crean otros bucles.
 - El movimiento se calcula siempre con el tiempo transcurrido (`delta`), nunca «tanto por imagen».
 - En menús y pausa se va a unas 30 imágenes por segundo.
 
-## 5. Luces y texturas
+## 6. Luces y texturas
 
 - Las farolas no son focos de verdad: se apuntan con `addLamp` (`lampLights.ts`).
 - Una sola luz con sombra por nivel. Las sombras de lo quieto **no** se guardan aparte: medido el 30-12-2026, solo cuestan de 10 a 70 dibujos por imagen y el sol acompaña al jugador, así que habría que rehacerlas casi siempre.

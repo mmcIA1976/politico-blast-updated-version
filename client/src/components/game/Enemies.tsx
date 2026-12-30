@@ -201,7 +201,7 @@ const FACES = {
 // Lo que cambia a cada imagen (dónde está, cómo cae) se le pone directamente, sin pasar por React.
 export function Enemies() {
   // Se cargan aquí, al empezar, y no con el primer enemigo
-  const faces = useTexture(FACES);
+  const faces = useFaces();
   const ids = useArcadeGame(useShallow((s) => s.enemies.map((e) => e.id)));
   return (
     <group>
@@ -221,7 +221,7 @@ const look = (e: Enemy) => ({
 // (las activistas y el del patinete tienen su propia caída)
 const ownFall = (e: Enemy) => e.type === "militante" || e.type === "scooter" || e.type === "boss";
 
-const Foe = memo(function Foe({ id, faces }: { id: string; faces: Record<keyof typeof FACES, THREE.Texture> }) {
+const Foe = memo(function Foe({ id, faces }: { id: string; faces: Faces }) {
   const level = useArcadeGame((s) => s.level);
   const last = useRef<Enemy>(useArcadeGame.getState().enemies.find((e) => e.id === id)!);
   const enemy = useArcadeGame(useShallow((s) => look(s.enemies.find((e) => e.id === id) ?? last.current)));
@@ -241,8 +241,22 @@ const Foe = memo(function Foe({ id, faces }: { id: string; faces: Record<keyof t
 
   return (
     <group ref={box}>
+      <FoeBody enemy={{ ...enemy, id, ...start }} level={level} faces={faces} />
+    </group>
+  );
+});
+type Faces = Record<keyof typeof FACES, THREE.Texture>;
+export const useFaces = (): Faces => useTexture(FACES);
+export const ENTRANCES_WARM = ["drop", "leap", "bounce", "manhole"] as const; // Warmup.tsx monta uno de cada
+
+// El dibujo de un enemigo, sin su sitio
+type Drawn = Partial<ReturnType<typeof look>> & Pick<Enemy, "id" | "type" | "health" | "maxHealth" | "spawnTime"> & { x?: number; z?: number; side?: number };
+export function FoeBody({ enemy, level, faces }: { enemy: Drawn; level: number; faces: Faces }) {
+  const { id, x = 0, z = 0, side = 1 } = enemy;
+  return (
+    <>
       {enemy.type === "politician" && enemy.fx && enemy.fx !== "drop" && (
-        <PulpoFx id={id} fx={enemy.fx} spawnTime={enemy.spawnTime} side={start.side} x={start.x} z={start.z}>
+        <PulpoFx id={id} fx={enemy.fx} spawnTime={enemy.spawnTime} side={side} x={x} z={z}>
           <AttackPose id={id} style="hop">
             <PoliticianEnemy level={level} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
           </AttackPose>
@@ -288,6 +302,6 @@ const Foe = memo(function Foe({ id, faces }: { id: string; faces: Record<keyof t
       {enemy.type === "booth" && (
         <BoothEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
       )}
-    </group>
+    </>
   );
-});
+}

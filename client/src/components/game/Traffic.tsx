@@ -52,7 +52,7 @@ const CG = {
   spoke: new THREE.BoxGeometry(0.04, 1.05, 0.04),
   box: new THREE.BoxGeometry(1, 1, 1),
 };
-function Carriage({ legs }: { legs: React.MutableRefObject<(THREE.Group | null)[]> }) {
+export function Carriage({ legs }: { legs: React.MutableRefObject<(THREE.Group | null)[]> }) {
   return (
     <group>
       {/* Caballo */}
@@ -91,7 +91,7 @@ function Carriage({ legs }: { legs: React.MutableRefObject<(THREE.Group | null)[
 const warnMat = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false });
 const inkMat = reveal(new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }));
 
-function Rider({ jacket }: { jacket: string }) {
+export function Rider({ jacket }: { jacket: string }) {
   return (
     <group position={[0, 0.95, -0.35]}>
       <Part geo={G.body} color={jacket} at={[0, 0.45, 0.05]} rot={[0.35, 0, 0]} />
