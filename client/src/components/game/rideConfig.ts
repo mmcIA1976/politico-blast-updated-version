@@ -16,7 +16,7 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 // police: patrullas de policía al otro lado de cada río, disparando desde los coches
 // spikes: policías en los arcenes que tiran cadenas de pinchos (hay que saltarlas)
 // chopper: en el tramo final (lo que alarga lengthMul) no hay obstáculos y sale el helicóptero de la policía
-// pack: al 30 % del recorrido te alcanza una banda de patinadores que va a empujones (skatePack.ts)
+// pack: al 30 % del recorrido te alcanza una banda de patinadores que va a empujones (packMoves.ts)
 // chase: patrullas que te adelantan, se ponen delante y disparan hacia atrás (5 impactos)
 export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number; chopper?: boolean; pack?: boolean }> = {
   1: { vehicle: "moto", seed: 11, police: true, chopper: true, lengthMul: 1.5 },

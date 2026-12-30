@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { PatinadorModel, type PatinadorRig } from "./Patinador";
-import { CUT, PACK, type Pack, type Skater } from "./skatePack";
+import { CUT, PACK, type Pack, type Skater } from "./packMoves";
 
 type Run = { x: number; y: number; z: number; pack: Pack };
 const SCALE = 1.5, WHEEL = 0.135 * SCALE;

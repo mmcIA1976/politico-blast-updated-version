@@ -34,7 +34,7 @@ import { entryZ,
 import { BarricadeRun, Cop, FireBarrel, FirePuddle, Molotov, PoliceCar, Punk, posePunk, Ramp, TargetMark, RG, ink, tm, type CopRefs, type PunkRefs } from "./RideProps";
 import { sfxEnemyShot, startSiren, type SirenVoice } from "@/lib/retroSfx";
 import { EnemyOrb, type OrbHandle } from "./Bullets";
-import { CUT, newPack, packStart, playerShove, startPack, stepPack } from "./skatePack";
+import { CUT, newPack, packStart, playerShove, startPack, stepPack } from "./packMoves";
 import { SkatePack } from "./SkatePack";
 
 // Estado compartido con el marcador de la minifase (lo lee RideHUD)
