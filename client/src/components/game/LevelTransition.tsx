@@ -4,7 +4,8 @@ import { cityTheme } from "./cityThemes";
 import { ComicTitleCard } from "./StartTitle";
 
 export function LevelTransition() {
-  const { level, setIsLevelTransitioning, clearBattlefield } = useArcadeGame();
+  const level = useArcadeGame((s) => s.level);
+  const { setIsLevelTransitioning, clearBattlefield } = useArcadeGame.getState();
   const [showTransition, setShowTransition] = useState(false);
   const [displayLevel, setDisplayLevel] = useState(1);
   const prevLevelRef = useRef(1);

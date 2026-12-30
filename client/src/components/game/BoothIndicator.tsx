@@ -26,8 +26,6 @@ export const downArrow = (() => {
   return new THREE.ExtrudeGeometry(s, { depth: 0.3, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 1 }).translate(0, 0, -0.15);
 })();
 export function BoothIndicator() {
-  // Selector que devuelve el propio objeto (no un array nuevo) para no forzar renders
-  const booth = useArcadeGame((s) => s.enemies.find((e) => e.type === "booth" && !e.dying));
   const over = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
   // La flecha sale unos segundos cuando la caseta entra en tu campo de visión
@@ -35,6 +33,7 @@ export function BoothIndicator() {
 
   useFrame((state) => {
     const t = state.clock.elapsedTime;
+    const booth = useArcadeGame.getState().enemies.find((e) => e.type === "booth" && !e.dying);
     if (booth && seenAt.current?.id !== booth.id && booth.position.z - playerWorldPosition.z < 32 && booth.position.z > playerWorldPosition.z - 4) {
       seenAt.current = { id: booth.id, t };
     }

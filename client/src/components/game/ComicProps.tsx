@@ -1,6 +1,6 @@
 import { addLamp, removeLamp } from "./lampLights";
 import * as THREE from "three";
-import { useNoReflect } from "./noReflect";
+import { Fuse } from "./fuse";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Ink, toonRamp } from "./comic";
@@ -47,7 +47,7 @@ export function ComicLamp({ position, variant, night = false }: { position: Pos;
   if (variant === "modernista") {
     // Farola modernista del Eixample: fuste verde oscuro con anillos dorados, volutas y dos globos
     return (
-      <group position={position}>
+      <group position={position}><Fuse id="farola modernista">
         <Box size={[0.5, 0.5, 0.5]} at={[0, 0.25, 0]} color="#24483a" />
         <Box size={[0.2, 4.2, 0.2]} at={[0, 2.3, 0]} color="#2f5a48" />
         {[1.2, 2.6, 3.9].map((y) => (
@@ -65,11 +65,11 @@ export function ComicLamp({ position, variant, night = false }: { position: Pos;
           </group>
         ))}
         <Box size={[0.14, 0.5, 0.14]} at={[0, 4.6, 0]} color="#d9b04a" />
-      </group>
+      </Fuse></group>
     );
   }
   return (
-    <group position={position}>
+    <group position={position}><Fuse id={`farola ${arm} ${night}`}>
       <Box size={[0.18, 3.6, 0.18]} at={[0, 1.8, 0]} color="#33405c" />
       <Box size={[1, 0.14, 0.14]} at={[arm * 0.5, 3.6, 0]} color="#33405c" />
       {night ? (
@@ -86,18 +86,18 @@ export function ComicLamp({ position, variant, night = false }: { position: Pos;
       ) : (
         <Box size={[0.6, 0.25, 0.4]} at={[arm * 1, 3.5, 0]} color="#ffe27a" glow />
       )}
-    </group>
+    </Fuse></group>
   );
 }
 
 export function ComicBench({ position }: { position: Pos }) {
   return (
-    <group position={position}>
+    <group position={position}><Fuse id="banco">
       <Box size={[1.2, 0.14, 0.55]} at={[0, 0.35, 0]} color="#b06a32" />
       <Box size={[1.2, 0.45, 0.1]} at={[0, 0.7, -0.24]} color="#b06a32" />
       <Box size={[0.1, 0.3, 0.45]} at={[-0.45, 0.15, 0]} color="#3d4458" />
       <Box size={[0.1, 0.3, 0.45]} at={[0.45, 0.15, 0]} color="#3d4458" />
-    </group>
+    </Fuse></group>
   );
 }
 
@@ -146,7 +146,7 @@ export function ComicPlanter({ position, variant }: { position: Pos; variant?: "
   if (variant === "naranjo") {
     // Maceta de barro con un naranjo pequeño (Valencia)
     return (
-      <group position={position}>
+      <group position={position}><Fuse id="naranjo">
         <PP geo={PG.bowl} color="#c8653d" at={[0, 0.4, 0]} scale={[0.6, 0.8, 0.6]} />
         <PP geo={PG.cyl} color="#e2894f" at={[0, 0.82, 0]} scale={[0.66, 0.08, 0.66]} line={0.03} />
         <PP geo={PG.cyl} color="#6b4430" at={[0, 1.3, 0]} scale={[0.08, 0.9, 0.08]} line={0.03} />
@@ -154,24 +154,24 @@ export function ComicPlanter({ position, variant }: { position: Pos; variant?: "
         {[0, 1, 2, 3, 4].map((k) => (
           <PP key={k} geo={PG.ball} color="#ff8a1a" at={[Math.cos(k * 1.3) * 0.62, 1.9 + (k % 2) * 0.3, Math.sin(k * 1.3) * 0.62]} scale={[0.12, 0.12, 0.12]} line={0.03} />
         ))}
-      </group>
+      </Fuse></group>
     );
   }
   if (variant === "hortensias") {
     // Jardinera de piedra con hortensias azules y rosas (Bilbao)
     return (
-      <group position={position}>
+      <group position={position}><Fuse id="hortensias">
         <PP geo={PG.box} color="#a9a393" at={[0, 0.35, 0]} scale={[1.6, 0.7, 1.0]} />
         <PP geo={PG.box} color="#c9c2b0" at={[0, 0.72, 0]} scale={[1.7, 0.08, 1.1]} line={0.03} />
         <PP geo={PG.ball} color="#3f7a3f" at={[0, 0.95, 0]} scale={[0.7, 0.3, 0.42]} line={0.03} />
         {[[-0.45, 0.05], [0, -0.15], [0.45, 0.08], [-0.2, 0.2], [0.25, 0.25]].map(([x, z], i) => (
           <PP key={i} geo={PG.ball} color={i % 2 ? "#9a7ae0" : "#6a9ae8"} at={[x, 1.15, z]} scale={[0.26, 0.22, 0.26]} line={0.03} />
         ))}
-      </group>
+      </Fuse></group>
     );
   }
   return (
-    <group position={position}>
+    <group position={position}><Fuse id="jardinera">
       <PP geo={PG.box} color="#c8653d" at={[0, 0.32, 0]} scale={[1.05, 0.64, 1.05]} />
       <PP geo={PG.box} color="#e2894f" at={[0, 0.66, 0]} scale={[1.15, 0.1, 1.15]} line={0.03} />
       <PP geo={PG.box} color="#5a3a24" at={[0, 0.7, 0]} scale={[0.9, 0.06, 0.9]} line={0} />
@@ -182,7 +182,7 @@ export function ComicPlanter({ position, variant }: { position: Pos; variant?: "
       {PLANTER_SPECKS.map(([x, y, z], i) => (
         <PP key={"f" + i} geo={PG.speck} color={flowers[i % flowers.length]} at={[x, y, z]} scale={[0.07, 0.055, 0.07]} line={0} />
       ))}
-    </group>
+    </Fuse></group>
   );
 }
 
@@ -251,7 +251,7 @@ function fountainTextures() {
 function RustSculpture({ position }: { position: Pos }) {
   const arc = useMemo(() => new THREE.TorusGeometry(1.3, 0.22, 8, 20, Math.PI * 1.3), []);
   return (
-    <group position={position}>
+    <group position={position}><Fuse id="escultura">
       <PP geo={PG.cyl} color="#a9a393" at={[0, 0.3, 0]} scale={[2.2, 0.6, 2.2]} />
       <PP geo={PG.cyl} color="#c9c2b0" at={[0, 0.63, 0]} scale={[2.3, 0.08, 2.3]} line={0.03} />
       {[0, 1, 2].map((k) => (
@@ -261,7 +261,7 @@ function RustSculpture({ position }: { position: Pos }) {
         </group>
       ))}
       <PP geo={PG.box} color="#8a3f1e" at={[0, 1.2, 0]} scale={[0.35, 1.2, 0.35]} />
-    </group>
+    </Fuse></group>
   );
 }
 
@@ -321,7 +321,7 @@ export function ComicParkBench({ position }: { position: Pos }) {
   // El respaldo da al paseo (al centro)
   const back = position[0] > 0 ? 0.22 : -0.22;
   return (
-    <group position={position}>
+    <group position={position}><Fuse id={`banco parque ${back}`}>
       {[-0.15, 0, 0.15].map((dx, i) => (
         <PP key={i} geo={PG.box} color="#b06a32" at={[dx, 0.42, 0]} scale={[0.12, 0.06, 1.5]} line={0.03} />
       ))}
@@ -331,7 +331,7 @@ export function ComicParkBench({ position }: { position: Pos }) {
       {[-0.6, 0.6].map((dz) => (
         <PP key={dz} geo={PG.box} color="#2a5a3a" at={[0, 0.3, dz]} scale={[0.5, 0.6, 0.08]} line={0.03} />
       ))}
-    </group>
+    </Fuse></group>
   );
 }
 

@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { addHole, LID_SHAKE } from "./holes";
 import type { EntranceFx } from "./entrances";
+import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 // Dibujo de las entradas especiales de los pulpos (entrances.ts):
 //  - leap: salta desde un balcón dando una voltereta y cae en la calzada
@@ -17,7 +18,7 @@ const puff = new THREE.IcosahedronGeometry(1, 1);
 const shadowMat = new THREE.MeshBasicMaterial({ color: "#000000", transparent: true, opacity: 0.3, depthWrite: false });
 const dustBase = new THREE.MeshBasicMaterial({ color: "#efe6d2", transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
 
-export function PulpoFx({ fx, spawnTime, side, x, y, z, children }: { fx: Exclude<EntranceFx, "drop">; spawnTime: number; side: number; x: number; y: number; z: number; children: ReactNode }) {
+export function PulpoFx({ id, fx, spawnTime, side, x, z, children }: { id: string; fx: Exclude<EntranceFx, "drop">; spawnTime: number; side: number; x: number; z: number; children: ReactNode }) {
   const body = useRef<THREE.Group>(null), shadow = useRef<THREE.Mesh>(null), dust = useRef<THREE.Group>(null);
   const home = useMemo(() => ({ x, z, spin: Math.random() < 0.5 ? -1 : 1 }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const mats = useMemo(() => ({ dust: dustBase.clone() }), []);
@@ -26,13 +27,13 @@ export function PulpoFx({ fx, spawnTime, side, x, y, z, children }: { fx: Exclud
     if (fx === "manhole") addHole(home.x, home.z, spawnTime);
   }, [fx, home, spawnTime]);
   const st = useRef({ up: true, land: -9 });
-  const now = useRef({ x, y, z });
-  now.current = { x, y, z };
+  const lastY = useRef(0.5);
 
   useFrame((state) => {
     const a = state.clock.elapsedTime - spawnTime, t = state.clock.elapsedTime, g = body.current, s = st.current;
     if (!g) return;
-    const h = now.current.y - 0.5; // lo que va por el aire (botes)
+    lastY.current = useArcadeGame.getState().enemies.find((e) => e.id === id)?.position.y ?? lastY.current;
+    const h = lastY.current - 0.5; // lo que va por el aire (botes)
     let air = 0;
     if (fx === "leap" && a < LEAP) {
       const u = a / LEAP;

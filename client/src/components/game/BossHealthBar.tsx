@@ -1,8 +1,12 @@
 import { useState, useEffect } from "react";
+import { useShallow } from "zustand/react/shallow";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 export function BossHealthBar() {
-  const enemies = useArcadeGame((s) => s.enemies);
+  const boss = useArcadeGame(useShallow((s) => {
+    const e = s.enemies.find((e) => e.type === "boss" || e.type === "toucan");
+    return e ? { type: e.type, health: e.health, maxHealth: e.maxHealth } : null;
+  }));
   const cinema = useArcadeGame((s) => s.phase === "cinema");
   const [isMobile, setIsMobile] = useState(false);
 
@@ -17,8 +21,6 @@ export function BossHealthBar() {
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
-
-  const boss = enemies.find(e => e.type === "boss" || e.type === "toucan");
 
   if (!boss || cinema) return null;
 

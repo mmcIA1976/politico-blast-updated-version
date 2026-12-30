@@ -6,6 +6,7 @@ import { cityTheme, monumentZone } from "./cityThemes";
 import { addLamp, keepLamp, removeLamp } from "./lampLights";
 import { levelStart } from "./rideConfig";
 import { COLGANTE } from "./bilbao2";
+import { Fuse } from "./fuse";
 
 // Bilbao con txirimiri: farolas encendidas con halo y su reflejo en el paseo mojado, y bancos
 // de bruma baja que se mueven despacio sobre la ría.
@@ -61,7 +62,7 @@ const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide
 function TramCar({ z, front }: { z: number; front?: boolean }) {
   const L = 8.2;
   return (
-    <group position={[0, 0, z]}>
+    <group position={[0, 0, z]}><Fuse id={`tranvía ${!!front}`}>
       <mesh geometry={tramBox} material={TM.white} position={[0, 1.75, 0]} scale={[2.4, 2.5, L]} />
       <mesh geometry={tramBox} material={ink} position={[0, 1.75, 0]} scale={[2.48, 2.58, L + 0.08]} />
       <mesh geometry={tramBox} material={TM.green} position={[0, 0.9, 0]} scale={[2.44, 0.9, L + 0.02]} />
@@ -74,7 +75,7 @@ function TramCar({ z, front }: { z: number; front?: boolean }) {
       {/* Pantógrafo en el coche delantero */}
       {front && <mesh geometry={tramBox} material={TM.dark} position={[0, 3.45, 0]} rotation={[0.6, 0, 0]} scale={[0.6, 0.06, 1.4]} />}
       {front && <mesh geometry={tramBox} material={TM.glass} position={[0, 1.9, L / 2 + 0.02]} scale={[2.0, 1.0, 0.04]} />}
-    </group>
+    </Fuse></group>
   );
 }
 const MISTS = 12;
@@ -213,13 +214,13 @@ export function BilbaoAmbience({ level }: { level: number }) {
       ))}
       {mons.colg && (
         <group ref={gond}>
-          <Barquilla />
+          <Fuse id="barquilla"><Barquilla /></Fuse>
         </group>
       )}
       {mons.lights.map((m, i) => (
         <pointLight key={i} position={[m.x, m.y, m.z]} color="#ffd9a0" intensity={12} distance={22} decay={1.8} />
       ))}
-      <group ref={quay}>
+      <group ref={quay}><Fuse id="vía">
         {/* Carriles sobre el césped, traviesas y postes de la catenaria con su cable */}
         {[-0.72, 0.72].map((d) => (
           <mesh key={d} geometry={tramBox} material={TM.rail} position={[TRAM_X + d, 0.09, 30]} scale={[0.1, 0.08, 120]} />
@@ -234,16 +235,16 @@ export function BilbaoAmbience({ level }: { level: number }) {
           </group>
         ))}
         <mesh geometry={tramBox} material={TM.wire} position={[TRAM_X, 4.95, 30]} scale={[0.03, 0.03, 120]} />
-      </group>
+      </Fuse></group>
       {/* Puente del tranvía sobre el canal, junto al Puente Colgante */}
       {mons.colg && (
-        <group position={[TRAM_X, 0, mons.colg.z]}>
+        <group position={[TRAM_X, 0, mons.colg.z]}><Fuse id="puente vía">
           <mesh geometry={tramBox} material={TM.quay} position={[0, 0.02, 0]} scale={[3.4, 0.3, 9.6]} />
           <mesh geometry={tramBox} material={ink} position={[0, 0.02, 0]} scale={[3.48, 0.38, 9.68]} />
           {[-1.7, 1.7].map((d) => (
             <mesh key={d} geometry={tramBox} material={TM.pole} position={[d, 0.55, 0]} scale={[0.08, 0.8, 9.6]} />
           ))}
-        </group>
+        </Fuse></group>
       )}
       <group ref={tram} rotation={[0, Math.PI, 0]}>
         <TramCar z={0} front />

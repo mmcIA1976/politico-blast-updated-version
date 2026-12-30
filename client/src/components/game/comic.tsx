@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { Outlines } from "@react-three/drei";
 
 // Degradado de 3 tonos: da el sombreado plano de cómic
 export const toonRamp = (() => {
@@ -10,6 +9,7 @@ export const toonRamp = (() => {
   return t;
 })();
 
-export function Ink({ width = 0.05 }: { width?: number }) {
-  return <Outlines thickness={width} color="#140d12" />;
+// El contorno de drei medía 0,05 píxeles: no se veía y costaba un dibujo por pieza. La línea negra va con mallas de tinta
+export function Ink(_: { width?: number }) {
+  return null;
 }

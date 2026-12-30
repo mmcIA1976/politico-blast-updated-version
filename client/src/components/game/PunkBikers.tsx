@@ -8,6 +8,7 @@ import { sfxGrenade } from "@/lib/retroSfx";
 import { vfx } from "./Vfx";
 import { FirePuddle, Molotov, Punk, RG, ink, tm, type PunkRefs } from "./RideProps";
 import { levelStart } from "./rideConfig";
+import { Fuse } from "./fuse";
 
 // Bilbao: motos de cross con dos punkis. Unas bajan desde arriba de la pantalla y otras te
 // adelantan desde abajo; el de detrás enciende un cóctel molotov y te lo tira. Con 4 disparos
@@ -283,7 +284,7 @@ export function PunkBikerLayer() {
       {SPOTS.map((_, i) => (
         <group key={i} ref={(el) => (bikeRefs.current[i] = el)} visible={false}>
           <group ref={(el) => (tiltRefs.current[i] = el)} scale={1.7}>
-            <CrossBike color={colors[i % colors.length]} />
+            <Fuse id={`cross ${colors[i % colors.length]}`}><CrossBike color={colors[i % colors.length]} /></Fuse>
             {/* Conductor delante y el del cóctel detrás, sentado de lado */}
             <group position={[0, 0.25, 0.05]} scale={0.8}>
               <Punk ref={riderRefs.current[i][0]} variant={i * 2} />

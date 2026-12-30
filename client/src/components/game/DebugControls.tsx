@@ -5,7 +5,8 @@ import React, { useEffect } from "react";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 export function DebugControls() {
-  const { setLevel, setScrollPosition, clearBattlefield, phase, setPlayerPosition } = useArcadeGame();
+  const phase = useArcadeGame((s) => s.phase);
+  const { setLevel, setScrollPosition, clearBattlefield, setPlayerPosition } = useArcadeGame.getState();
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { toonRamp } from "./comic";
+import { Fuse } from "./fuse";
 
 // Coches aparcados de cómic: turismo, furgoneta y taxi de Madrid.
 // Ocupan lo mismo que antes (1,5 x 3), así que los choques no cambian.
@@ -160,7 +161,7 @@ export function ComicCar({ position, color, model }: { position: Pos; color: str
   // Escala real: frente al soldado y los peatones (≈1,8 m) un coche mide ≈4,4 m
   return (
     <group position={position} rotation={[0, flip, 0]} scale={1.45}>
-      {kind === "taxi" ? <Taxi /> : kind === "van" ? <Van paint={paint} /> : <Sedan paint={paint} />}
+      <Fuse id={`coche ${kind} ${kind === "taxi" ? "" : paint}`}>{kind === "taxi" ? <Taxi /> : kind === "van" ? <Van paint={paint} /> : <Sedan paint={paint} />}</Fuse>
     </group>
   );
 }

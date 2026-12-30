@@ -13,17 +13,8 @@ function vec3Distance(a: Vec3, b: Vec3): number {
 }
 
 export function PowerUps() {
-  const { 
-    powerUps, 
-    removePowerUp, 
-    activatePowerUp,
-    playerPosition,
-    scrollPosition,
-    addPowerUp,
-    addGrenadeToInventory,
-    level,
-    addScorePopup
-  } = useArcadeGame();
+  const powerUps = useArcadeGame((s) => s.powerUps);
+  const { removePowerUp, activatePowerUp, addPowerUp, addGrenadeToInventory, addScorePopup } = useArcadeGame.getState();
   const cinema = useArcadeGame((s) => s.phase === "cinema" && s.level !== 1);
   const { playGrenadePickup, playPowerUpPickup } = useAudio();
   
@@ -36,6 +27,7 @@ export function PowerUps() {
   const powerUpRotation = useRef(0);
   
   useFrame((state, delta) => {
+    const { powerUps, playerPosition, scrollPosition, level } = useArcadeGame.getState();
     spawnTimer.current += delta;
     grenadeSpawnTimer.current += delta;
     

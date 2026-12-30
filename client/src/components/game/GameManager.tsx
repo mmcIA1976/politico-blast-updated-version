@@ -248,15 +248,9 @@ function boothSidewalkSpot(level: number, from: number): { x: number; z: number 
 }
 
 export function GameManager() {
+  // Solo se apunta a lo que cambia de tarde en tarde; lo que cambia a cada imagen se lee del almacén dentro de useFrame
+  const phase = useArcadeGame((s) => s.phase), level = useArcadeGame((s) => s.level);
   const {
-    phase,
-    playerPosition,
-    bullets,
-    scrollPosition,
-    lastShootTime,
-    lastGrenadeTime,
-    grenades,
-    grenadeCount,
     useGrenadeFromInventory,
     addGrenadeToInventory,
     addBullet,
@@ -269,9 +263,7 @@ export function GameManager() {
     addScore,
     loseLife,
     setLives,
-    lives,
     setPhase,
-    level,
     setLevel,
     mutateEnemies,
     mutatePowerUps,
@@ -279,14 +271,13 @@ export function GameManager() {
     hasActivePowerUp,
     updateActivePowerUps,
     clearBattlefield,
-    enemies,
     addDebris,
     updateDebris,
     addScorePopup,
     updateScorePopups,
     addArmorCharges,
     consumeArmorCharge,
-  } = useArcadeGame();
+  } = useArcadeGame.getState();
   
   const [, getKeys] = useKeyboardControls<Controls>();
   const { playHit, playPlayerDamage, playBossEntrance, playGrenadeExplosion, playGrenadePickup, stopBossMusic, playBoothDestruction } = useAudio();
@@ -331,6 +322,7 @@ export function GameManager() {
   }, [phase, level]);
   
   useFrame((state, rawDelta) => {
+    const { phase, level, playerPosition, bullets, scrollPosition, lastShootTime, lastGrenadeTime, grenades, grenadeCount, lives, enemies } = useArcadeGame.getState();
     if (phase !== "playing") return;
     
     // Pausar el juego durante transiciones de nivel

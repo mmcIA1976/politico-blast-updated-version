@@ -168,7 +168,7 @@ export function Player() {
   const phase = useArcadeGame(s => s.phase);
   const activePowerUps = useArcadeGame(s => s.activePowerUps);
   const obstacles = useArcadeGame(s => s.obstacles);
-  const playerPosition = useArcadeGame(s => s.playerPosition);
+  const stretch = useArcadeGame(s => Math.round(s.playerPosition.z / 4)); // a cada imagen no: solo cada 4 m
   const lives = useArcadeGame(s => s.lives);
   const level = useArcadeGame(s => s.level);
   const isLevelTransitioning = useArcadeGame(s => s.isLevelTransitioning);
@@ -209,7 +209,7 @@ export function Player() {
       updatePlayerWorldPosition(p.x, p.y, p.z);
       meshRef.current?.position.set(p.x, p.y, p.z);
     }
-  }, [playerPosition.z, lives]);
+  }, [stretch, lives]);
   
   useFrame((state, delta) => {
     if (playerJump.to) {

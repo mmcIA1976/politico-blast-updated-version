@@ -19,7 +19,7 @@ export function ScrollingBackground() {
 
 function TexturedGround() {
   const groupRef = useRef<THREE.Group>(null);
-  const { level } = useArcadeGame();
+  const level = useArcadeGame((s) => s.level);
   
   const texturePath = useMemo(() => {
     if (level === 1) return "/textures/asphalt.jpg";

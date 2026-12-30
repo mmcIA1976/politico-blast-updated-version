@@ -1,10 +1,11 @@
 import { ActivistaEnemy } from "./ActivistaEnemy";
 import { LiberadoEnemy } from "./Mariscada";
 import { PetarderoEnemy } from "./Petarderos";
-import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { useArcadeGame, type Enemy } from "@/lib/stores/useArcadeGame";
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useRef } from "react";
+import { memo, useLayoutEffect, useMemo, useRef } from "react";
+import { useShallow } from "zustand/react/shallow";
 import * as THREE from "three";
 import { PhotoHead } from "./PhotoHead";
 import { PulpoPolitico, PulpoReady } from "./PulpoPolitico";
@@ -190,83 +191,103 @@ function BoothEnemy({ health, maxHealth }: { health: number; maxHealth: number }
   return <BoothStand health={health} maxHealth={maxHealth} hitColor={getHealthColor(health / maxHealth)} />;
 }
 
+const FACES = {
+  gorilla: "/textures/oscar_puente_face.png",
+  penguin: "/textures/felix_bolanos_face.jpg",
+  toucan: "/textures/yolanda_diaz_face.png",
+  liberado: "/textures/sindicalista_face.png",
+};
+// La lista solo se rehace cuando entra o sale un enemigo; cada uno, cuando cambia algo que se ve (vida, muerte…).
+// Lo que cambia a cada imagen (dónde está, cómo cae) se le pone directamente, sin pasar por React.
 export function Enemies() {
-  const enemies = useArcadeGame(s => s.enemies);
-  const level = useArcadeGame(s => s.level);
-  const oscarPuenteFace = useTexture("/textures/oscar_puente_face.png");
-  const felixBolanosFace = useTexture("/textures/felix_bolanos_face.jpg");
-  const yolandaDiazFace = useTexture("/textures/yolanda_diaz_face.png");
-  const sindicalistaFace = useTexture("/textures/sindicalista_face.png");
-  
+  // Se cargan aquí, al empezar, y no con el primer enemigo
+  const faces = useTexture(FACES);
+  const ids = useArcadeGame(useShallow((s) => s.enemies.map((e) => e.id)));
   return (
     <group>
       <PulpoReady />
       <CangrejoReady />
       <VivoReady />
       <JefaReady />
-      {enemies.map((enemy) => {
-        // Calcular rotación para animación de muerte (caer hacia adelante, cara hacia arriba)
-        // (las activistas y el del patinete tienen su propia caída)
-        const ownFall = enemy.type === "militante" || enemy.type === "scooter" || enemy.type === "boss";
-        const dyingRotation = enemy.dying && !ownFall ? (enemy.dyingProgress || 0) * (Math.PI / 2) : 0;
-        const dyingY = enemy.dying && !ownFall ? -(enemy.dyingProgress || 0) * 0.8 : 0;
-        
-        return (
-          <group 
-            key={enemy.id} 
-            position={[enemy.position.x, enemy.position.y + dyingY, enemy.position.z]}
-            rotation={[dyingRotation, 0, 0]}
-          >
-            {enemy.type === "politician" && enemy.fx && enemy.fx !== "drop" && (
-              <PulpoFx fx={enemy.fx} spawnTime={enemy.spawnTime} side={Math.sign(enemy.initialX) || 1} x={enemy.position.x} y={enemy.position.y} z={enemy.position.z}>
-                <AttackPose id={enemy.id} style="hop">
-                  <PoliticianEnemy level={level} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
-                </AttackPose>
-              </PulpoFx>
-            )}
-            {enemy.type === "politician" && (!enemy.fx || enemy.fx === "drop") && (
-              <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
-                <AttackPose id={enemy.id} style={level >= 4 && level <= 6 ? "orb" : "hop"}>
-                  <PoliticianEnemy level={level} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
-                </AttackPose>
-              </SpawnFx>
-            )}
-            {enemy.type === "boss" && (
-              <Jefa id={enemy.id} />
-            )}
-            {enemy.type === "gorilla" && (
-              <AttackPose id={enemy.id} mouth={[0, 1.6, -1.1]}>
-                <GorillaEnemy faceTexture={oscarPuenteFace} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
-              </AttackPose>
-            )}
-            {enemy.type === "penguin" && (
-              <AttackPose id={enemy.id} mouth={[0, 1.5, -0.9]}>
-                <PenguinEnemy faceTexture={felixBolanosFace} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
-              </AttackPose>
-            )}
-            {enemy.type === "toucan" && (
-              <ToucanEnemy faceTexture={yolandaDiazFace} enraged={enemy.enraged} enragedProgress={enemy.enragedProgress} />
-            )}
-            {enemy.type === "scooter" && (
-              <PatinadorEnemy id={enemy.id} look={level % 2 ? "gorra" : "pelo"} />
-            )}
-            {enemy.type === "liberado" && (
-              <group rotation={[0, Math.PI, 0]}>
-                <LiberadoEnemy id={enemy.id} face={sindicalistaFace} health={enemy.health} />
-              </group>
-            )}
-            {enemy.type === "petardero" && (
-              <group rotation={[0, Math.PI, 0]}>
-                <PetarderoEnemy id={enemy.id} />
-              </group>
-            )}
-            {enemy.type === "militante" && <ActivistaEnemy id={enemy.id} />}
-            {enemy.type === "booth" && (
-              <BoothEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
-            )}
-          </group>
-        );
-      })}
+      {ids.map((id) => <Foe key={id} id={id} faces={faces} />)}
     </group>
   );
 }
+
+const look = (e: Enemy) => ({
+  type: e.type, health: e.health, maxHealth: e.maxHealth, isSpecial: e.isSpecial, dying: e.dying, fx: e.fx, spawnTime: e.spawnTime,
+  enraged: e.enraged, enragedProgress: e.enragedProgress,
+});
+// (las activistas y el del patinete tienen su propia caída)
+const ownFall = (e: Enemy) => e.type === "militante" || e.type === "scooter" || e.type === "boss";
+
+const Foe = memo(function Foe({ id, faces }: { id: string; faces: Record<keyof typeof FACES, THREE.Texture> }) {
+  const level = useArcadeGame((s) => s.level);
+  const last = useRef<Enemy>(useArcadeGame.getState().enemies.find((e) => e.id === id)!);
+  const enemy = useArcadeGame(useShallow((s) => look(s.enemies.find((e) => e.id === id) ?? last.current)));
+  const start = useMemo(() => ({ ...last.current.position, side: Math.sign(last.current.initialX) || 1 }), []);
+  const box = useRef<THREE.Group>(null);
+  const place = () => {
+    const e = useArcadeGame.getState().enemies.find((q) => q.id === id), g = box.current;
+    if (!e || !g) return;
+    last.current = e;
+    // Al morir cae hacia adelante, con la cara hacia arriba
+    const k = e.dying && !ownFall(e) ? e.dyingProgress || 0 : 0;
+    g.position.set(e.position.x, e.position.y - k * 0.8, e.position.z);
+    g.rotation.x = k * (Math.PI / 2);
+  };
+  useLayoutEffect(place);
+  useFrame(place);
+
+  return (
+    <group ref={box}>
+      {enemy.type === "politician" && enemy.fx && enemy.fx !== "drop" && (
+        <PulpoFx id={id} fx={enemy.fx} spawnTime={enemy.spawnTime} side={start.side} x={start.x} z={start.z}>
+          <AttackPose id={id} style="hop">
+            <PoliticianEnemy level={level} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
+          </AttackPose>
+        </PulpoFx>
+      )}
+      {enemy.type === "politician" && (!enemy.fx || enemy.fx === "drop") && (
+        <SpawnFx kind={level >= 4 && level <= 6 ? "dig" : "drop"} spawnTime={enemy.spawnTime}>
+          <AttackPose id={id} style={level >= 4 && level <= 6 ? "orb" : "hop"}>
+            <PoliticianEnemy level={level} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} dying={enemy.dying} />
+          </AttackPose>
+        </SpawnFx>
+      )}
+      {enemy.type === "boss" && (
+        <Jefa id={id} />
+      )}
+      {enemy.type === "gorilla" && (
+        <AttackPose id={id} mouth={[0, 1.6, -1.1]}>
+          <GorillaEnemy faceTexture={faces.gorilla} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+        </AttackPose>
+      )}
+      {enemy.type === "penguin" && (
+        <AttackPose id={id} mouth={[0, 1.5, -0.9]}>
+          <PenguinEnemy faceTexture={faces.penguin} isSpecial={enemy.isSpecial} health={enemy.health} maxHealth={enemy.maxHealth} />
+        </AttackPose>
+      )}
+      {enemy.type === "toucan" && (
+        <ToucanEnemy faceTexture={faces.toucan} enraged={enemy.enraged} enragedProgress={enemy.enragedProgress} />
+      )}
+      {enemy.type === "scooter" && (
+        <PatinadorEnemy id={id} look={level % 2 ? "gorra" : "pelo"} />
+      )}
+      {enemy.type === "liberado" && (
+        <group rotation={[0, Math.PI, 0]}>
+          <LiberadoEnemy id={id} face={faces.liberado} health={enemy.health} />
+        </group>
+      )}
+      {enemy.type === "petardero" && (
+        <group rotation={[0, Math.PI, 0]}>
+          <PetarderoEnemy id={id} />
+        </group>
+      )}
+      {enemy.type === "militante" && <ActivistaEnemy id={id} />}
+      {enemy.type === "booth" && (
+        <BoothEnemy health={enemy.health} maxHealth={enemy.maxHealth} />
+      )}
+    </group>
+  );
+});

@@ -20,7 +20,7 @@ export const PLAZA_CAM = { y: 12.5, z: -14.5, look: 11 };
 
 export function Camera() {
   const { camera } = useThree();
-  const { phase, level } = useArcadeGame(), riding = useArcadeGame((s) => !!s.ride || s.launching);
+  const phase = useArcadeGame((s) => s.phase), level = useArcadeGame((s) => s.level), riding = useArcadeGame((s) => !!s.ride || s.launching);
   
   const smoothCamPos = useRef(new THREE.Vector3(0, CITY_CAM.y, CITY_CAM.z));
   const smoothLookAt = useRef(new THREE.Vector3(0, 0, 0));
