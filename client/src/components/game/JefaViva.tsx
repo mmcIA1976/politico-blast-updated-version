@@ -6,7 +6,7 @@ import { toonRamp } from "./comic";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { JEFA, jefa, jefaBody } from "./jefa";
-import { fallPose } from "./finale";
+import { fallPose } from "./finaleMoves";
 import { PBR, pbrTexture, shellPatch } from "./pbr";
 import { reach, spin } from "./CangrejoVivo";
 

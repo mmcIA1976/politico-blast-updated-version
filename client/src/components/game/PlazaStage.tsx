@@ -10,9 +10,9 @@ import { Ink, toonRamp } from "./comic";
 import { kinded } from "./surface";
 import { PLAZA_CAM } from "./Camera";
 import { JEFA, jefa, resetJefa } from "./jefa";
-import { FIN, endFinale, finale, startFinale } from "./finale";
+import { FIN, endFinale, finale, startFinale } from "./finaleMoves";
 import { Finale } from "./Finale";
-import { scene as intro } from "./introScene";
+import { scene as intro } from "./introMoves";
 import { curtain } from "./SpeedTransition";
 import { CZ, PLAZA_LEVEL, RING, S7, endShow, feel, glare, isBoss, plaza, resetPlaza, show, startShow, stepMood } from "./plaza";
 

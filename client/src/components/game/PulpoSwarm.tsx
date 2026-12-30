@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { sfxScene } from "@/lib/retroSfx";
 import { toonRamp } from "./comic";
-import { SCENE, scene, smooth } from "./introScene";
+import { SCENE, scene, smooth } from "./introMoves";
 import { PulpoPolitico } from "./PulpoPolitico";
 
 // Final de la escena inicial: el pulpo que huye revienta a media carrera y de él salen varios, que

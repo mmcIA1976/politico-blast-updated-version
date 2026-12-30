@@ -4,7 +4,7 @@ import { hasSolidMap, playerBump, slideMove, trackPlayer } from "./solidMap";
 import { pushOut, resetGrab, stepGrab } from "./grab";
 import { stepFly } from "./fly";
 import { arrival, stepArrival } from "./arrival";
-import { scene } from "./introScene";
+import { scene } from "./introMoves";
 import { PowerGlow } from "./PowerGlow";
 import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useFrame } from "@react-three/fiber";

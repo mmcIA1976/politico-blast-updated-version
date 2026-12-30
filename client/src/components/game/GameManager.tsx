@@ -1,5 +1,5 @@
 import { JEFA, jefaBusy, stepJefa } from "./jefa";
-import { finale } from "./finale";
+import { finale } from "./finaleMoves";
 import { hitsPulpo } from "./pulpoHit";
 import { roadX } from "./roadLimits";
 import { say, sayTaunt } from "@/lib/voices";

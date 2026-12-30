@@ -5,7 +5,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { sfxExplosion, sfxScene } from "@/lib/retroSfx";
 import { say } from "@/lib/voices";
-import { FIN, endFinale, finale } from "./finale";
+import { FIN, endFinale, finale } from "./finaleMoves";
 import { jefa, jefaBody } from "./jefa";
 import { CZ, RING, feel, flash, glare, plaza } from "./plaza";
 import { useQuality } from "./quality";

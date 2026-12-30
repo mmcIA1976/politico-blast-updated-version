@@ -15,7 +15,7 @@ import { hitOf, solidSlots, stepBike, type Bike, type LaneWalker } from "./push"
 import { clearance, stepWalkers, type Stroller } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { cityTheme } from "./cityThemes";
-import { scene } from "./introScene";
+import { scene } from "./introMoves";
 
 // Vida en las calles de Santiago: peregrinos que caminan por las aceras, palomas que
 // picotean (y salen volando si te acercas) y el orballo, la lluvia fina gallega.

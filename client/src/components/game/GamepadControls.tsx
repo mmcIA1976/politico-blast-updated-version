@@ -1,12 +1,12 @@
 import { continueGame, newGame } from "./continueGame";
-import { FIN, endFinale, finale } from "./finale";
+import { FIN, endFinale, finale } from "./finaleMoves";
 import { endShow, show } from "./plaza";
 import { playerDodge } from "@/lib/stores/playerPositionRef";
 import { useEffect, useRef, useState } from "react";
 import { useArcadeGame, type TouchControls } from "@/lib/stores/useArcadeGame";
 import { rideInfo } from "./RideStage";
 import { crab, endCrabScene } from "./crabPlan";
-import { endScene, scene, startGame } from "./introScene";
+import { endScene, scene, startGame } from "./introMoves";
 
 // Mando (Xbox, PlayStation o cualquiera con mapeo estándar) mediante la Gamepad API.
 // Escribe en los mismos controles que usan los botones táctiles, así que vale para la

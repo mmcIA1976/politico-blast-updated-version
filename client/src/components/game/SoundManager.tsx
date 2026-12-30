@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { useAudio } from "@/lib/stores/useAudio";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { rideInfo } from "./RideStage";
-import { SCENE, scene } from "./introScene";
+import { SCENE, scene } from "./introMoves";
 
 // Fundidos de la música: al entrar y salir de las transiciones una canción baja mientras la
 // otra sube, en vez de cortar en seco

@@ -2,7 +2,7 @@ import { BL, BR, BODY, BURST } from "./crabMorph";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { arrival } from "./arrival";
 import { stopSceneSfx } from "@/lib/retroSfx";
-import { scene } from "./introScene";
+import { scene } from "./introMoves";
 
 // Escena de Valencia: al llegar, un político se convierte en cangrejo, y de él salen de un salto
 // muchos más que se reparten por la ciudad. Solo la primera vez, y se puede saltar.

@@ -5,7 +5,7 @@ import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 import { surfaceTime } from "./surface";
 import { PLAZA_LEVEL, glare } from "./plaza";
-import { finale } from "./finale";
+import { finale } from "./finaleMoves";
 import { jefa } from "./jefa";
 import { cityTheme, type CityTheme } from "./cityThemes";
 

@@ -10,7 +10,7 @@ import { toonRamp } from "./comic";
 import { build } from "./crabMorph";
 import { COPIES, CRAB_END, GONE, copies, crab, endCrabScene, SOUNDS, puffs, rags, shakeAt, startCrabScene } from "./crabPlan";
 import { sfxScene } from "@/lib/retroSfx";
-import { smooth } from "./introScene";
+import { smooth } from "./introMoves";
 import { entryZ, inEntry } from "./rideConfig";
 
 const FILES = ["/models/politico_entero.glb", "/models/politico_roto.glb", "/models/cangrejo_piezas.glb", "/models/cangrejo_copia.glb"];

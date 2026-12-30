@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 import { PulpoSwarm } from "./PulpoSwarm";
 import { Politico, type PoliticoRig } from "./Politico";
-import { NARRATION, SCENE, blurAt, endScene, lids, morphAt, scene, smooth } from "./introScene";
+import { NARRATION, SCENE, blurAt, endScene, lids, morphAt, scene, smooth } from "./introMoves";
 
 const PZ = -5; // donde empieza el soldado
 const POL = { x: -0.25, z: PZ + 5.1 };
