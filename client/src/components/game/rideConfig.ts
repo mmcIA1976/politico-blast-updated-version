@@ -18,7 +18,7 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 // chopper: en el tramo final (lo que alarga lengthMul) no hay obstáculos y sale el helicóptero de la policía
 // chase: patrullas que te adelantan, se ponen delante y disparan hacia atrás (5 impactos)
 export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number; chopper?: boolean }> = {
-  1: { vehicle: "moto", seed: 11, police: true, chopper: true, lengthMul: 1.3 },
+  1: { vehicle: "moto", seed: 11, police: true, chopper: true, lengthMul: 1.5 },
   2: { vehicle: "patin", seed: 23, spikes: true },
   3: { vehicle: "coche", seed: 37, chase: true, lengthMul: 1.69 },
   4: { vehicle: "heli", seed: 41, lengthMul: 1.3 },

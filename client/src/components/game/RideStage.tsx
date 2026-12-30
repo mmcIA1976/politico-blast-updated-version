@@ -304,14 +304,16 @@ const CHASE_AIM = 0.45;
 const CAR_HALF_W = 0.95; // medio ancho del coche del jugador (choques)
 
 // Helicóptero de la policía (final de la huida en moto): sale por detrás, te adelanta por el lado contrario y por encima, se
-// da la vuelta delante de ti y dispara ráfagas de dos. Cae a los CHOPPER_HP disparos
+// da la vuelta delante de ti y dispara ráfagas de dos. Cada CHOPPER_JINK impactos da un quiebro al otro lado de la carretera. Cae a los CHOPPER_HP disparos
 type Chopper = {
   phase: "wait" | "siren" | "pass" | "ahead" | "fall" | "wreck" | "leave" | "gone";
-  from: number; x: number; y: number; z: number; vx: number; vy: number; side: number; yaw: number; hp: number; hitT: number; t: number; aim: number; next: number; left: number; smoke: number; low: number;
+  from: number; x: number; y: number; z: number; vx: number; vy: number; side: number; yaw: number; hp: number; hitT: number; t: number; aim: number; next: number; left: number; smoke: number; low: number; jink: number; stay: number;
 };
-const CHOPPER_HP = 10;
+const CHOPPER_HP = 20;
+const CHOPPER_JINK = 2;
 const CHOPPER_AIM = 0.5; // aviso antes de cada ráfaga
-const CHOPPER_EVERY = 1.35; // descanso entre ráfagas
+const CHOPPER_EVERY = 1.15; // descanso entre ráfagas
+const CHOPPER_LEAD = 0.25; // cuánto adivina la puntería automática hacia dónde va (1: del todo)
 const CHOPPER_GAP = 17; // metros por delante de ti
 const VIEW_LOW = THREE.MathUtils.degToRad(10); // lo que baja la cámara durante el combate
 
@@ -433,7 +435,7 @@ function makeRun(course: RideEvent[], police = false) {
     wet: false, // ha caído al agua
     chopper: {
       phase: "wait", from: Math.max(0, ...course.map((e) => e.z + (e.kind === "jump" ? GAP_END + POLICE_AFTER_GAP : 0))) + 10,
-      x: 0, y: 0, z: 0, vx: 0, vy: 0, side: 1, yaw: 0, hp: CHOPPER_HP, hitT: 0, t: 0, aim: 0, next: 0, left: 0, smoke: 0, low: 0,
+      x: 0, y: 0, z: 0, vx: 0, vy: 0, side: 1, yaw: 0, hp: CHOPPER_HP, hitT: 0, t: 0, aim: 0, next: 0, left: 0, smoke: 0, low: 0, jink: 0, stay: 0,
     } as Chopper,
     chasePending: true,
     sirenT: -1, // cuenta atrás de la patrulla anunciada (-1: ninguna)
@@ -653,12 +655,15 @@ export function RideStage() {
       c.z += (r.speed + 13) * dt;
       tx = c.side * 6; // siempre por su lado; tú vas por debajo
       c.y += (5.6 + bob - c.y) * Math.min(1, dt * 3);
-      if (c.z > r.z + CHOPPER_GAP - 1) Object.assign(c, { phase: "ahead", t: 0, next: 1.3, aim: 0, left: 0 });
+      if (c.z > r.z + CHOPPER_GAP - 1) Object.assign(c, { phase: "ahead", t: 0, next: 0.8, aim: 0, left: 0 });
     } else {
       c.yaw += (Math.PI - c.yaw) * Math.min(1, dt * 3.2);
       const want = r.z + CHOPPER_GAP + Math.sin(c.t * 0.8) * 2;
       c.z += r.speed * dt + (want - c.z) * Math.min(1, dt * 1.8);
-      tx = Math.sin(c.t * 1.05 + (c.side > 0 ? 1.6 : -1.6)) * 5.6;
+      // Se mece en su lado; con un quiebro (o cada poco) se pasa al otro
+      c.jink = Math.max(0, c.jink - dt);
+      if ((c.stay += dt) > 3.2) Object.assign(c, { stay: 0, side: -c.side });
+      tx = c.side * 4 + Math.sin(c.t * 2.1) * 1.7;
       c.y += (3.4 + bob - c.y) * Math.min(1, dt * 1.6);
       if (rideInfo.remain < 1.7) {
         Object.assign(c, { phase: "leave", t: 0, vy: 0 });
@@ -692,7 +697,7 @@ export function RideStage() {
         c.aim = 0;
       }
     }
-    c.vx += ((tx - c.x) * 2.4 - c.vx) * Math.min(1, dt * 5);
+    c.vx += (Math.max(-13, Math.min(13, (tx - c.x) * (c.jink > 0 ? 4 : 2.4))) - c.vx) * Math.min(1, dt * (c.jink > 0 ? 9 : 5));
     c.x += c.vx * dt;
   };
 
@@ -926,13 +931,13 @@ export function RideStage() {
         r.eb.forEach((e) => e.on && consider(e.x, e.z));
         r.eh.forEach((h) => h.on && consider(h.x, h.z));
         r.barrels.forEach((b) => b.alive && consider(b.x, b.z));
-        // Al helicóptero, un poco por delante de donde va, y hacia arriba
+        // Al helicóptero se le apunta casi donde está, no a donde va: si se mueve rápido, falla. Y hacia arriba
         const ch = r.chopper;
         let dy = 0;
-        if (ch.phase === "ahead" || (ch.phase === "pass" && ch.z > r.z + 6)) {
+        if (ch.phase === "ahead") {
           const before = best;
           const T = (ch.z - r.z) / (46 - r.speed);
-          consider(ch.x + ch.vx * T, ch.z + r.speed * T);
+          consider(ch.x + ch.vx * T * CHOPPER_LEAD, ch.z + r.speed * T);
           if (best < before) dy = (ch.y + 0.8 - 1.15) / Math.max(0.1, T);
         }
         const s = r.shots.find((q) => !q.on);
@@ -1898,10 +1903,11 @@ export function RideStage() {
           }
         }
         const ch = r.chopper;
-        if (s.on && (ch.phase === "ahead" || ch.phase === "pass") && Math.abs(s.x - ch.x) < 2.2 && Math.abs(s.z - ch.z) < 2.6) {
+        if (s.on && ch.phase === "ahead" && Math.abs(s.x - ch.x) < 2.2 && Math.abs(s.z - ch.z) < 2.6) {
           s.on = false;
           ch.hp--;
           ch.hitT = 0.12;
+          if (ch.hp % CHOPPER_JINK === 0 && ch.jink <= 0) Object.assign(ch, { jink: 1.05, side: -ch.side, stay: 0 });
           vfx("hitEnemy", s.x, ch.y + 0.8, s.z);
           playHit();
           if (ch.hp <= 0) {
