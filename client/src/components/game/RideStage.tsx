@@ -2290,9 +2290,12 @@ export function RideStage() {
           )}
         </group>
       </group>
-      <mesh ref={shadow} geometry={RG.disc}>
-        <meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} />
-      </mesh>
+      {/* Marca en el suelo solo bajo lo que vuela y el coche; la moto y el patinete llevan su sombra natural y nada más */}
+      {(plane || heli || carRide) && (
+        <mesh ref={shadow} geometry={RG.disc}>
+          <meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} />
+        </mesh>
+      )}
 
       {run.shots.map((_, i) => (
         <group key={i} ref={(el) => (shotRefs.current[i] = el)} visible={false}>
