@@ -15,9 +15,10 @@ export const PUNK_X = 10.6; // los punkis se asoman tras el quitamiedos
 
 // police: patrullas de policía al otro lado de cada río, disparando desde los coches
 // spikes: policías en los arcenes que tiran cadenas de pinchos (hay que saltarlas)
+// chopper: en el tramo final (lo que alarga lengthMul) no hay obstáculos y sale el helicóptero de la policía
 // chase: patrullas que te adelantan, se ponen delante y disparan hacia atrás (5 impactos)
-export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number }> = {
-  1: { vehicle: "moto", seed: 11, police: true },
+export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: boolean; spikes?: boolean; chase?: boolean; lengthMul?: number; chopper?: boolean }> = {
+  1: { vehicle: "moto", seed: 11, police: true, chopper: true, lengthMul: 1.3 },
   2: { vehicle: "patin", seed: 23, spikes: true },
   3: { vehicle: "coche", seed: 37, chase: true, lengthMul: 1.69 },
   4: { vehicle: "heli", seed: 41, lengthMul: 1.3 },
@@ -28,6 +29,9 @@ export const RIDES: Record<number, { vehicle: Vehicle; seed: number; police?: bo
 export const hasRide = (level: number) => !!RIDES[level];
 // Longitud de cada transición (la del helicóptero es un 30 % más larga)
 export const rideLength = (from: number) => Math.round(RIDE_LENGTH * (RIDES[from]?.lengthMul ?? 1));
+
+// Hasta dónde llegan los obstáculos: con helicóptero al final, el tramo añadido queda libre para el combate
+export const courseLength = (from: number) => (RIDES[from]?.chopper ? RIDE_LENGTH : rideLength(from));
 
 // Recorrido a pie de cada ciudad hasta la moto: el triple de 77 (el nivel original de 59
 // más un 30 %). Después quedan BIKE_GAP metros de carrerilla hasta la barricada. Cada ciudad

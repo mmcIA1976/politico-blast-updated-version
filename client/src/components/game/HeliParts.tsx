@@ -1,5 +1,7 @@
 import { kinded } from "./surface";
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import { Fuse } from "./fuse";
 import * as THREE from "three";
 import { ink, tm } from "./RideProps";
 import { heliCorridor } from "./rideConfig";
@@ -93,6 +95,7 @@ export const Helicopter = forwardRef<HeliRefs, { color?: string; shade?: string 
   const metal = "#3a3d40";
   return (
     <group position={[0, 0, 0.3]}>
+      <Fuse id={`helicóptero ${body} ${shade}`}>
       {/* Fuselaje y cristalera */}
       <Ex geo={HG.body} color={body} />
       <Ex geo={HG.canopy} mat={canopyGlass} k={1.0} />
@@ -137,17 +140,18 @@ export const Helicopter = forwardRef<HeliRefs, { color?: string; shade?: string 
         <P key={x} geo={G.box} color={body} at={[x, 1.48, -4.1]} scale={[0.05, 0.2, 0.32]} line={0.02} />
       ))}
       <P geo={G.box} color={body} at={[0, 1.25, -4.95]} rot={[0.45, 0, 0]} scale={[0.07, 0.35, 0.25]} line={0.02} />
-      <group ref={set("tail")} position={[0.12, 2.15, -5.1]}>
+      </Fuse>
+      <group ref={set("tail")} position={[0.12, 2.15, -5.1]}><Fuse id="rotor de cola">
         <P geo={G.cyl} color={metal} at={[0, 0, 0]} rot={[0, 0, Math.PI / 2]} scale={[0.07, 0.1, 0.07]} line={0} />
         <P geo={G.box} color={dark} at={[0.04, 0, 0]} scale={[0.03, 1.05, 0.11]} line={0.015} />
         <mesh rotation={[0, Math.PI / 2, 0]} position={[0.05, 0, 0]}>
           <circleGeometry args={[0.55, 24]} />
           <meshBasicMaterial color="#d8d8d8" transparent opacity={0.14} depthWrite={false} side={THREE.DoubleSide} />
         </mesh>
-      </group>
+      </Fuse></group>
       {/* Mástil, cabeza del rotor y dos palas largas */}
-      <P geo={G.cyl} color={metal} at={[0, 2.12, -0.35]} scale={[0.12, 0.35, 0.12]} line={0.02} />
-      <group ref={set("main")} position={[0, 2.32, -0.35]}>
+      <Fuse id="mástil"><P geo={G.cyl} color={metal} at={[0, 2.12, -0.35]} scale={[0.12, 0.35, 0.12]} line={0.02} /></Fuse>
+      <group ref={set("main")} position={[0, 2.32, -0.35]}><Fuse id="rotor">
         <P geo={G.cyl} color={metal} at={[0, 0, 0]} scale={[0.2, 0.12, 0.2]} line={0.02} />
         <P geo={G.box} color={metal} at={[0, 0.1, 0]} scale={[0.9, 0.06, 0.08]} line={0.015} />
         {[-1, 1].map((sd) => (
@@ -160,13 +164,76 @@ export const Helicopter = forwardRef<HeliRefs, { color?: string; shade?: string 
           <ringGeometry args={[0.6, 4.3, 48]} />
           <meshBasicMaterial color="#cfcfcf" transparent opacity={0.1} depthWrite={false} side={THREE.DoubleSide} />
         </mesh>
-      </group>
+      </Fuse></group>
+      <Fuse id="luces y número">
       {/* Luces de navegación y baliza */}
       <mesh geometry={G.ball} material={glowRed} position={[0, 0.42, -1.0]} scale={0.07} />
       <mesh geometry={G.ball} material={glowRed} position={[0, 2.5, -5.05]} scale={0.06} />
       {/* Número de cola en blanco (sin banderas) */}
       {[-1, 1].map((sd) => (
         <P key={sd} geo={G.box} color="#d9d4bf" at={[sd * 0.27, 1.5, -3.2]} scale={[0.02, 0.12, 0.5]} line={0} />
+      ))}
+      </Fuse>
+    </group>
+  );
+});
+
+// ---- Helicóptero de la policía: negro y blanco, con sus dos luces ----
+const beacon = (c: string) => [new THREE.MeshBasicMaterial({ color: c, toneMapped: false }), new THREE.MeshBasicMaterial({ color: c, toneMapped: false, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })];
+const RED_LIGHT = beacon("#ff2320"), BLUE_LIGHT = beacon("#2a6bff"), OFF_LIGHT = new THREE.MeshBasicMaterial({ color: "#2a2d36" });
+// Letrero POLICÍA de los costados
+const policeText = new THREE.PlaneGeometry(1.7, 0.34);
+const policeInk = (() => {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 52;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#16181e";
+  g.font = "900 44px Inter, Arial, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("POLICÍA", 128, 28);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false });
+})();
+export const PoliceHeli = forwardRef<HeliRefs>(function PoliceHeli(_, ref) {
+  const lamps = useRef<(THREE.Mesh | null)[]>([]), halos = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame((s) => {
+    // Destellos alternos, dos rápidos de cada color
+    const k = (s.clock.elapsedTime * 1.7) % 1;
+    [0, 1].forEach((i) => {
+      const q = (k + i * 0.5) % 1, on = q < 0.12 || (q > 0.2 && q < 0.32), h = halos.current[i], l = lamps.current[i];
+      if (h) h.visible = on;
+      if (l) l.material = on ? (i ? BLUE_LIGHT : RED_LIGHT)[0] : OFF_LIGHT;
+    });
+  });
+  return (
+    <group>
+      <Helicopter ref={ref} color="#23252c" shade="#f4f4f0" />
+      <Fuse id="librea policía">
+        {/* Puertas, morro y cola blancos sobre el fuselaje negro, con la banda azul y el letrero */}
+        {[-1, 1].map((sd) => (
+          <group key={sd}>
+            <P geo={G.box} color="#f7f7f2" at={[sd * 0.71, 0.92, 0.75]} scale={[0.05, 0.62, 2.0]} line={0.025} />
+            <P geo={G.box} color="#f7f7f2" at={[sd * 0.72, 1.0, -0.95]} scale={[0.05, 0.66, 1.1]} line={0.025} />
+            <P geo={G.box} color="#2a6bff" at={[sd * 0.75, 0.72, 0.1]} scale={[0.03, 0.12, 3.1]} line={0} />
+            <P geo={G.box} color="#f7f7f2" at={[sd * 0.3, 1.45, -3.0]} scale={[0.06, 0.34, 1.7]} line={0.025} />
+            <mesh geometry={policeText} material={policeInk} position={[sd * 0.755, 1.0, 0.1]} rotation={[0, sd * Math.PI / 2, 0]} />
+          </group>
+        ))}
+        <P geo={G.box} color="#f7f7f2" at={[0, 0.82, 2.12]} rot={[-0.15, 0, 0]} scale={[1.16, 0.42, 0.16]} line={0.03} />
+        <P geo={G.box} color="#f7f7f2" at={[0, 1.93, 0.2]} scale={[1.0, 0.07, 1.15]} line={0.025} />
+        <P geo={G.box} color="#f7f7f2" at={[0, 2.16, -1.0]} scale={[0.66, 0.07, 0.85]} line={0.025} />
+        <P geo={G.box} color="#f7f7f2" at={[0, 0.46, 1.2]} scale={[1.2, 0.1, 1.7]} line={0.02} />
+        <P geo={G.box} color="#f7f7f2" at={[0, 2.22, -4.72]} rot={[-0.45, 0, 0]} scale={[0.14, 0.42, 0.5]} line={0.025} />
+        <P geo={G.box} color="#3a3d40" at={[0, 0.36, 1.75]} scale={[1.7, 0.12, 0.2]} line={0.025} />
+      </Fuse>
+      {[-1, 1].map((sd, i) => (
+        <group key={sd} position={[sd * 0.74, 0.3, 1.86]}>
+          <mesh ref={(el) => (lamps.current[i] = el)} geometry={G.ball} material={OFF_LIGHT} scale={0.24} />
+          <mesh ref={(el) => (halos.current[i] = el)} geometry={G.ball} material={(i ? BLUE_LIGHT : RED_LIGHT)[1]} scale={0.72} />
+        </group>
       ))}
     </group>
   );
