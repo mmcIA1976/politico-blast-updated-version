@@ -1,3 +1,4 @@
+import { slotsFor } from "./CityLevel1";
 import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -295,6 +296,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
 
 export function ParkLevel({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
+  const SLOTS = slotsFor(theme);
   const segments = useMemo(() => [12, 25, 38, 53].map((seed) => makeParkSegment(seed, theme)), [theme]);
   const level = useArcadeGame((s) => s.level);
   const plaza = useMemo(() => (theme.monument ? makeParkSegment(66, theme, true) : null), [theme]);
@@ -363,10 +365,10 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
 
   useFrame(() => {
     const first = Math.floor(playerWorldPosition.z / SEG) - 1;
-    for (let k = first; k < first + 4; k++) {
-      const i = ((k % 4) + 4) % 4;
+    for (let k = first; k < first + SLOTS; k++) {
+      const i = ((k % SLOTS) + SLOTS) % SLOTS;
       refs.current[i]?.position.set(0, 0, k * SEG);
-      const g = plaza && k === plazaIndex ? plaza : lakeSeg && k === lakeIndex ? lakeSeg : specials.get(k) ?? segments[i];
+      const g = plaza && k === plazaIndex ? plaza : lakeSeg && k === lakeIndex ? lakeSeg : specials.get(k) ?? segments[((k % 4) + 4) % 4];
       const f = fills.current[i];
       const n = inks.current[i];
       if (f && f.geometry !== g.fill) f.geometry = g.fill;
@@ -395,7 +397,7 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
           <meshBasicMaterial map={ria} toneMapped={false} color="#8a9e9e" />
         </mesh>
       )}
-      {segments.map((g, i) => (
+      {Array.from({ length: SLOTS }, (_, i) => segments[i % 4]).map((g, i) => (
         <group key={i} ref={(el) => (refs.current[i] = el)}>
           <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
           <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />

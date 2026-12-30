@@ -1,3 +1,4 @@
+import { recycle } from "./reveal";
 import { placeLane, solidSlots, stepBike, stepLane, type Bike as BikeStep } from "./push";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -237,7 +238,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
   // corredores, ciclistas y quien saca al perro. Todos echan a correr si hay tiros cerca.
   const agents = useMemo<(Person & { dog?: string })[]>(() => {
     if (!life) return [];
-    const kinds: PKind[] = ["local", "jogger", "dogwalker", "cyclist", "local", "local", "jogger", "dogwalker", "cyclist", "local", "local", "jogger"];
+    const kinds: PKind[] = ["local", "jogger", "dogwalker", "cyclist", "local", "local", "jogger", "dogwalker", "cyclist", "local", "local", "jogger", "local", "cyclist", "dogwalker"];
     return kinds.map((kind, i) => {
       const side = i % 2 ? 1 : -1;
       const baseX = kind === "cyclist" ? side * 9.6 : kind === "jogger" ? side * 10.8 : side * (11.6 + (i % 3) * 0.3);
@@ -246,7 +247,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
         kind: wet ? "umbrella" : kind,
         x: baseX,
         baseX,
-        z: i * 5.8,
+        z: i * 6,
         dir: (i % 3 === 0 ? -1 : 1) as 1 | -1,
         speed: kind === "cyclist" ? 5.5 : kind === "jogger" ? 3.4 : 1.05 + (i % 3) * 0.18,
         jacket: kind === "jogger" ? ["#ff4d6d", "#4fc3f7", "#ffd34d", "#7ed957"][i % 4] : JACKETS[(i * 3) % JACKETS.length],
@@ -273,7 +274,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
 
   // Puestos fijos en el césped del lado derecho (el izquierdo tiene el estanque)
   const stallKinds = theme.park?.turia ? ["horchata", "paella", "balloons"] : theme.park?.ria ? ["pintxos", "balloons"] : theme.park?.retiro ? ["icecream", "barquillero", "balloons", "accordion"] : ["icecream", "balloons"];
-  const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: stallKinds.length > 3 ? 6 + i * 16 : 12 + i * 22 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
+  const stallBase = useMemo(() => (life ? stallKinds.map((kind, i) => ({ kind, x: 15.2, z: stallKinds.length > 3 ? 6 + i * 22 : 12 + i * 29 })) : []), [life]); // eslint-disable-line react-hooks/exhaustive-deps
   const landmarkMids = useMemo(
     () => (theme.landmarks ?? []).filter((l) => l.side === 1).map((l) => Math.floor((levelStart(level) + l.at) / 30) * 30 + 15),
     [theme, level],
@@ -340,7 +341,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
     const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
     const pz = playerWorldPosition.z;
-    const wrap = (z: number, span = 70) => (z < pz - 16 ? z + span : z > pz + 54 ? z - span : z);
+    const wrap = (z: number, span = 70) => (z < pz - 16 ? z + span : z > pz + 54 ? z - span : z); // hojas y mariposas: solo cerca
 
     const game = useArcadeGame.getState();
     const threat = (x: number, z: number) => {
@@ -381,7 +382,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
       if (ride) {
         const b = (bikes[i] ??= { z: a.z, dir: a.dir, speed: a.speed });
         stepBike(b, a.baseX, dt);
-        b.z = a.z = wrap(b.z);
+        b.z = a.z = recycle(b.z, pz);
         a.x = a.baseX + (b.off ?? 0);
         a.yaw = a.dir > 0 ? 0 : Math.PI;
       } else {
@@ -390,7 +391,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
           a.state = "pause";
           a.t = Math.max(a.t, 0.2);
         }
-        const nz = wrap(a.z);
+        const nz = recycle(a.z, pz);
         if (nz !== a.z) placeLane(a, nz);
       }
       const g = holders.current[i];
@@ -414,7 +415,7 @@ function Park({ theme, level }: { theme: CityTheme; level: number }) {
     });
 
     stallState.current.forEach((s, i) => {
-      s.z = wrap(s.z, 66);
+      s.z = recycle(s.z, pz, 88);
       // No delante de los edificios singulares de su lado (Palacio de Cristal, Ángel Caído...)
       const g = stallRefs.current[i];
       if (g) {
@@ -650,8 +651,8 @@ function RiaLife({ side }: { side: -1 | 1 }) {
     const pz = playerWorldPosition.z;
     boats.forEach((b, i) => {
       b.z += b.dir * b.speed * dt;
-      if (b.z < pz - 25) b.z += 90;
-      if (b.z > pz + 65) b.z -= 90;
+      if (b.z < pz - 22) b.z += 104;
+      if (b.z > pz + 82) b.z -= 104;
       const g = refs.current[i];
       if (g) {
         g.position.set(b.x, -0.3 + Math.sin(t * 1.5 + i) * 0.05, b.z);

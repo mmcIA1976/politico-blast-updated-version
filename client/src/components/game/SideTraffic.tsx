@@ -1,3 +1,4 @@
+import { AHEAD } from "./reveal";
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -173,7 +174,7 @@ export function SideTraffic() {
         c.x += c.ox!;
         c.z += c.oz!;
       }
-      const gone = r ? c.z > pz + 62 : c.kind === "cross" ? c.s > START * 2 : c.s > L1 + ARC && (c.z < pz - 20 || c.z > pz + 70);
+      const gone = r ? c.z > pz + AHEAD + 8 : c.kind === "cross" ? c.s > START * 2 : c.s > L1 + ARC && (c.z < pz - 20 || c.z > pz + AHEAD + 8);
       if (gone || c.z < pz - 25) {
         c.on = false;
         if (g) g.visible = false;

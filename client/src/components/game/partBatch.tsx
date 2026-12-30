@@ -1,3 +1,4 @@
+import { reveal } from "./reveal";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -10,10 +11,10 @@ import { NO_REFLECT } from "./noReflect";
 // punto con la suya. Lo que era una orden de dibujo por pieza (y otra por su línea negra) es una para todos.
 // Regla: lo que se anima es siempre un <group>; la <Part> va quieta dentro de él.
 
-export const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+export const ink = reveal(new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }));
 const mats = new Map<string, THREE.MeshToonMaterial>();
 export const m = (c: string) => {
-  if (!mats.has(c)) mats.set(c, kinded(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }), "none"));
+  if (!mats.has(c)) mats.set(c, reveal(kinded(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }), "none")));
   return mats.get(c)!;
 };
 
@@ -140,7 +141,7 @@ function fill() {
       .replace("#include <opaque_fragment>", "if (vInk > .5) outgoingLight = vColor.rgb;\n#include <opaque_fragment>");
   };
   mt.customProgramCacheKey = () => "piezas";
-  return (fillMat = mt);
+  return (fillMat = reveal(mt));
 }
 function depth() {
   if (depthMat) return depthMat;

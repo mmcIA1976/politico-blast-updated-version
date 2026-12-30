@@ -1,3 +1,4 @@
+import { reveal } from "./reveal";
 import { kinded } from "./surface";
 import { useMemo } from "react";
 import * as THREE from "three";
@@ -83,8 +84,8 @@ export function taxiSvq() {
 export const SVQ_TRAFFIC: KenneyCarModel[] = ["taxi-svq", "sedan", "hatchback-sports", "taxi-svq", "suv", "van", "taxi-svq"];
 export const SVQ_PARKED: KenneyCarModel[] = ["sedan", "taxi-svq", "suv", "hatchback-sports"];
 
-const fillMat = kinded(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), "car");
-const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+const fillMat = reveal(kinded(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), "car"));
+const inkMat = reveal(new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }));
 
 // Contorno: la pieza inflada a lo largo de sus normales promediadas
 const inked = new Map<string, THREE.BufferGeometry>();
@@ -101,10 +102,10 @@ function inkOf(model: string, w: number) {
 }
 
 // El coche mira hacia +z, como ComicCar. Mide ≈4,4 m de largo.
-const svqStripe = kinded(new THREE.MeshToonMaterial({ color: "#ffc21e", gradientMap: toonRamp }), "car");
-const svqGreen = new THREE.MeshBasicMaterial({ color: "#3dff6a", toneMapped: false });
-const headMat = new THREE.MeshBasicMaterial({ color: "#fff4c8", toneMapped: false });
-const tailMat = new THREE.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false });
+const svqStripe = reveal(kinded(new THREE.MeshToonMaterial({ color: "#ffc21e", gradientMap: toonRamp }), "car"));
+const svqGreen = reveal(new THREE.MeshBasicMaterial({ color: "#3dff6a", toneMapped: false }));
+const headMat = reveal(new THREE.MeshBasicMaterial({ color: "#fff4c8", toneMapped: false }));
+const tailMat = reveal(new THREE.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false }));
 // Haz de los faros: dos conos de luz que se abren y se apagan con la distancia, sin bordes
 const beamTex = (() => {
   if (typeof document === "undefined") return null;
@@ -143,7 +144,7 @@ const beamTex = (() => {
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 })();
-const beamMat = new THREE.MeshBasicMaterial({ color: "#ffe2a8", map: beamTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+const beamMat = reveal(new THREE.MeshBasicMaterial({ color: "#ffe2a8", map: beamTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
 // El borde cercano al coche (v = 1) queda en -z: se gira para que el haz salga hacia +z
 const beamGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
@@ -195,8 +196,8 @@ export const KENNEY_CAR_FRONT = 0;
 
 // Techo solar abierto del deportivo de las persecuciones: el soldado asoma de cintura para
 // arriba por el hueco (el resto del cuerpo queda dentro del coche)
-const roofDark = new THREE.MeshBasicMaterial({ color: "#141018" });
-const roofGlass = kinded(new THREE.MeshToonMaterial({ color: "#3a4a6b", gradientMap: toonRamp }), "car");
+const roofDark = reveal(new THREE.MeshBasicMaterial({ color: "#141018" }));
+const roofGlass = reveal(kinded(new THREE.MeshToonMaterial({ color: "#3a4a6b", gradientMap: toonRamp }), "car"));
 const roofBox = new THREE.BoxGeometry(1, 1, 1);
 export function CarSunroof() {
   return (

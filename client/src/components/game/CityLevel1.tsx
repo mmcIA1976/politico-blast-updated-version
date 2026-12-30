@@ -1,3 +1,4 @@
+import { fadeLate } from "./reveal";
 import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -21,6 +22,8 @@ import { setStreetTrees } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
 
 const SEG = 30; // largo de cada tramo de calle
+// Tramos puestos a la vez: el último se coloca siempre donde la niebla ya lo tapa (reveal.ts)
+export const slotsFor = (t: CityTheme) => (t.fog[1] < 90 ? 5 : 6);
 
 type V3 = [number, number, number];
 
@@ -363,6 +366,7 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
 
 export function CityLevel1({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
+  const SLOTS = slotsFor(theme);
   const segments = useMemo(() => [11, 24, 37, 52].map((seed) => makeSegment(seed, theme)), [theme]);
   // Tramo de la plaza con el monumento: a unos 25 metros del inicio del nivel
   const level = useArcadeGame((s) => s.level);
@@ -394,7 +398,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   const shadeMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, opacity: theme.shadeOpacity ?? 1 }), [theme]);
   // Invisible: solo cuenta para la sombra
   const castMat = useMemo(() => new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), []);
-  const glowMat = useMemo(() => new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false }), []);
+  const glowMat = useMemo(() => fadeLate(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false })), []);
   const fillMat = useMemo(() => new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }), []);
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }), []);
   const roadMat = useMemo(() => new THREE.MeshToonMaterial({ map: asphaltTexture(theme.road), gradientMap: toonRamp }), [theme]);
@@ -418,10 +422,10 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   // Los tramos se reciclan delante del jugador
   useFrame(() => {
     const first = Math.floor(playerWorldPosition.z / SEG) - 1;
-    for (let k = first; k < first + 4; k++) {
-      const i = ((k % 4) + 4) % 4;
+    for (let k = first; k < first + SLOTS; k++) {
+      const i = ((k % SLOTS) + SLOTS) % SLOTS;
       refs.current[i]?.position.set(0, 0, k * SEG);
-      const g = plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[i];
+      const g = plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4];
       const f = fills.current[i];
       const n = inks.current[i];
       if (f && f.geometry !== g.fill) f.geometry = g.fill;
@@ -466,7 +470,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
         <pointLight key={i} position={p} color="#ffc887" intensity={38} distance={28} decay={1.6} />
       ))}
       <fog attach="fog" args={[theme.sky, theme.fog[0], theme.fog[1]]} />
-      {segments.map((g, i) => (
+      {Array.from({ length: SLOTS }, (_, i) => segments[i % 4]).map((g, i) => (
         <group key={i} ref={(el) => (refs.current[i] = el)}>
           <mesh ref={(el) => (fills.current[i] = el)} geometry={g.fill} material={fillMat} receiveShadow />
           <mesh ref={(el) => (inks.current[i] = el)} geometry={g.ink} material={inkMat} />

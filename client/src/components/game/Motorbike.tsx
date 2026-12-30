@@ -1,3 +1,4 @@
+import { reveal } from "./reveal";
 import { kinded } from "./surface";
 import { forwardRef } from "react";
 import * as THREE from "three";
@@ -5,13 +6,13 @@ import { toonRamp } from "./comic";
 
 // Moto de cómic (mira hacia +z): ruedas gordas, depósito rojo con franja, faro,
 // manillar ancho y tubo de escape cromado. Las ruedas se exponen para hacerlas girar.
-const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+const ink = reveal(new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }));
 const mats = new Map<string, THREE.Material>();
 const m = (c: string) => {
-  if (!mats.has(c)) mats.set(c, kinded(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }), "car"));
+  if (!mats.has(c)) mats.set(c, reveal(kinded(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }), "car")));
   return mats.get(c)!;
 };
-const glow = new THREE.MeshBasicMaterial({ color: "#fff6c8", toneMapped: false });
+const glow = reveal(new THREE.MeshBasicMaterial({ color: "#fff6c8", toneMapped: false }));
 
 const G = {
   tire: new THREE.TorusGeometry(0.33, 0.13, 10, 22).rotateY(Math.PI / 2),

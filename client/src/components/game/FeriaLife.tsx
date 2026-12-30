@@ -1,3 +1,4 @@
+import { AHEAD, BACK, SPAN, reveal } from "./reveal";
 import { hitOf, placeLane, solidSlots, stepLane } from "./push";
 import { walkX } from "./Terraces";
 import { useEffect, useMemo, useRef } from "react";
@@ -33,11 +34,11 @@ const G = {
   tri: new THREE.CylinderGeometry(1, 1, 1, 3).rotateX(Math.PI / 2).rotateZ(Math.PI / 2),
   wheel: new THREE.TorusGeometry(0.22, 0.04, 6, 16).rotateY(Math.PI / 2),
 };
-const glow = (c: string) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+const glow = (c: string) => reveal(new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
 const lampMat = glow("#ffd98a");
 const lampMats = ["#e8392f", "#3cb371", "#ffffff", "#ffd34d"].map(glow);
 const inside = glow("#ffcf7a");
-const glassMat = new THREE.MeshToonMaterial({ color: "#f6e7a0", transparent: true, opacity: 0.8 });
+const glassMat = reveal(new THREE.MeshToonMaterial({ color: "#f6e7a0", transparent: true, opacity: 0.8 }));
 const oilMat = glow("#ffb347");
 
 const DRESS = ["#e8392f", "#2d9e5a", "#ffd34d", "#2d5c9e", "#ff7ad9", "#ffffff", "#111111"];
@@ -227,7 +228,7 @@ export function FeriaLife() {
   // ---- Parejas paseando por las dos aceras ----
   const walkers = useMemo<Feriante[]>(() => {
     const out: Feriante[] = [];
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 16; i++) {
       const pair = Math.floor(i / 2);
       const side = pair % 2 ? 1 : -1;
       const baseX = side * (15.2 + (pair % 3) * 0.9) + (i % 2 ? 0.75 : 0);
@@ -325,8 +326,8 @@ export function FeriaLife() {
         w.t = Math.max(w.t, 0.2);
       }
       if (i % 2 === 1) w.dir = dir; // media vuelta solo la decide el que guía
-      if (i % 2 === 0 && (w.z < pz - 16 || w.z > pz + 64)) {
-        const jump = w.z < pz ? 80 : -80, mate = walkers[i + 1];
+      if (i % 2 === 0 && (w.z < pz - BACK || w.z > pz + AHEAD)) {
+        const jump = w.z < pz ? SPAN : -SPAN, mate = walkers[i + 1];
         placeLane(w, w.z + jump);
         placeLane(mate, w.z + 0.25);
       }
@@ -345,8 +346,8 @@ export function FeriaLife() {
 
     // Casetas y grupos: se recolocan por delante cada PERIOD metros
     const place = (z0: number) => {
-      let z = Math.floor((pz - z0 + 20) / PERIOD) * PERIOD + z0;
-      if (z < pz - 20) z += PERIOD;
+      let z = Math.floor((pz - z0 + BACK) / PERIOD) * PERIOD + z0;
+      if (z < pz - BACK) z += PERIOD;
       return z;
     };
     casetas.forEach((c, k) => {
@@ -438,8 +439,8 @@ function CasetaGroup({ side, z0, k, toasters, rigs }: { side: -1 | 1; z0: number
   const ref = useRef<THREE.Group>(null);
   useFrame(() => {
     const pz = playerWorldPosition.z;
-    let z = Math.floor((pz - z0 + 20) / PERIOD) * PERIOD + z0;
-    if (z < pz - 20) z += PERIOD;
+    let z = Math.floor((pz - z0 + BACK) / PERIOD) * PERIOD + z0;
+    if (z < pz - BACK) z += PERIOD;
     ref.current?.position.set(side * 17.6, 0, z + 2.6);
   });
   return (

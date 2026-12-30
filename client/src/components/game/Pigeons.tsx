@@ -1,3 +1,4 @@
+import { reveal } from "./reveal";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -108,7 +109,7 @@ function leg(s: number) {
 }
 const HIP: V3 = [0, 0.112, 0.0];
 
-const mat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp });
+const mat = reveal(new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp }));
 mat.userData.grain = true;
 const TINTS: V3[] = [[1, 1, 1], [0.74, 0.76, 0.8], [1, 1, 1], [1.18, 1.16, 1.12], [0.92, 0.94, 1], [1.12, 0.84, 0.72], [0.62, 0.64, 0.7]];
 
@@ -174,7 +175,7 @@ export function Pigeons({ people }: { people?: { x: number; z: number }[] }) {
     flocks.forEach((f, i) => {
       // Reaparecen más adelante, ya posadas y fuera de la vista
       if (f.z < pz - 16) {
-        f.z += 60 + Math.floor(Math.random() * 3) * 10;
+        f.z += 90 + Math.floor(Math.random() * 3) * 5;
         f.x = (Math.random() < 0.5 ? -1 : 1) * rand(15.4, 16.2);
         settle(f, i);
       }

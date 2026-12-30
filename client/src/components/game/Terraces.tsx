@@ -1,3 +1,4 @@
+import { AHEAD } from "./reveal";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -417,7 +418,7 @@ export function Terraces({ spots, level }: { spots: TerraceSpot[]; level: number
     for (const k of PARTS) meshes[k].n = 0;
     for (const tr of terraces) {
       const { spot, side, guests, waiter: w } = tr;
-      if (spot.z < pz - 16 || spot.z > pz + 62) continue;
+      if (spot.z < pz - 16 || spot.z > pz + AHEAD + 6) continue;
       // Tiros o explosiones cerca: todos abajo un rato
       let danger = false;
       for (const b of game.bullets) if (Math.abs(b.position.x - spot.x) < 5.5 && Math.abs(b.position.z - spot.z) < 7) { danger = true; break; }

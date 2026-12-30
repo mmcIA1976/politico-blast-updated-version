@@ -1,3 +1,4 @@
+import { BACK, recycle, reveal } from "./reveal";
 import { placeLane, solidSlots, stepLane } from "./push";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -23,12 +24,14 @@ const G = {
   fish: new THREE.SphereGeometry(1, 8, 6),
   glass: new THREE.CylinderGeometry(0.035, 0.028, 0.11, 8),
 };
-const glow = (c: string) => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+const glow = (c: string) => reveal(new THREE.MeshBasicMaterial({ color: c, toneMapped: false }));
 const fireMat = glow("#ff8a2a");
 const lampMat = glow("#ffd98a");
-const smokeMat = new THREE.MeshBasicMaterial({ color: "#d8d8d8", transparent: true, opacity: 0.35, depthWrite: false });
-const wineMat = new THREE.MeshToonMaterial({ color: "#7a1f2b", transparent: true, opacity: 0.85 });
-const fishMat = new THREE.MeshToonMaterial({ color: "#b9c6cf" });
+const smokeMat = reveal(new THREE.MeshBasicMaterial({ color: "#d8d8d8", transparent: true, opacity: 0.35, depthWrite: false }));
+const wineMat = reveal(new THREE.MeshToonMaterial({ color: "#7a1f2b", transparent: true, opacity: 0.85 }));
+const shelterGlass = reveal(new THREE.MeshToonMaterial({ color: "#a9c9dc", transparent: true, opacity: 0.45 }));
+const lineMat = reveal(new THREE.MeshBasicMaterial({ color: "#e8e8e8" }));
+const fishMat = reveal(new THREE.MeshToonMaterial({ color: "#b9c6cf" }));
 
 const RAIN = ["#2d5c9e", "#e8c23a", "#c4362f", "#2f7a4a", "#3a3a48", "#e07a2f", "#6a4a8a"];
 const HAIR = ["#1a1414", "#3a2416", "#5a3a22", "#8a6a4a", "#b8b0a6"];
@@ -59,7 +62,7 @@ function Shelter() {
     <group>
       {[-1.3, 1.3].map((z) => <Part key={z} geo={G.box} color="#3a3f47" at={[0.45, 1.25, z]} scale={[0.08, 2.5, 0.08]} line={1.06} />)}
       <Part geo={G.box} color="#2f8a4a" at={[0.1, 2.55, 0]} scale={[1.3, 0.12, 3.0]} line={1.04} />
-      <mesh geometry={G.box} material={new THREE.MeshToonMaterial({ color: "#a9c9dc", transparent: true, opacity: 0.45 })} position={[0.5, 1.4, 0]} scale={[0.04, 2.0, 2.6]} />
+      <mesh geometry={G.box} material={shelterGlass} position={[0.5, 1.4, 0]} scale={[0.04, 2.0, 2.6]} />
       <Part geo={G.box} color="#6b5a48" at={[0.25, 0.5, 0]} scale={[0.35, 0.06, 2.2]} line={1.05} />
       {/* Poste con el letrero de la parada */}
       <Part geo={G.box} color="#3a3f47" at={[0, 1.5, 1.9]} scale={[0.07, 3.0, 0.07]} line={1.08} />
@@ -170,8 +173,8 @@ export function BilbaoLife() {
     const t = state.clock.elapsedTime;
     const pz = playerWorldPosition.z;
     const place = (z0: number) => {
-      let z = Math.floor((pz - z0 + 20) / PERIOD) * PERIOD + z0;
-      if (z < pz - 20) z += PERIOD;
+      let z = Math.floor((pz - z0 + BACK) / PERIOD) * PERIOD + z0;
+      if (z < pz - BACK) z += PERIOD;
       return z;
     };
     // Parada del tranvía: cuando pasa, la gente sube; al rato llega gente nueva
@@ -197,8 +200,8 @@ export function BilbaoLife() {
     // Corredores por el paseo, en los dos sentidos
     joggers.forEach((j, i) => {
       stepLane(j, j.baseX, j.dir * j.speed, dt);
-      if (j.z < pz - 18) placeLane(j, j.z + 84);
-      if (j.z > pz + 66) placeLane(j, j.z - 84);
+      const nz = recycle(j.z, pz);
+      if (nz !== j.z) placeLane(j, nz);
       const g = jogRefs.current[i];
       if (g) {
         g.position.set(j.x, 0, j.z);
@@ -267,7 +270,7 @@ export function BilbaoLife() {
                 r.foreL!.rotation.x = -0.8;
               }} />
               <Part geo={G.rod} color="#2a2a2e" at={[0.18, 2.1, 1.4]} rot={[1.0, 0, 0]} line={0} />
-              <mesh geometry={G.line} material={new THREE.MeshBasicMaterial({ color: "#e8e8e8" })} position={[0.18, 1.3, 2.75]} scale={[1, 2.9, 1]} />
+              <mesh geometry={G.line} material={lineMat} position={[0.18, 1.3, 2.75]} scale={[1, 2.9, 1]} />
             </group>
             <Part geo={G.cyl} color="#2d5c9e" at={[0.5, 0.2, 0.6]} scale={[0.16, 0.36, 0.16]} line={1.06} />
           </group>

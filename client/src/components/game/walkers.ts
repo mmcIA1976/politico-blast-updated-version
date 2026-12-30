@@ -1,3 +1,4 @@
+import { AHEAD as FAR, BACK as NEAR, SPAN } from "./reveal";
 import { blockadeZ, levelStart } from "./rideConfig";
 import { cityTheme, monumentZone } from "./cityThemes";
 import { HIT, shoved } from "./push";
@@ -379,13 +380,13 @@ export function stepWalkers(all: Stroller[], dt: number, env: Env) {
   all.forEach((w, i) => {
     const nav = w.nav!, me = bodies[i], side = Math.sign(w.baseX);
     // Los que quedan lejos se reciclan delante o detrás, siempre fuera de la vista y en hueco libre
-    if (w.z < env.pz - 16 && w.z + 66 < city.end - 4) {
+    if (w.z < env.pz - NEAR - 2 && w.z + SPAN < city.end - 4) {
       w.cheered = false;
       if (Math.random() < 0.6) w.dir = -1; // la mayoría viene de cara
-      place(w, w.z + 66, all);
-    } else if (w.z > env.pz + 54) {
+      place(w, w.z + SPAN, all);
+    } else if (w.z > env.pz + FAR) {
       w.dir = 1;
-      place(w, w.z - 68, all);
+      place(w, w.z - SPAN, all);
     }
 
     w.t -= dt;

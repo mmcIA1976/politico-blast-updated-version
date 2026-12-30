@@ -1,3 +1,4 @@
+import { AHEAD, reveal } from "./reveal";
 import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Billboard, Text } from "@react-three/drei";
@@ -88,7 +89,7 @@ function Carriage({ legs }: { legs: React.MutableRefObject<(THREE.Group | null)[
 }
 
 const warnMat = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false });
-const inkMat = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+const inkMat = reveal(new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }));
 
 function Rider({ jacket }: { jacket: string }) {
   return (
@@ -183,9 +184,9 @@ export function Traffic() {
       const color = COLORS[Math.floor(Math.random() * COLORS.length)];
       if (Math.random() < 0.25) {
         pending.current = { t: WARN_TIME, lane: SAME_WAY[Math.floor(Math.random() * 2)], kind, color };
-      } else {
+      } else if (pz + AHEAD < parkedBike(level).z - 9) {
         const lane = ONCOMING[Math.floor(Math.random() * 2)];
-        spawn(free, { kind, color, lane: kind === "carriage" ? 8 : lane, z: pz + 46, dir: -1, speed: (kind === "carriage" ? 4.2 : kind === "moto" ? 12 + Math.random() * 2 : 8 + Math.random() * 3) * fast });
+        spawn(free, { kind, color, lane: kind === "carriage" ? 8 : lane, z: pz + AHEAD, dir: -1, speed: (kind === "carriage" ? 4.2 : kind === "moto" ? 12 + Math.random() * 2 : 8 + Math.random() * 3) * fast });
       }
     }
 
@@ -293,7 +294,7 @@ export function Traffic() {
         if (r) r.mode = "pass";
       }
 
-      if (Math.abs(c.z - pz) > 62 || c.z > parkedBike(level).z - 8) c.on = false;
+      if (c.z < pz - 40 || c.z > pz + AHEAD + 8 || c.z > parkedBike(level).z - 8) c.on = false;
 
       if (g) {
         g.visible = c.on;

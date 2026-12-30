@@ -1,3 +1,4 @@
+import { fadeLate } from "./reveal";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -51,7 +52,7 @@ const mistTexture = () => {
 };
 
 export const tramInfo = { z: -999 }; // posición del tranvía (para la parada: BilbaoLife)
-const LAMPS = 12;
+const LAMPS = 15;
 // Tranvía de Bilbao: tres coches verdes y blancos por una vía de césped en el jardín, entre el
 // paseo y las casas (como el de Abandoibarra)
 const TRAM_X = 20;
@@ -136,9 +137,9 @@ export function BilbaoAmbience({ level }: { level: number }) {
   const glowTex = useMemo(() => radial("rgba(255,226,150,1)", "rgba(255,226,150,0)"), []);
   const poolTex = useMemo(() => radial("rgba(255,214,140,0.85)", "rgba(255,214,140,0)"), []);
   const mistTex = useMemo(() => mistTexture(), []);
-  const glowMat = useMemo(() => new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85, toneMapped: false }), [glowTex]);
-  const poolMat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42, toneMapped: false }), [poolTex]);
-  const streakMat = useMemo(() => new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3, toneMapped: false }), [poolTex]);
+  const glowMat = useMemo(() => fadeLate(new THREE.SpriteMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.85, toneMapped: false }), true), [glowTex]);
+  const poolMat = useMemo(() => fadeLate(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.42, toneMapped: false }), true), [poolTex]);
+  const streakMat = useMemo(() => fadeLate(new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3, toneMapped: false }), true), [poolTex]);
   const mistMat = useMemo(() => new THREE.SpriteMaterial({ map: mistTex, transparent: true, depthWrite: false, opacity: 0.25, fog: true }), [mistTex]);
   const lamps = useRef<(THREE.Group | null)[]>([]);
   const lights = useMemo(() => Array.from({ length: LAMPS }, () => addLamp(LAMP_X, LAMP_Y, 0, false)), []);
@@ -159,7 +160,7 @@ export function BilbaoAmbience({ level }: { level: number }) {
     // Farolas alrededor del jugador (de un tramo por detrás a tres por delante)
     const first = Math.floor(pz / SEG) - 1;
     let n = 0;
-    for (let k = first; k < first + 5 && n < LAMPS; k++) {
+    for (let k = first; k < first + 6 && n < LAMPS; k++) {
       if (skip.has(k)) continue;
       for (const lz of [5, 15, 25]) {
         Object.assign(lights[n], { z: k * SEG + lz, on: true });
@@ -178,9 +179,9 @@ export function BilbaoAmbience({ level }: { level: number }) {
     // Vía del tranvía (se mueve con el jugador a saltos de 15 m) y el tranvía, que viene de
     // frente cada poco por el jardín
     if (quay.current) quay.current.position.z = Math.floor(pz / 15) * 15;
-    if (Number.isNaN(tramZ.current)) tramZ.current = pz + 45;
+    if (Number.isNaN(tramZ.current)) tramZ.current = pz + 86;
     tramZ.current -= 8 * dt;
-    if (tramZ.current < pz - 40) tramZ.current = pz + 55 + Math.random() * 35;
+    if (tramZ.current < pz - 40) tramZ.current = pz + 86 + Math.random() * 20;
     if (tram.current) tram.current.position.set(TRAM_X, 0, tramZ.current);
     tramInfo.z = tramZ.current;
     // Bruma sobre la ría: avanza despacio de lado y se recicla delante del jugador

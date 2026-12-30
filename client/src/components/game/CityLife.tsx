@@ -1,3 +1,4 @@
+import { BACK, SPAN, recycle } from "./reveal";
 import { Part, ink, m } from "./partBatch";
 export { Part, ink, m };
 import type React from "react";
@@ -387,12 +388,12 @@ function BarcelonaLife() {
   // Se paran a hacer fotos, y echan a correr si hay tiros cerca.
   const walkers = useMemo<Person[]>(() => {
     const out: Person[] = [];
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 16; i++) {
       const side = i % 2 ? 1 : -1;
       const baseX = side * (15.4 + (i % 3) * 0.9);
       const kind: Kind = i % 3 === 2 ? "local" : "tourist";
       out.push({
-        x: baseX, baseX, z: i * 6, dir: i % 3 === 0 ? -1 : 1, speed: 0.95 + (i % 4) * 0.18,
+        x: baseX, baseX, z: i * 5.6, dir: i % 3 === 0 ? -1 : 1, speed: 0.95 + (i % 4) * 0.18,
         jacket: kind === "tourist" ? TSHIRTS[i % TSHIRTS.length] : JACKETS[i % JACKETS.length], skin: SKINS[(i + 1) % SKINS.length],
         trousers: kind === "tourist" ? ["#d9c9a0", "#3a3a48", "#2d3e5c", "#8a7f6a"][i % 4] : TROUSERS[i % TROUSERS.length],
         hat: kind === "tourist" && i % 2 === 0, hair: HAIR[i % HAIR.length], kind, umbrella: ["#e8392f", "#2d5c9e", "#ffffff", "#ffd34d"][i % 4],
@@ -408,7 +409,7 @@ function BarcelonaLife() {
   const cams = useRef<(THREE.Group | null)[]>([]);
 
   // Ciclistas por el carril bici pintado de verde, cada uno en su sentido
-  const bikes = useMemo(() => [0, 1, 2, 3].map((i): BikeAt => ({ x: i % 2 ? 9.6 : -9.6, z: i * 18, dir: i % 2 ? -1 : 1, speed: 4.5 + i * 0.4, color: TSHIRTS[(i * 2) % TSHIRTS.length] })), []);
+  const bikes = useMemo(() => [0, 1, 2, 3, 4].map((i): BikeAt => ({ x: i % 2 ? 9.6 : -9.6, z: i * 18, dir: i % 2 ? -1 : 1, speed: 4.5 + i * 0.4, color: TSHIRTS[(i * 2) % TSHIRTS.length] })), []);
   const bikeRefs = useRef<(THREE.Group | null)[]>([]);
   const riders = useMemo<Person[]>(
     () =>
@@ -482,8 +483,7 @@ function BarcelonaLife() {
 
     bikes.forEach((c, i) => {
       stepBike(c, c.x, dt);
-      if (c.z < pz - 18) c.z += 76;
-      if (c.z > pz + 58) c.z -= 76;
+      c.z = recycle(c.z, pz);
       const g = bikeRefs.current[i];
       if (g) {
         g.position.set(c.x + (c.off ?? 0), 0, c.z);
@@ -498,8 +498,8 @@ function BarcelonaLife() {
     // Se recoloca más adelante solo si queda acera antes de la barricada, y con intentos contados
     // (nunca en la boca de una calle lateral ni pegada a una terraza o un quiosco)
     const bad = (z: number) => inSideStreet(3, z, 2.5) || clearance(st.x, z) < 1.9;
-    if (st.z < pz - 16 || bad(st.z)) {
-      let z = st.z < pz - 16 ? st.z + 75 : st.z;
+    if (st.z < pz - BACK || bad(st.z)) {
+      let z = st.z < pz - BACK ? st.z + SPAN : st.z;
       for (let n = 0; n < 15 && bad(z); n++) z += 3;
       if (!bad(z)) st.z = z;
     }
@@ -632,7 +632,7 @@ function SantiagoLife() {
   // si hay tiros o explosiones cerca.
   const walkers = useMemo<Person[]>(() => {
     const out: Person[] = [];
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 14; i++) {
       const side = i % 2 ? 1 : -1;
       const baseX = side * (15.5 + (i % 3) * 0.9);
       const kind: Kind = i % 3 === 0 ? "pilgrim" : i % 3 === 1 ? "umbrella" : "local";
@@ -816,8 +816,7 @@ function SevillaLife() {
     const t = state.clock.elapsedTime;
     walkers.forEach((w, i) => {
       w.z += w.dir * w.speed * dt;
-      if (w.z < pz - 16) w.z += 70;
-      if (w.z > pz + 54) w.z -= 70;
+      w.z = recycle(w.z, pz);
       const g = holders.current[i];
       if (g) g.position.set(w.x, 0, w.z);
       const p = parts.current[i];
@@ -828,7 +827,7 @@ function SevillaLife() {
       }
     });
     for (const [st, ref] of [[seller.current, sellerRef], [guitar.current, guitarRef]] as const) {
-      if (st.z < pz - 16) st.z += 80;
+      if (st.z < pz - BACK) st.z += SPAN;
       for (let n = 0; n < 15 && nearTerrace(st.x, st.z, 3.5); n++) st.z += 5;
       ref.current?.position.set(st.x, 0, st.z);
       solids.set(st === seller.current ? 0 : 1, st.x, st.z);

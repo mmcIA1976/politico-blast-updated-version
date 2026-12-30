@@ -1,12 +1,13 @@
+import { reveal } from "./reveal";
 import { forwardRef, useMemo } from "react";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
 
 // Barcos de la ría de Bilbao: gabarra de pasajeros y trainera de remo. Miran hacia +z.
-const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
+const ink = reveal(new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide }));
 const mats = new Map<string, THREE.Material>();
 const m = (c: string) => {
-  if (!mats.has(c)) mats.set(c, new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }));
+  if (!mats.has(c)) mats.set(c, reveal(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp })));
   return mats.get(c)!;
 };
 
