@@ -1,4 +1,5 @@
-import { kinded } from "./surface";
+import { Part, ink, m } from "./partBatch";
+export { Part, ink, m };
 import type React from "react";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
@@ -12,18 +13,11 @@ import { inSideStreet } from "./CityLevel1";
 import { hitOf, solidSlots, stepBike, type Bike, type LaneWalker } from "./push";
 import { clearance, stepWalkers, type Stroller } from "./walkers";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
-import { toonRamp } from "./comic";
 import { cityTheme } from "./cityThemes";
 import { scene } from "./introScene";
 
 // Vida en las calles de Santiago: peregrinos que caminan por las aceras, palomas que
 // picotean (y salen volando si te acercas) y el orballo, la lluvia fina gallega.
-export const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
-const mats = new Map<string, THREE.MeshToonMaterial>();
-export const m = (c: string) => {
-  if (!mats.has(c)) mats.set(c, kinded(new THREE.MeshToonMaterial({ color: c, gradientMap: toonRamp }), "none"));
-  return mats.get(c)!;
-};
 export const G = {
   body: new THREE.CapsuleGeometry(0.24, 0.45, 4, 10),
   leg: new THREE.CapsuleGeometry(0.09, 0.4, 3, 6).translate(0, -0.25, 0),
@@ -39,16 +33,6 @@ export const G = {
 
 export const JACKETS = ["#e8392f", "#2d5c9e", "#3cb371", "#ffb020", "#7a2fb8", "#ff7ad9", "#2a9d8f"];
 export const SKINS = ["#f1c7a5", "#e0a77a", "#c68b5e", "#8d5a3b"];
-
-export function Part({ geo, color, at, rot, scale = 1, line = 1.15 }: { geo: THREE.BufferGeometry; color: string; at: [number, number, number]; rot?: [number, number, number]; scale?: number | [number, number, number]; line?: number }) {
-  const s: [number, number, number] = typeof scale === "number" ? [scale, scale, scale] : scale;
-  return (
-    <group position={at} rotation={rot}>
-      <mesh geometry={geo} material={m(color)} scale={s} castShadow />
-      {line > 0 && <mesh geometry={geo} material={ink} scale={s.map((v) => v * line) as [number, number, number]} />}
-    </group>
-  );
-}
 
 type Walker = { x: number; z: number; dir: 1 | -1; speed: number; jacket: string; skin: string; hat: boolean; phase: number };
 
@@ -149,7 +133,7 @@ export function PersonFigure({ p, rig, extra }: { p: Person; rig: Rig; extra?: P
           {p.kind === "pilgrim" && (
             <>
               <Part geo={G.pack} color="#6b4430" at={[0, 0.36, -0.27]} scale={[0.95, 1, 0.9]} line={1.1} />
-              <mesh geometry={G.shell} material={m("#ffd34d")} position={[0, 0.46, -0.4]} rotation={[0, Math.PI, 0]} />
+              <Part geo={G.shell} color="#ffd34d" at={[0, 0.46, -0.4]} rot={[0, Math.PI, 0]} line={0} />
             </>
           )}
           {arm(-1)}
@@ -330,17 +314,17 @@ function TouristFig({ w, refs, i }: { w: Tourist; refs: React.MutableRefObject<(
       <Part geo={BG.box} color="#3d6fa8" at={[0, 0.68, 0]} scale={[0.46, 0.22, 0.3]} line={1.08} />
       <Part geo={G.body} color={w.jacket} at={[0, 1.02, 0]} />
       <Part geo={G.head} color={w.skin} at={[0, 1.55, 0.02]} />
-      <mesh geometry={BG.cap} material={m(w.cap)} position={[0, 1.6, 0.02]} />
-      <mesh geometry={BG.visor} material={m(w.cap)} position={[0, 1.61, 0.2]} />
+      <Part geo={BG.cap} color={w.cap} at={[0, 1.6, 0.02]} line={0} />
+      <Part geo={BG.visor} color={w.cap} at={[0, 1.61, 0.2]} line={0} />
       {w.gear === "camera" ? (
         <group position={[0, 1.12, 0.26]}>
-          <mesh geometry={BG.cam} material={m("#1e1b22")} />
-          <mesh geometry={BG.lens} material={m("#4a4e63")} position={[0, 0, 0.1]} />
+          <Part geo={BG.cam} color="#1e1b22" at={[0, 0, 0]} line={0} />
+          <Part geo={BG.lens} color="#4a4e63" at={[0, 0, 0.1]} line={0} />
         </group>
       ) : (
         <group position={[0, 1.15, 0.34]} rotation={[-0.5, 0, 0]}>
-          <mesh geometry={BG.map} material={m("#f4f1e6")} />
-          <mesh geometry={BG.map} material={m("#7ed0f0")} scale={[0.45, 0.6, 1.2]} position={[0.08, 0.02, 0.005]} />
+          <Part geo={BG.map} color="#f4f1e6" at={[0, 0, 0]} line={0} />
+          <Part geo={BG.map} color="#7ed0f0" at={[0.08, 0.02, 0.005]} scale={[0.45, 0.6, 1.2]} line={0} />
         </group>
       )}
     </group>
@@ -351,10 +335,10 @@ function Cyclist({ color }: { color: string }) {
   return (
     <group>
       <group position={[0, 0.38, -0.5]}>
-        <mesh geometry={BG.wheel} material={m("#1e1b22")} />
+        <Part geo={BG.wheel} color="#1e1b22" at={[0, 0, 0]} line={0} />
       </group>
       <group position={[0, 0.38, 0.55]}>
-        <mesh geometry={BG.wheel} material={m("#1e1b22")} />
+        <Part geo={BG.wheel} color="#1e1b22" at={[0, 0, 0]} line={0} />
       </group>
       <Part geo={BG.bar} color="#e8392f" at={[0, 0.62, 0.02]} rot={[0.3, 0, 0]} scale={[1, 1, 1.05]} line={1.3} />
       <Part geo={BG.bar} color="#f4f1e6" at={[0, 0.92, 0.45]} rot={[0, 0, Math.PI / 2]} scale={[1, 1, 0.55]} line={1.3} />
@@ -362,7 +346,7 @@ function Cyclist({ color }: { color: string }) {
       <Part geo={G.leg} color="#2c2c38" at={[-0.12, 0.9, -0.05]} rot={[0.9, 0, 0]} scale={0.9} />
       <Part geo={G.leg} color="#2c2c38" at={[0.12, 0.9, -0.05]} rot={[-0.2, 0, 0]} scale={0.9} />
       <Part geo={G.head} color={SKINS[1]} at={[0, 1.72, 0.32]} />
-      <mesh geometry={BG.cap} material={m("#ffd34d")} position={[0, 1.78, 0.32]} scale={1.15} />
+      <Part geo={BG.cap} color="#ffd34d" at={[0, 1.78, 0.32]} scale={1.15} line={0} />
     </group>
   );
 }
@@ -585,16 +569,16 @@ function BarcelonaLife() {
         </group>
         {/* Sombrero en el suelo con monedas */}
         <Part geo={G.brim} color="#3a3a48" at={[-0.9, 0.03, 0.6]} line={1.08} />
-        <mesh geometry={G.gourd} material={m("#ffd34d")} position={[-0.9, 0.08, 0.6]} scale={[0.6, 0.25, 0.6]} />
+        <Part geo={G.gourd} color="#ffd34d" at={[-0.9, 0.08, 0.6]} scale={[0.6, 0.25, 0.6]} line={0} />
       </group>
       {gulls.map((g, i) => (
         <group key={i} ref={(el) => (gullRefs.current[i] = el)}>
           <group rotation={[0, Math.PI / 2, 0]}>
             <Part geo={G.pigeon} color="#ffffff" at={[0, 0, 0]} scale={[0.18, 0.16, 0.45]} line={1.2} />
-            <mesh geometry={G.pigeon} material={m("#ffc23a")} position={[0, -0.02, 0.47]} scale={[0.05, 0.04, 0.12]} />
+            <Part geo={G.pigeon} color="#ffc23a" at={[0, -0.02, 0.47]} scale={[0.05, 0.04, 0.12]} line={0} />
             {[0, 1].map((k) => (
               <group key={k} ref={(el) => ((wingRefs.current[i] ??= [])[k] = el)} position={[k ? -0.12 : 0.12, 0.05, 0]} rotation={[0, k ? Math.PI : 0, 0]}>
-                <mesh geometry={BG.wing} material={m("#c9ccd6")} />
+                <Part geo={BG.wing} color="#c9ccd6" at={[0, 0, 0]} line={0} />
                 <mesh geometry={BG.wing} material={ink} scale={[1.05, 1.8, 1.2]} />
               </group>
             ))}
@@ -897,7 +881,7 @@ function SevillaLife() {
           {/* Guitarra */}
           <group position={[0.05, 1.0, 0.3]} rotation={[0, 0, -0.5]}>
             <Part geo={SG.guitarBody} color="#c8752a" at={[0, 0, 0]} scale={[0.26, 0.34, 0.1]} />
-            <mesh geometry={SG.guitarBody} material={m("#1e1b22")} position={[0, 0.05, 0.08]} scale={0.07} />
+            <Part geo={SG.guitarBody} color="#1e1b22" at={[0, 0.05, 0.08]} scale={0.07} line={0} />
             <Part geo={SG.neck} color="#5a3a22" at={[0.42, 0, 0]} rot={[0, Math.PI / 2, 0]} />
           </group>
           <group ref={strum} position={[0.25, 1.25, 0.15]}>

@@ -37,7 +37,6 @@ const glow = (c: string) => new THREE.MeshBasicMaterial({ color: c, toneMapped: 
 const lampMat = glow("#ffd98a");
 const lampMats = ["#e8392f", "#3cb371", "#ffffff", "#ffd34d"].map(glow);
 const inside = glow("#ffcf7a");
-const cottonMat = new THREE.MeshToonMaterial({ color: "#ffb3d9" });
 const glassMat = new THREE.MeshToonMaterial({ color: "#f6e7a0", transparent: true, opacity: 0.8 });
 const oilMat = glow("#ffb347");
 
@@ -68,7 +67,7 @@ function flamencaExtras(f: Feriante) {
           const a = k * 2.3;
           const y = -0.1 - (k % 4) * 0.13;
           const r = 0.22 + (k % 4) * 0.035;
-          return <mesh key={k} geometry={G.dot} material={dotMats[d]} position={[Math.sin(a) * r, y, Math.cos(a) * r]} />;
+          return <Part key={k} geo={G.dot} color={d} at={[Math.sin(a) * r, y, Math.cos(a) * r]} line={0} />;
         })}
         {/* Mantón sobre los hombros con flecos */}
         <Part geo={G.shawl} color={f.color % 2 ? "#fff4d6" : "#1e1b22"} at={[0, 0.42, -0.06]} rot={[Math.PI, 0, 0]} scale={[1.05, 1, 0.75]} line={1.05} />
@@ -86,7 +85,6 @@ function flamencaExtras(f: Feriante) {
     ),
   };
 }
-const dotMats: Record<string, THREE.Material> = { "#ffffff": new THREE.MeshToonMaterial({ color: "#ffffff" }), "#e8392f": new THREE.MeshToonMaterial({ color: "#e8392f" }) };
 
 // Traje corto: chaquetilla, camisa blanca, faja roja y sombrero cordobés
 function caballeroExtras(f: Feriante) {
@@ -166,12 +164,12 @@ function CottonCandyCart() {
       <Part geo={G.box} color="#ff7ad9" at={[0, 0.75, 0]} scale={[0.8, 0.7, 1.2]} line={1.04} />
       <Part geo={G.box} color="#ffffff" at={[0, 1.13, 0]} scale={[0.85, 0.06, 1.25]} line={1.04} />
       <Part geo={G.cyl} color="#c9ccd4" at={[0, 1.3, 0.2]} scale={[0.3, 0.28, 0.3]} line={1.05} />
-      <mesh geometry={G.ball} material={cottonMat} position={[0, 1.48, 0.2]} scale={[0.26, 0.16, 0.26]} />
+      <Part geo={G.ball} color="#ffb3d9" at={[0, 1.48, 0.2]} scale={[0.26, 0.16, 0.26]} line={0} />
       {/* Algodones pinchados en un palo */}
       {[-0.3, -0.1, 0.1].map((z, k) => (
         <group key={k} position={[0.18, 1.2, z - 0.25]}>
           <Part geo={G.cyl} color="#f4f1ea" at={[0, 0.25, 0]} scale={[0.015, 0.5, 0.015]} line={0} />
-          <mesh geometry={G.ball} material={k === 1 ? glassMat : cottonMat} position={[0, 0.6, 0]} scale={[0.17, 0.2, 0.17]} />
+          <Part geo={G.ball} color={k === 1 ? "#f6e7a0" : "#ffb3d9"} at={[0, 0.6, 0]} scale={[0.17, 0.2, 0.17]} line={0} />
         </group>
       ))}
       {[-0.45, 0.45].map((z) => (

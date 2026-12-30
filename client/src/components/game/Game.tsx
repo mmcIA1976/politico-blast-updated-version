@@ -28,6 +28,8 @@ import { PowerUps } from "./PowerUps";
 import { ScrollingBackground } from "./ScrollingBackground";
 import { StreetProps } from "./StreetProps";
 import { CityLife } from "./CityLife";
+import { useGfx } from "./gfx";
+import { PartBatch } from "./partBatch";
 import { ParkLife } from "./ParkLife";
 import { GameManager } from "./GameManager";
 import { Lights } from "./Lights";
@@ -98,13 +100,14 @@ export function Game() {
     return [1, 2] as [number, number];
   }, [isMobile]);
   
+  const scale = useGfx((s) => s.scale);
   return (
     <>
       <QualityKey />
       <KeyboardControls map={keyMap}>
         <Canvas
           shadows={!isMobile}
-          dpr={dpr}
+          dpr={(Array.isArray(dpr) ? Math.min(Math.max(dpr[0], window.devicePixelRatio), dpr[1]) : dpr) * scale}
           camera={{
             position: [0, 12, -5],
             fov: 60,
@@ -137,8 +140,10 @@ export function Game() {
                 <LevelReveal />
                 <ScrollingBackground />
                 <StreetProps />
-                <CityLife />
-                <ParkLife />
+                <PartBatch>
+                  <CityLife />
+                  <ParkLife />
+                </PartBatch>
                 <Player />
                 <Suspense fallback={null}><IntroStage /></Suspense>
                 <Suspense fallback={null}><CrabStage /></Suspense>

@@ -1,33 +1,44 @@
 import { useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { LiteReflectorMaterial } from "./LiteReflector";
+import { useGfx } from "./gfx";
 import { Bloom, BrightnessContrast, EffectComposer, HueSaturation, Vignette } from "@react-three/postprocessing";
 import * as THREE from "three";
 import { playerWorldPosition } from "@/lib/stores/playerPositionRef";
 
 // Santiago, parte 1: luz y posprocesado (brillo, color de día de orballo y viñeta) y calles mojadas con charcos que reflejan de verdad la ciudad.
 
+// Al cambiar suavizado o resolución hay que rehacerlo entero: no se entera solo del tamaño nuevo
+function Composer({ children }: { children: React.ComponentProps<typeof EffectComposer>["children"] }) {
+  const aa = useGfx((s) => s.aa), scale = useGfx((s) => s.scale);
+  return (
+    <EffectComposer key={`${aa}|${scale}`} multisampling={aa} enableNormalPass={false}>
+      {children}
+    </EffectComposer>
+  );
+}
+
 // ---------- Posprocesado ----------
 export function SantiagoPostFX() {
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <Composer>
       <Bloom mipmapBlur intensity={0.75} luminanceThreshold={0.72} luminanceSmoothing={0.25} radius={0.7} />
       <HueSaturation saturation={-0.1} hue={-0.02} />
       <BrightnessContrast brightness={-0.02} contrast={0.1} />
       <Vignette darkness={0.42} offset={0.28} eskil={false} />
-    </EffectComposer>
+    </Composer>
   );
 }
 
 // Madrid: tarde dorada, color cálido y algo más saturado, brillo suave en las luces
 export function MadridPostFX() {
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <Composer>
       <Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.8} luminanceSmoothing={0.25} radius={0.65} />
       <HueSaturation saturation={0.08} hue={0.012} />
       <BrightnessContrast brightness={0.01} contrast={0.08} />
       <Vignette darkness={0.36} offset={0.3} eskil={false} />
-    </EffectComposer>
+    </Composer>
   );
 }
 
@@ -35,36 +46,36 @@ export function MadridPostFX() {
 // en las farolas y el confeti
 export function ValenciaPostFX() {
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <Composer>
       <Bloom mipmapBlur intensity={0.6} luminanceThreshold={0.78} luminanceSmoothing={0.25} radius={0.7} />
       <HueSaturation saturation={0.12} hue={-0.015} />
       <BrightnessContrast brightness={0.0} contrast={0.1} />
       <Vignette darkness={0.4} offset={0.28} eskil={false} />
-    </EffectComposer>
+    </Composer>
   );
 }
 
 // Bilbao con txirimiri: gris frío, algo desaturado, brillo suave en las farolas y viñeta
 export function BilbaoPostFX() {
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <Composer>
       <Bloom mipmapBlur intensity={0.9} luminanceThreshold={0.62} luminanceSmoothing={0.3} radius={0.75} />
       <HueSaturation saturation={-0.18} hue={-0.01} />
       <BrightnessContrast brightness={-0.03} contrast={0.12} />
       <Vignette darkness={0.5} offset={0.26} eskil={false} />
-    </EffectComposer>
+    </Composer>
   );
 }
 
 // Barcelona al atardecer: luz cálida y farolas que resplandecen
 export function BarcelonaPostFX() {
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <Composer>
       <Bloom mipmapBlur intensity={0.6} luminanceThreshold={0.78} luminanceSmoothing={0.25} radius={0.7} />
       <HueSaturation saturation={0.02} hue={0.0} />
       <BrightnessContrast brightness={-0.01} contrast={0.09} />
       <Vignette darkness={0.4} offset={0.28} eskil={false} />
-    </EffectComposer>
+    </Composer>
   );
 }
 
@@ -80,24 +91,24 @@ const RIDE_FX: Record<number, { bloom: number; from: number; sat: number; con: n
 export function RidePostFX({ from }: { from: number }) {
   const f = RIDE_FX[from] ?? RIDE_FX[1];
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <Composer>
       <Bloom mipmapBlur intensity={f.bloom} luminanceThreshold={f.from} luminanceSmoothing={0.2} radius={0.65} />
       <HueSaturation saturation={f.sat} hue={0} />
       <BrightnessContrast brightness={f.bri} contrast={f.con} />
       <Vignette darkness={f.vig} offset={0.28} eskil={false} />
-    </EffectComposer>
+    </Composer>
   );
 }
 
 // Sevilla de noche: brillo fuerte en farolillos y ventanas, tono azulado y viñeta marcada
 export function SevillaPostFX() {
   return (
-    <EffectComposer multisampling={4} enableNormalPass={false}>
+    <Composer>
       <Bloom mipmapBlur intensity={1.25} luminanceThreshold={0.55} luminanceSmoothing={0.3} radius={0.75} />
       <HueSaturation saturation={0.15} hue={0} />
       <BrightnessContrast brightness={0.02} contrast={0.12} />
       <Vignette darkness={0.6} offset={0.25} eskil={false} />
-    </EffectComposer>
+    </Composer>
   );
 }
 
