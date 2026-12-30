@@ -157,10 +157,13 @@ function checkCollision(pos: Vec3, obstacles: Array<{ position: Vec3; size: Vec3
   return false;
 }
 
+const BACK_LIMIT = 40; // metros que se puede retroceder
+
 export function Player() {
   const meshRef = useRef<THREE.Group>(null);
   // Nace donde diga la partida: al volver de una transición no puede aparecer un instante en z = 0
   const localPos = useRef({ ...useArcadeGame.getState().playerPosition });
+  const best = useRef({ level: 0, z: 0 }); // lo más lejos que ha llegado en este nivel
   const localDir = useRef({ x: 0, y: 0, z: 1 });
   const frameCount = useRef(0);
   const lastSyncedZ = useRef(0);
@@ -477,6 +480,11 @@ export function Player() {
         if (ria) newX = ria < 0 ? Math.max(-13, newX) : Math.min(13, newX);
         // La barricada del final de la ciudad no se puede cruzar a pie
         if (hasRide(level)) newZ = Math.min(blockadeZ(level) - 1.2, newZ);
+        // Ni volver hacia atrás más de BACK_LIMIT metros desde donde hayas llegado
+        const b = best.current, z = localPos.current.z;
+        if (b.level !== level || b.z - z > BACK_LIMIT + 5) (b.level = level), (b.z = z); // nivel nuevo, o te han movido
+        b.z = Math.max(b.z, z);
+        newZ = Math.max(b.z - BACK_LIMIT, newZ);
       }
       
       if (hasSolidMap(level) && Number.isFinite(newX) && Number.isFinite(newZ)) {

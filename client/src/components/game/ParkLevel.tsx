@@ -1,3 +1,4 @@
+import { freeParts } from "./release";
 import { GOAL_SLOTS, openFog, useGoal } from "./reveal";
 import { slotsFor } from "./CityLevel1";
 import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
@@ -353,6 +354,7 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
   const grasses = useRef<(THREE.Mesh | null)[]>([]);
   const paths = useRef<(THREE.Mesh | null)[]>([]);
   const refs = useRef<(THREE.Group | null)[]>([]);
+  useEffect(() => () => freeParts([...segments, plaza, lakeSeg, ...Array.from(specials.values())]), [segments, plaza, lakeSeg, specials]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
 

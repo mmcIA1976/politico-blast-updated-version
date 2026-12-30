@@ -1,3 +1,4 @@
+import { freeParts } from "./release";
 import { GOAL_SLOTS, fadeLate, openFog, useGoal } from "./reveal";
 import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
 import { useEffect, useMemo, useRef } from "react";
@@ -390,6 +391,7 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
     for (const s of all) grids.set(s, makeSolidGrid(s.fill, SEG));
     setSolidMap(level, (k) => grids.get(plaza && k === plazaIndex ? plaza : specials.get(k) ?? segments[((k % 4) + 4) % 4]));
   }, [level, segments, plaza, plazaIndex, specials]);
+  useEffect(() => () => freeParts([...segments, plaza, ...Array.from(specials.values())]), [segments, plaza, specials]);
   const fills = useRef<(THREE.Mesh | null)[]>([]);
   const inks = useRef<(THREE.Mesh | null)[]>([]);
   const glows = useRef<(THREE.Mesh | null)[]>([]);

@@ -11,6 +11,7 @@ import { EnemyBullet } from "./Bullets";
 import { GrenadeModel } from "./Grenades";
 import { ScoreFx } from "./FloatingScores";
 import { PowerGlow } from "./PowerGlow";
+import { noteScene, releaseUnused } from "./release";
 import { Motorbike } from "./Motorbike";
 import { KenneyCar } from "./KenneyCar";
 import { Carriage, Rider } from "./Traffic";
@@ -46,11 +47,13 @@ export function Warmup({ riding }: { riding: boolean }) {
 
   useFrame(() => {
     const w = s.current, all = gl.info.programs as unknown as Program[];
-    if (w.step === 4) return;
+    if (w.step === 4) return void (++w.frames % 30 === 0 && noteScene(scene));
     w.frames++;
     if (w.step === 0) {
       // Todo cargado y el lienzo de verdad conocido (los shaders dependen de él)
       if (w.frames < 4 || target.value === undefined || (useProgress.getState().active && performance.now() - w.since < 8000)) return;
+      // Primero se suelta lo del sitio anterior
+      for (const o of releaseUnused(scene)) used.delete(o);
       const seen = new Set<THREE.Texture>();
       scene.traverse((o) => {
         for (const m of ([] as THREE.Material[]).concat((o as THREE.Mesh).material ?? [])) {
