@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { useFrame } from "@react-three/fiber";
 import { create } from "zustand";
 import { useArcadeGame } from "@/lib/stores/useArcadeGame";
+import { setRest } from "@/lib/pace";
 import { setSurfaceLevel } from "./surface";
 
 // Calidad de las texturas: 0 completa · 1 sin relieve, brillos ni resplandor nuevo · 2 básica (como antes).
-// Baja sola si el ordenador no llega a 48 imágenes por segundo; Mayús+Q la cambia a mano.
+// Baja sola si el ordenador no llega a 44 imágenes por segundo; Mayús+Q la cambia a mano.
 export const useQuality = create<{ level: number; manual: boolean; set: (level: number, manual?: boolean) => void }>((set) => ({
   level: 0,
   manual: false,
@@ -14,8 +15,13 @@ export const useQuality = create<{ level: number; manual: boolean; set: (level: 
     set((s) => ({ level, manual: s.manual || manual }));
   },
 }));
-const MIN_FPS = 48;
+const MIN_FPS = 44; // por debajo del ritmo menor que marca lib/pace.ts en monitores de 144 Hz (48)
 const WINDOW = 3; // segundos por medida
+
+// En los menús y en pausa no hace falta ir a todo ritmo
+const RESTS = ["menu", "paused", "ended"];
+useArcadeGame.subscribe((s) => setRest(RESTS.includes(s.phase)));
+setRest(true);
 
 export function AutoQuality({ mobile }: { mobile: boolean }) {
   const m = useRef({ t: 0, n: 0, bad: 0, scene: "" });
