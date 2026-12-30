@@ -1,3 +1,4 @@
+import { GOAL_SLOTS, openFog, useGoal } from "./reveal";
 import { slotsFor } from "./CityLevel1";
 import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
 import { useEffect, useMemo, useRef } from "react";
@@ -296,7 +297,7 @@ function makeParkSegment(seed: number, t: CityTheme, plaza = false, lake = false
 
 export function ParkLevel({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
-  const SLOTS = slotsFor(theme);
+  const goal = useGoal(), SLOTS = goal ? GOAL_SLOTS : slotsFor(theme);
   const segments = useMemo(() => [12, 25, 38, 53].map((seed) => makeParkSegment(seed, theme)), [theme]);
   const level = useArcadeGame((s) => s.level);
   const plaza = useMemo(() => (theme.monument ? makeParkSegment(66, theme, true) : null), [theme]);
@@ -363,7 +364,8 @@ export function ParkLevel({ theme }: { theme: CityTheme }) {
     };
   }, [gl]);
 
-  useFrame(() => {
+  useFrame((state) => {
+    openFog(state.scene.fog as THREE.Fog | null, theme, level, playerWorldPosition.z);
     const first = Math.floor(playerWorldPosition.z / SEG) - 1;
     for (let k = first; k < first + SLOTS; k++) {
       const i = ((k % SLOTS) + SLOTS) % SLOTS;

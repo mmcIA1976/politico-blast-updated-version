@@ -1,4 +1,5 @@
 import { cityTheme } from "./cityThemes";
+import { useGoal } from "./reveal";
 import { jefa } from "./jefa";
 import { plaza as shaking } from "./plaza";
 import { grab } from "./grab";
@@ -29,7 +30,9 @@ export function Camera() {
   const wide = useRef(0);
   
   // En las ciudades no se dibuja lo que la niebla ya tapa por completo: con la cámara más baja se ve mucho más lejos
-  const theme = level <= 6 ? cityTheme(level) : null, reach = theme && !riding ? theme.fog[1] + 4 : 500;
+  const theme = level <= 6 ? cityTheme(level) : null, goal = useGoal();
+  // (al acercarse a la meta hay que verla desde lejos: entonces no se recorta)
+  const reach = theme && !riding && !goal ? theme.fog[1] + 4 : 500;
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
     cam.far = phase === "playing" || phase === "paused" ? reach : 500;

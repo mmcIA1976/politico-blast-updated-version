@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
+import { isRevealed, reveal } from "./reveal";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { kindAlpha, kindOf, type Kind } from "./surface";
 
@@ -72,16 +73,18 @@ function bake(mesh: THREE.Mesh, at: THREE.Matrix4) {
   const a = kindAlpha((mat.userData.kind as Kind) ?? kindOf(c, { leaves: false }));
   for (let i = 0; i < n; i++) toon ? col.set([c.r, c.g, c.b, a], i * 4) : col.set([c.r, c.g, c.b], i * 3);
   g.setAttribute("color", new THREE.BufferAttribute(col, size));
-  const key = [mat.type, mat.side, mat.toneMapped, mat.fog, mat.depthWrite, toon && mat.gradientMap?.uuid].join();
+  const slow = isRevealed(mat); // los que entran poco a poco (reveal.ts) siguen haciéndolo
+  const key = [slow, mat.type, mat.side, mat.toneMapped, mat.fog, mat.depthWrite, toon && mat.gradientMap?.uuid].join();
   if (!plain.has(key)) {
     const o = { vertexColors: true, side: mat.side, toneMapped: mat.toneMapped, fog: mat.fog, depthWrite: mat.depthWrite };
-    plain.set(key, toon ? new THREE.MeshToonMaterial({ ...o, gradientMap: mat.gradientMap }) : new THREE.MeshBasicMaterial(o));
+    const p = toon ? new THREE.MeshToonMaterial({ ...o, gradientMap: mat.gradientMap }) : new THREE.MeshBasicMaterial(o);
+    plain.set(key, slow ? reveal(p) : p);
   }
   return { g, material: plain.get(key)!, key };
 }
 // Dos materiales con las mismas propiedades son el mismo, aunque se hayan creado por separado
 const look = (m: THREE.MeshToonMaterial) =>
-  m.type === "ShaderMaterial" ? m.uuid : [m.type, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.map?.uuid, m.gradientMap?.uuid, m.side, m.transparent, m.opacity, m.blending, m.depthWrite, m.toneMapped, m.vertexColors, m.fog, m.userData.kind].join();
+  m.type === "ShaderMaterial" ? m.uuid : [m.type, m.color?.getHex(), m.emissive?.getHex(), m.emissiveIntensity, m.map?.uuid, m.gradientMap?.uuid, m.side, m.transparent, m.opacity, m.blending, m.depthWrite, m.toneMapped, m.vertexColors, m.fog, m.userData.kind, isRevealed(m)].join();
 function flip(g: THREE.BufferGeometry) {
   for (const k in g.attributes) {
     const a = g.attributes[k] as THREE.BufferAttribute, s = a.itemSize, v = a.array;

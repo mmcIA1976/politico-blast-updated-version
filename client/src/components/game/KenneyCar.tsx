@@ -1,4 +1,4 @@
-import { reveal } from "./reveal";
+import { reveal, still } from "./reveal";
 import { kinded } from "./surface";
 import { useMemo } from "react";
 import * as THREE from "three";
@@ -148,7 +148,7 @@ const beamMat = reveal(new THREE.MeshBasicMaterial({ color: "#ffe2a8", map: beam
 // El borde cercano al coche (v = 1) queda en -z: se gira para que el haz salga hacia +z
 const beamGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
-export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0, lights = false }: { model: KenneyCarModel; position?: [number, number, number]; rotationY?: number; lights?: boolean }) {
+export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0, lights = false, parked = false }: { model: KenneyCarModel; position?: [number, number, number]; rotationY?: number; lights?: boolean; parked?: boolean }) {
   const fill = useMemo(() => (model === "taxi-bcn" ? taxiBcn() : model === "taxi-svq" ? taxiSvq() : kenneyPiece(model).fill), [model]);
   const ink = useMemo(() => inkOf(model === "taxi-bcn" || model === "taxi-svq" ? "taxi" : model, 0.025), [model]);
   const box = useMemo(() => {
@@ -157,12 +157,12 @@ export function KenneyCar({ model, position = [0, 0, 0], rotationY = 0, lights =
   }, [fill]);
   return (
     <group position={position} rotation={[0, rotationY + KENNEY_CAR_FRONT, 0]} scale={1.7}>
-      <mesh geometry={fill} material={fillMat} castShadow />
-      <mesh geometry={ink} material={inkMat} />
+      <mesh geometry={fill} material={parked ? still(fillMat) : fillMat} castShadow />
+      <mesh geometry={ink} material={parked ? still(inkMat) : inkMat} />
       {model === "taxi-svq" &&
         // Franja amarilla en diagonal sobre las puertas
         [-1, 1].map((sd) => (
-          <mesh key={sd} material={svqStripe} position={[sd * (box.max.x + 0.004), box.min.y + (box.max.y - box.min.y) * 0.36, (box.max.z + box.min.z) / 2]} rotation={[0.38, 0, 0]}>
+          <mesh key={sd} material={parked ? still(svqStripe) : svqStripe} position={[sd * (box.max.x + 0.004), box.min.y + (box.max.y - box.min.y) * 0.36, (box.max.z + box.min.z) / 2]} rotation={[0.38, 0, 0]}>
             <boxGeometry args={[0.012, (box.max.y - box.min.y) * 0.08, (box.max.z - box.min.z) * 0.4]} />
           </mesh>
         ))}

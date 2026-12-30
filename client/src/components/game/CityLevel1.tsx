@@ -1,4 +1,4 @@
-import { fadeLate } from "./reveal";
+import { GOAL_SLOTS, fadeLate, openFog, useGoal } from "./reveal";
 import { makeSolidGrid, setSolidMap, type SolidGrid } from "./solidMap";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -366,7 +366,7 @@ export function makeSegment(seed: number, t: CityTheme, plaza = false, landmark?
 
 export function CityLevel1({ theme }: { theme: CityTheme }) {
   const gl = useThree((s) => s.gl);
-  const SLOTS = slotsFor(theme);
+  const goal = useGoal(), SLOTS = goal ? GOAL_SLOTS : slotsFor(theme);
   const segments = useMemo(() => [11, 24, 37, 52].map((seed) => makeSegment(seed, theme)), [theme]);
   // Tramo de la plaza con el monumento: a unos 25 metros del inicio del nivel
   const level = useArcadeGame((s) => s.level);
@@ -420,7 +420,8 @@ export function CityLevel1({ theme }: { theme: CityTheme }) {
   }, [gl]);
 
   // Los tramos se reciclan delante del jugador
-  useFrame(() => {
+  useFrame((state) => {
+    openFog(state.scene.fog as THREE.Fog | null, theme, level, playerWorldPosition.z);
     const first = Math.floor(playerWorldPosition.z / SEG) - 1;
     for (let k = first; k < first + SLOTS; k++) {
       const i = ((k % SLOTS) + SLOTS) % SLOTS;

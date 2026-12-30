@@ -19,20 +19,24 @@ import { Soldier } from "./Soldier";
 import { BarricadeRun, Punk, posePunk, Ramp, type PunkRefs } from "./RideProps";
 import { downArrow } from "./BoothIndicator";
 import { speedFx } from "./SpeedTransition";
+import { SHOW_DISTANCE, asGoal } from "./reveal";
+import { markNoReflect } from "./noReflect";
 import { LAUNCH_RAMP, RIDES, blockadeZ, hasRide, parkedBike } from "./rideConfig";
 
 // Final de cada ciudad: una barricada llena de enemigos y punkis corta la calle, con una
 // rampa delante. Bastante antes espera una moto con una flecha roja: al subir, la moto
 // arranca sola, sube la rampa, salta por encima de la barricada y empieza la huida.
-const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide });
-const red = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false });
+const ink = new THREE.MeshBasicMaterial({ color: "#140d12", side: THREE.BackSide, fog: false });
+const red = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false, fog: false });
 const ringMat = new THREE.MeshBasicMaterial({ color: "#ff2a2a", toneMapped: false, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 const ringGeo = new THREE.RingGeometry(0.85, 1, 40);
 const START_RADIUS = 2.4;
-const SHOW_DISTANCE = 32; // a qué distancia de la moto empieza a verse el final
 const RIDER_Y = 0.42;
 const GRAVITY = 22;
 const LAUNCH_VY = 11;
+
+const dot = new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(9), 3));
+const dotMat = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, fog: false });
 
 type Spot = { x: number; z: number; s: number; ph: number; punk: boolean };
 
@@ -93,7 +97,8 @@ export function Blockade() {
   const heliRotors = useRef<HeliRefs>({ main: null, tail: null });
   const planeProp = useRef<THREE.Group>(null);
   const run = useRef({ on: false, t: 0, z: 0, y: 0, vy: 0, speed: 0, air: false, landed: -1 });
-  // La moto y la barricada no se ven hasta acercarse al final de la ciudad
+  const goal = useRef<THREE.Group>(null);
+  const warm = useRef(0), compile = useRef(false), target = useRef<THREE.WebGLRenderTarget | null>();
   const [near, setNear] = useState(false);
   const show = hasRide(level) && !ride && near;
   const bz = blockadeZ(level);
@@ -103,8 +108,17 @@ export function Blockade() {
 
   useFrame((s, delta) => {
     const isNear = hasRide(level) && playerWorldPosition.z > parkedBike(level).z - SHOW_DISTANCE;
-    if (isNear !== near) setNear(isNear);
+    if (isNear !== near) setNear(isNear), (warm.current = 0);
     if (!show) return;
+    if (!launching && goal.current && warm.current++ % 20 === 0 && asGoal(goal.current)) (compile.current = true), markNoReflect(goal.current); // fuera del reflejo de los charcos, como la gente
+    if (compile.current && goal.current && target.current !== undefined) {
+      // (hay que prepararlos para el mismo lienzo en que se van a dibujar)
+      compile.current = false;
+      const before = s.gl.getRenderTarget();
+      s.gl.setRenderTarget(target.current);
+      s.gl.compile(goal.current, s.camera, s.scene);
+      s.gl.setRenderTarget(before);
+    }
     const t = s.clock.elapsedTime;
     const dt = Math.min(delta, 0.05);
     const r = run.current;
@@ -196,7 +210,9 @@ export function Blockade() {
 
   if (!show) return null;
   return (
-    <group>
+    <group ref={goal}>
+      {/* Prepara los dibujos de la meta antes de que se vean, para que no dé un tirón al entrar en pantalla */}
+      <mesh geometry={dot} material={dotMat} frustumCulled={false} onBeforeRender={(gl) => void (target.current = gl.getRenderTarget())} />
       <group position={[0, 0, bz]}>
         <BarricadeRun x0={-19} x1={19} seed={level} />
         <Crowd level={level} />
@@ -257,7 +273,7 @@ export function Blockade() {
         <mesh ref={ring} geometry={ringGeo} material={ringMat} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]} />
         {!launching && (
           <Billboard position={[0, 5.4, 0]}>
-            <Text font={scoreFont} fontSize={0.7} color="#ffd23a" outlineWidth={0.07} outlineColor="#140d12" anchorX="center" anchorY="middle">
+            <Text font={scoreFont} fontSize={0.7} color="#ffd23a" outlineWidth={0.07} outlineColor="#140d12" anchorX="center" anchorY="middle" material-fog={false}>
               ¡SUBE!
             </Text>
           </Billboard>

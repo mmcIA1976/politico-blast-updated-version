@@ -3,6 +3,7 @@ import { kinded } from "./surface";
 import { forwardRef } from "react";
 import * as THREE from "three";
 import { toonRamp } from "./comic";
+import { Fuse } from "./fuse";
 
 // Moto de cómic (mira hacia +z): ruedas gordas, depósito rojo con franja, faro,
 // manillar ancho y tubo de escape cromado. Las ruedas se exponen para hacerlas girar.
@@ -54,11 +55,12 @@ export const Motorbike = forwardRef<THREE.Group[], { color?: string }>(function 
   return (
     <group>
       <group ref={wheels(0)} position={[0, 0.46, -0.8]}>
-        <Wheel />
+        <Fuse id="rueda moto"><Wheel /></Fuse>
       </group>
       <group ref={wheels(1)} position={[0, 0.46, 0.85]}>
-        <Wheel />
+        <Fuse id="rueda moto"><Wheel /></Fuse>
       </group>
+      <Fuse id={`moto ${color}`}>
       {/* Guardabarros */}
       <P geo={G.ball} color={color} at={[0, 0.78, 0.9]} scale={[0.2, 0.08, 0.42]} />
       <P geo={G.ball} color={color} at={[0, 0.82, -0.9]} scale={[0.2, 0.1, 0.45]} />
@@ -90,6 +92,7 @@ export const Motorbike = forwardRef<THREE.Group[], { color?: string }>(function 
       <P geo={G.ball} color="#c9ccd6" at={[-0.42, 1.45, 0.54]} scale={[0.07, 0.05, 0.03]} />
       {/* Estriberas */}
       <P geo={G.tube} color="#8a8d99" at={[0, 0.58, -0.08]} scale={[0.035, 0.85, 0.035]} rot={[0, 0, Math.PI / 2]} line={0.03} />
+      </Fuse>
     </group>
   );
 });

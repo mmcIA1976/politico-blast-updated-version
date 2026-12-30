@@ -1,4 +1,4 @@
-import { fadeLate } from "./reveal";
+import { fadeLate, useGoal } from "./reveal";
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
@@ -52,7 +52,7 @@ const mistTexture = () => {
 };
 
 export const tramInfo = { z: -999 }; // posición del tranvía (para la parada: BilbaoLife)
-const LAMPS = 15;
+const LAMPS = 24;
 // Tranvía de Bilbao: tres coches verdes y blancos por una vía de césped en el jardín, entre el
 // paseo y las casas (como el de Abandoibarra)
 const TRAM_X = 20;
@@ -110,7 +110,7 @@ function Barquilla() {
 }
 
 export function BilbaoAmbience({ level }: { level: number }) {
-  const theme = cityTheme(level);
+  const theme = cityTheme(level), goal = useGoal();
   // Monumentos: la barquilla que cruza el canal y focos cálidos que los iluminan
   const mons = useMemo(() => {
     const out: { x: number; z: number; y: number }[] = [];
@@ -160,7 +160,7 @@ export function BilbaoAmbience({ level }: { level: number }) {
     // Farolas alrededor del jugador (de un tramo por detrás a tres por delante)
     const first = Math.floor(pz / SEG) - 1;
     let n = 0;
-    for (let k = first; k < first + 6 && n < LAMPS; k++) {
+    for (let k = first; k < first + (goal ? 8 : 5) && n < LAMPS; k++) {
       if (skip.has(k)) continue;
       for (const lz of [5, 15, 25]) {
         Object.assign(lights[n], { z: k * SEG + lz, on: true });
@@ -224,18 +224,18 @@ export function BilbaoAmbience({ level }: { level: number }) {
       <group ref={quay}><Fuse id="vía">
         {/* Carriles sobre el césped, traviesas y postes de la catenaria con su cable */}
         {[-0.72, 0.72].map((d) => (
-          <mesh key={d} geometry={tramBox} material={TM.rail} position={[TRAM_X + d, 0.09, 30]} scale={[0.1, 0.08, 120]} />
+          <mesh key={d} geometry={tramBox} material={TM.rail} position={[TRAM_X + d, 0.09, 75]} scale={[0.1, 0.08, 210]} />
         ))}
-        {Array.from({ length: 160 }, (_, i) => (
+        {Array.from({ length: 280 }, (_, i) => (
           <mesh key={i} geometry={tramBox} material={TM.sleeper} position={[TRAM_X, 0.04, -30 + i * 0.75]} scale={[2.0, 0.05, 0.22]} />
         ))}
-        {Array.from({ length: 9 }, (_, i) => (
+        {Array.from({ length: 15 }, (_, i) => (
           <group key={i} position={[TRAM_X + 1.9, 0, -30 + i * 15]}>
             <mesh geometry={tramBox} material={TM.pole} position={[0, 2.6, 0]} scale={[0.14, 5.2, 0.14]} />
             <mesh geometry={tramBox} material={TM.pole} position={[-1.0, 5.0, 0]} scale={[2.1, 0.08, 0.08]} />
           </group>
         ))}
-        <mesh geometry={tramBox} material={TM.wire} position={[TRAM_X, 4.95, 30]} scale={[0.03, 0.03, 120]} />
+        <mesh geometry={tramBox} material={TM.wire} position={[TRAM_X, 4.95, 75]} scale={[0.03, 0.03, 210]} />
       </Fuse></group>
       {/* Puente del tranvía sobre el canal, junto al Puente Colgante */}
       {mons.colg && (
